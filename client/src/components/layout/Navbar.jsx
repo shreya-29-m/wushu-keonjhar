@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ANNOUNCEMENTS } from '../data/homeData';
+import { ANNOUNCEMENTS } from '../../data/heroAndAboutData';
 
 export default function Navbar({ isDark, onToggleTheme, onShare }) {
   const [moreOpen, setMoreOpen] = useState(false);

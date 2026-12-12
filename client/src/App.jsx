@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react';
-import EventsAndMedia from './components/EventsAndMedia';
-import HeroAndAbout from './components/HeroAndAbout';
-import LeadershipSponsorsFaqsContact from './components/LeadershipSponsorsFaqsContact';
-import Navbar from './components/Navbar';
-import NewsAndDojos from './components/NewsAndDojos';
+import Footer from './components/layout/Footer';
+import Navbar from './components/layout/Navbar';
+import AboutSection from './components/sections/AboutSection';
+import AchievementsSection from './components/sections/AchievementsSection';
+import ContactSection from './components/sections/ContactSection';
+import DojosSection from './components/sections/DojosSection';
+import EventsSection from './components/sections/EventsSection';
+import FaqsSection from './components/sections/FaqsSection';
+import HeroSection from './components/sections/HeroSection';
+import LeadershipSection from './components/sections/LeadershipSection';
+import NewsSection from './components/sections/NewsSection';
+import SponsorsSection from './components/sections/SponsorsSection';
+import VideoHighlightsSection from './components/sections/VideoHighlightsSection';
 
 function getInitialDark() {
   if (typeof document === 'undefined') return false;
@@ -57,11 +65,20 @@ export default function App() {
       <Navbar isDark={isDark} onToggleTheme={handleToggleTheme} onShare={handleShare} />
 
       <main className="flex-1">
-        <HeroAndAbout />
-        <NewsAndDojos />
-        <EventsAndMedia />
-        <LeadershipSponsorsFaqsContact />
+        <HeroSection />
+        <AboutSection />
+        <NewsSection />
+        <DojosSection />
+        <EventsSection />
+        <VideoHighlightsSection />
+        <AchievementsSection />
+        <LeadershipSection />
+        <SponsorsSection />
+        <FaqsSection />
+        <ContactSection />
       </main>
+
+      <Footer />
 
       {shareToastOpen && (
         <div
