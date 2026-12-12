@@ -1,122 +1,76 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react';
+import EventsAndMedia from './components/EventsAndMedia';
+import HeroAndAbout from './components/HeroAndAbout';
+import LeadershipSponsorsFaqsContact from './components/LeadershipSponsorsFaqsContact';
+import Navbar from './components/Navbar';
+import NewsAndDojos from './components/NewsAndDojos';
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Shreya</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function getInitialDark() {
+  if (typeof document === 'undefined') return false;
+  return document.documentElement.classList.contains('dark');
 }
 
-export default App
+export default function App() {
+  const [isDark, setIsDark] = useState(getInitialDark);
+  const [shareToastOpen, setShareToastOpen] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (isDark) {
+      root.classList.add('dark');
+      if (meta) meta.setAttribute('content', 'dark');
+    } else {
+      root.classList.remove('dark');
+      if (meta) meta.setAttribute('content', 'light');
+    }
+  }, [isDark]);
+
+  function handleToggleTheme() {
+    setIsDark((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('kdwa-theme', next ? 'dark' : 'light');
+      } catch {
+        // Ignore storage restrictions
+      }
+      return next;
+    });
+  }
+
+  function handleShare() {
+    if (navigator.share) {
+      navigator
+        .share({
+          title: 'Keonjhar District Wushu Association',
+          url: window.location.href,
+        })
+        .catch(() => {});
+    } else {
+      setShareToastOpen(true);
+      setTimeout(() => setShareToastOpen(false), 2400);
+    }
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Navbar isDark={isDark} onToggleTheme={handleToggleTheme} onShare={handleShare} />
+
+      <main className="flex-1">
+        <HeroAndAbout />
+        <NewsAndDojos />
+        <EventsAndMedia />
+        <LeadershipSponsorsFaqsContact />
+      </main>
+
+      {shareToastOpen && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-gutter-sm rounded bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-label text-label-md"
+        >
+          Page link ready to share
+        </div>
+      )}
+    </div>
+  );
+}

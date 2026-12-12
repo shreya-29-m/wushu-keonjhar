@@ -1,111 +1,264 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
   color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+}
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
+.dark {
+  color-scheme: dark;
+}
+
+.material-symbols-outlined,
+.material-symbols-rounded,
+.material-symbols-sharp,
+.material-icons {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes news-ticker {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-body {
-  margin: 0;
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
+.animate-news-ticker {
   display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  width: max-content;
+  animation: news-ticker 32s linear infinite;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+.news-ticker-wrap:hover .animate-news-ticker,
+.news-ticker-wrap:focus-within .animate-news-ticker {
+  animation-play-state: paused;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
+/* 3D Tactile Button Effects */
+.btn-3d-primary,
+.btn-3d-light,
+.btn-3d-dark,
+.btn-3d-surface,
+.btn-3d-pill {
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out,
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+  will-change: transform, box-shadow;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+.btn-3d-primary {
+  box-shadow:
+    0 4px 0 #003827,
+    0 8px 16px -4px rgba(0, 93, 66, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.btn-3d-primary:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 0 #003827,
+    0 12px 20px -4px rgba(0, 93, 66, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn-3d-primary:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 #003827,
+    0 3px 6px -2px rgba(0, 93, 66, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+.dark .btn-3d-primary {
+  box-shadow:
+    0 4px 0 #047857,
+    0 8px 16px -4px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.dark .btn-3d-primary:hover {
+  box-shadow:
+    0 6px 0 #047857,
+    0 12px 20px -4px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.dark .btn-3d-primary:active {
+  box-shadow:
+    0 1px 0 #047857,
+    0 3px 6px -2px rgba(0, 0, 0, 0.4);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+.btn-3d-light {
+  box-shadow:
+    0 4px 0 #9ffdd3,
+    0 10px 20px -4px rgba(4, 57, 41, 0.45),
+    inset 0 1px 0 #ffffff;
+}
+.btn-3d-light:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 0 #9ffdd3,
+    0 14px 24px -4px rgba(4, 57, 41, 0.52),
+    inset 0 1px 0 #ffffff;
+}
+.btn-3d-light:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 #9ffdd3,
+    0 4px 8px -2px rgba(4, 57, 41, 0.35);
+}
+
+.btn-3d-dark {
+  box-shadow:
+    0 4px 0 #022118,
+    0 8px 16px -4px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(159, 253, 211, 0.25);
+}
+.btn-3d-dark:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 0 #022118,
+    0 12px 20px -4px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(159, 253, 211, 0.35);
+}
+.btn-3d-dark:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 #022118,
+    0 3px 6px -2px rgba(0, 0, 0, 0.35);
+}
+
+.btn-3d-surface {
+  box-shadow:
+    0 3px 0 #bdc9c1,
+    0 5px 12px -3px rgba(24, 29, 26, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.btn-3d-surface:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 5px 0 #9ba9a0,
+    0 8px 16px -3px rgba(24, 29, 26, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.btn-3d-surface:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #bdc9c1,
+    0 2px 4px -1px rgba(24, 29, 26, 0.08);
+}
+.dark .btn-3d-surface {
+  box-shadow:
+    0 3px 0 #262b28,
+    0 5px 12px -3px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.dark .btn-3d-surface:hover {
+  box-shadow:
+    0 5px 0 #313633,
+    0 8px 16px -3px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.dark .btn-3d-surface:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #262b28;
+}
+
+.btn-3d-pill {
+  box-shadow:
+    0 2px 0 #bdc9c1,
+    0 3px 6px -2px rgba(24, 29, 26, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.btn-3d-pill:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 3px 0 #9ba9a0,
+    0 5px 10px -2px rgba(24, 29, 26, 0.12);
+}
+.btn-3d-pill:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #bdc9c1;
+}
+.dark .btn-3d-pill {
+  box-shadow:
+    0 2px 0 #262b28,
+    0 3px 6px -2px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.dark .btn-3d-pill:hover {
+  box-shadow:
+    0 3px 0 #313633,
+    0 5px 10px -2px rgba(0, 0, 0, 0.45);
+}
+
+/* Layered Smooth Atmospheric Section Backgrounds */
+.bg-wushu-about {
+  background-color: #f6fbf5;
+  background-image:
+    radial-gradient(at 14% 18%, rgba(0, 93, 66, 0.08) 0px, transparent 55%),
+    radial-gradient(at 86% 82%, rgba(155, 69, 0, 0.07) 0px, transparent 52%);
+}
+.dark .bg-wushu-about {
+  background-color: #101412;
+  background-image:
+    radial-gradient(at 14% 18%, rgba(123, 216, 177, 0.08) 0px, transparent 55%),
+    radial-gradient(at 86% 82%, rgba(255, 182, 142, 0.06) 0px, transparent 52%);
+}
+
+.bg-wushu-dojos {
+  background: linear-gradient(180deg, #f1f7f1 0%, #e7f0e9 100%);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(0, 93, 66, 0.1) 0%, transparent 60%),
+    linear-gradient(180deg, #f1f7f1 0%, #e7f0e9 100%);
+}
+.dark .bg-wushu-dojos {
+  background: linear-gradient(180deg, #141a17 0%, #19201c 100%);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(123, 216, 177, 0.09) 0%, transparent 60%),
+    linear-gradient(180deg, #141a17 0%, #19201c 100%);
+}
+
+.bg-wushu-achievements {
+  background-color: #f4f9f3;
+  background-image:
+    radial-gradient(at 20% 25%, rgba(217, 119, 6, 0.1) 0px, transparent 48%),
+    radial-gradient(at 80% 75%, rgba(0, 93, 66, 0.09) 0px, transparent 52%);
+}
+.dark .bg-wushu-achievements {
+  background-color: #121714;
+  background-image:
+    radial-gradient(at 20% 25%, rgba(255, 182, 142, 0.08) 0px, transparent 48%),
+    radial-gradient(at 80% 75%, rgba(123, 216, 177, 0.08) 0px, transparent 52%);
+}
+
+.bg-wushu-faqs {
+  background-color: #eff6ef;
+  background-image:
+    radial-gradient(at 50% 10%, rgba(0, 93, 66, 0.09) 0px, transparent 58%),
+    linear-gradient(135deg, #f3f8f4 0%, #e8f1eb 100%);
+}
+.dark .bg-wushu-faqs {
+  background-color: #141916;
+  background-image:
+    radial-gradient(at 50% 10%, rgba(123, 216, 177, 0.08) 0px, transparent 58%),
+    linear-gradient(135deg, #121714 0%, #181f1b 100%);
 }
