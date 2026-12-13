@@ -1,8 +1,13 @@
-import { ACHIEVEMENTS } from '../../data/eventsAndAchievementsData';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import { useCarousel } from '../../hooks/useCarousel';
+import { getAchievements } from '../../services/achievementService';
+import Button from '../../components/common/Button';
+import SectionHeading from '../../components/common/SectionHeading';
+import SiteImage from '../../components/common/SiteImage';
 
 export default function AchievementsSection() {
   const achievementsCarousel = useCarousel();
+  const { data: achievements } = useAsyncData(getAchievements, []);
 
   return (
     <section
@@ -10,14 +15,10 @@ export default function AchievementsSection() {
       className="py-section bg-wushu-achievements border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60"
     >
       <div className="max-w-7xl mx-auto px-gutter-lg md:px-page-margin">
-        <div className="max-w-2xl mx-auto text-center flex flex-col items-center gap-gutter-sm mb-gutter-xl">
-          <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">
-            Championship Medalists
-          </h2>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-            Keonjhar athletes standing on podiums across international, national, and state arenas.
-          </p>
-        </div>
+        <SectionHeading
+          title="Championship Medalists"
+          subtitle="Keonjhar athletes standing on podiums across international, national, and state arenas."
+        />
 
         <div
           ref={achievementsCarousel.trackRef}
@@ -27,21 +28,25 @@ export default function AchievementsSection() {
           onBlur={achievementsCarousel.resumeAuto}
           className="flex gap-gutter-lg overflow-x-auto scroll-smooth snap-x snap-mandatory no-scrollbar items-stretch pb-gutter-xs"
         >
-          {ACHIEVEMENTS.map((item) => (
+          {achievements.map((item) => (
             <article
-              key={item.name}
+              key={item.id}
               className="shrink-0 w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] snap-start flex flex-col rounded overflow-hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-center"
             >
               <div className="aspect-[4/3] w-full overflow-hidden bg-light-surface-container dark:bg-dark-surface-container">
-                <img src={item.image} alt={item.alt} className="w-full h-full object-cover object-top" />
+                <SiteImage
+                  src={item.athletePhoto}
+                  alt={item.athleteAlt}
+                  className="w-full h-full object-cover object-top"
+                />
               </div>
               <div className="p-gutter-xl flex flex-col items-center gap-gutter-sm flex-1">
                 <span className="inline-flex items-center px-gutter-md py-gutter-xs rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-primary dark:text-dark-primary font-label text-label-md uppercase tracking-wider">
-                  {item.tier}
+                  {item.competitionLevel}
                 </span>
                 <header className="flex flex-col items-center gap-gutter-xs pt-gutter-xs">
                   <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                    {item.name}
+                    {item.athleteName}
                   </h3>
                   <p
                     className={`font-body text-body-sm ${
@@ -50,11 +55,11 @@ export default function AchievementsSection() {
                         : 'text-light-primary dark:text-dark-primary'
                     }`}
                   >
-                    {item.medal}
+                    {item.medalLine}
                   </p>
                 </header>
                 <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-                  {item.desc}
+                  {item.achievementSummary}
                 </p>
               </div>
             </article>
@@ -62,26 +67,26 @@ export default function AchievementsSection() {
         </div>
 
         <div className="flex items-center justify-center gap-gutter-md mt-gutter-lg">
-          <button
-            type="button"
+          <Button
+            variant="surface"
             onClick={achievementsCarousel.handlePrev}
             aria-label="Previous championship medalists"
-            className="btn-3d-surface inline-flex items-center justify-center w-11 h-11 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high"
+            className="w-11 h-11"
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               chevron_left
             </span>
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="surface"
             onClick={achievementsCarousel.handleNext}
             aria-label="Next championship medalists"
-            className="btn-3d-surface inline-flex items-center justify-center w-11 h-11 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high"
+            className="w-11 h-11"
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               chevron_right
             </span>
-          </button>
+          </Button>
         </div>
       </div>
     </section>

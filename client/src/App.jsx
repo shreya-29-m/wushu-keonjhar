@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
-import Footer from './components/layout/Footer';
-import Navbar from './components/layout/Navbar';
-import AchievementsPage from './pages/AchievementsPage';
-import DojosPage from './pages/DojosPage';
-import EventsPage from './pages/EventsPage';
-import FaqsPage from './pages/FaqsPage';
-import GalleryPage from './pages/GalleryPage';
+import PageLayout from './components/layout/PageLayout';
 import HomePage from './pages/HomePage';
-import MembersPage from './pages/MembersPage';
-import NewsPage from './pages/NewsPage';
+
+const NewsPage = lazy(() => import('./pages/NewsPage'));
+const EventsPage = lazy(() => import('./pages/EventsPage'));
+const DojosPage = lazy(() => import('./pages/DojosPage'));
+const GalleryPage = lazy(() => import('./pages/GalleryPage'));
+const AchievementsPage = lazy(() => import('./pages/AchievementsPage'));
+const MembersPage = lazy(() => import('./pages/MembersPage'));
+const FaqsPage = lazy(() => import('./pages/FaqsPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function getInitialDark() {
   if (typeof document === 'undefined') return false;
@@ -31,6 +33,19 @@ function ScrollManager() {
   }, [pathname, hash]);
 
   return null;
+}
+
+function PageFallback() {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center px-gutter-lg py-section">
+      <p
+        role="status"
+        className="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant"
+      >
+        Loading page...
+      </p>
+    </div>
+  );
 }
 
 export default function App() {
@@ -78,11 +93,18 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollManager />
-      <div className="min-h-screen flex flex-col">
-        <Navbar isDark={isDark} onToggleTheme={handleToggleTheme} onShare={handleShare} />
-
-        <main className="flex-1">
-          <Routes>
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+          <Route
+            element={
+              <PageLayout
+                isDark={isDark}
+                onToggleTheme={handleToggleTheme}
+                onShare={handleShare}
+                shareToastOpen={shareToastOpen}
+              />
+            }
+          >
             <Route path="/" element={<HomePage />} />
             <Route path="/news" element={<NewsPage />} />
             <Route path="/events" element={<EventsPage />} />
@@ -91,21 +113,11 @@ export default function App() {
             <Route path="/achievements" element={<AchievementsPage />} />
             <Route path="/members" element={<MembersPage />} />
             <Route path="/faqs" element={<FaqsPage />} />
-            <Route path="*" element={<HomePage />} />
-          </Routes>
-        </main>
-
-        <Footer />
-
-        {shareToastOpen && (
-          <div
-            role="status"
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-gutter-sm rounded bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-label text-label-md"
-          >
-            Page link ready to share
-          </div>
-        )}
-      </div>
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

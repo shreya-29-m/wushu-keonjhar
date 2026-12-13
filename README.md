@@ -30,6 +30,12 @@ Run linting, production build, and server syntax check from the repository root:
 npm run ci
 ```
 
+## Render Static Site Deployment (SPA Routing)
+When deploying `client/` as a Static Site on Render, direct browser refreshes or deep links (such as `/news`, `/events`, `/contact`) require a Rewrite rule in **Render Dashboard → Redirects/Rewrites** so all client routes serve `index.html`:
+- **Source:** `/*`
+- **Destination:** `/index.html`
+- **Action:** `Rewrite`
+
 ## Documentation & Implementation Plan
 - [AGENTS.md](./AGENTS.md) — Agent & coding rules
 - [docs/implementation/README.md](./docs/implementation/README.md) — M1–M11 Milestone & Task Plan

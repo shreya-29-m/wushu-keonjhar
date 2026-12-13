@@ -1,0 +1,184 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { useCarousel } from '../../hooks/useCarousel';
+import { getCalendarMonths, getUpcomingEvents } from '../../services/eventService';
+import EventCard from '../../components/cards/EventCard';
+import Button from '../../components/common/Button';
+import SectionHeading from '../../components/common/SectionHeading';
+
+export default function EventsSection() {
+  const [calIdx, setCalIdx] = useState(0);
+  const [selectedDay, setSelectedDay] = useState(null);
+  const eventsCarousel = useCarousel();
+
+  const { data: calendarMonths } = useAsyncData(getCalendarMonths, []);
+  const { data: upcomingEvents } = useAsyncData(getUpcomingEvents, []);
+
+  const currentMonth = calendarMonths[calIdx] || null;
+
+  const activeCalendarEvent = useMemo(() => {
+    if (!currentMonth) return null;
+    if (selectedDay && currentMonth.events[selectedDay]) {
+      return currentMonth.events[selectedDay];
+    }
+    const firstKey = Object.keys(currentMonth.events)[0];
+    return firstKey ? currentMonth.events[firstKey] : null;
+  }, [currentMonth, selectedDay]);
+
+  return (
+    <section id="events" className="relative overflow-hidden py-section bg-pine-overlay">
+      <div
+        className="absolute inset-0 bg-gradient-to-br from-pine-overlay/95 via-light-primary-container/90 to-pine-overlay/95 dark:from-dark-surface-container-lowest/95 dark:via-pine-overlay/90 dark:to-dark-surface-container-low/95"
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10 max-w-7xl mx-auto px-gutter-lg md:px-page-margin">
+        <SectionHeading title="Upcoming Events & Calendar" light />
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          {/* Left: Compact Interactive Event Calendar */}
+          {currentMonth && (
+            <aside
+              aria-label="Event Calendar"
+              className="lg:col-span-4 flex flex-col gap-gutter-md rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg text-light-on-surface dark:text-dark-on-surface"
+            >
+              <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant">
+                <Button
+                  variant="pill"
+                  aria-label="Previous month"
+                  onClick={() => {
+                    setCalIdx((prev) => (prev - 1 + calendarMonths.length) % calendarMonths.length);
+                    setSelectedDay(null);
+                  }}
+                  className="w-9 h-9 text-light-primary dark:text-dark-primary"
+                >
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    chevron_left
+                  </span>
+                </Button>
+                <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                  {currentMonth.label}
+                </h3>
+                <Button
+                  variant="pill"
+                  aria-label="Next month"
+                  onClick={() => {
+                    setCalIdx((prev) => (prev + 1) % calendarMonths.length);
+                    setSelectedDay(null);
+                  }}
+                  className="w-9 h-9 text-light-primary dark:text-dark-primary"
+                >
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    chevron_right
+                  </span>
+                </Button>
+              </div>
+
+              <div>
+                <div className="grid grid-cols-7 gap-1 text-center font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant pb-gutter-xs">
+                  <span>Su</span>
+                  <span>Mo</span>
+                  <span>Tu</span>
+                  <span>We</span>
+                  <span>Th</span>
+                  <span>Fr</span>
+                  <span>Sa</span>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center font-body text-body-sm tabular-nums">
+                  {Array.from({ length: currentMonth.startDay }).map((_, idx) => (
+                    <span key={`blank-${currentMonth.monthKey}-${idx}`} />
+                  ))}
+                  {Array.from({ length: currentMonth.days }).map((_, idx) => {
+                    const dayNum = idx + 1;
+                    const hasEvent = Boolean(currentMonth.events[dayNum]);
+                    return (
+                      <button
+                        key={`${currentMonth.monthKey}-${dayNum}`}
+                        type="button"
+                        onClick={() => hasEvent && setSelectedDay(dayNum)}
+                        className={
+                          hasEvent
+                            ? 'py-1 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm'
+                            : 'py-1 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container'
+                        }
+                      >
+                        {dayNum}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {activeCalendarEvent && (
+                <div className="mt-auto rounded bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md border border-light-outline-variant/60 dark:border-dark-outline-variant text-center">
+                  <span className="font-label text-label-sm uppercase tracking-wider text-light-secondary dark:text-dark-secondary">
+                    {activeCalendarEvent.meta}
+                  </span>
+                  <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
+                    {activeCalendarEvent.title}
+                  </p>
+                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {activeCalendarEvent.loc}
+                  </p>
+                </div>
+              )}
+            </aside>
+          )}
+
+          {/* Right: Upcoming Events Panel */}
+          <div className="lg:col-span-8 min-w-0 flex flex-col justify-between gap-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low rounded p-gutter-lg border border-light-outline-variant dark:border-dark-outline-variant">
+            <div className="flex items-center justify-between gap-gutter-md pb-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant">
+              <div className="flex items-center gap-gutter-sm">
+                <span className="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary">
+                  Upcoming Schedule
+                </span>
+                <Link
+                  to="/events"
+                  className="font-label text-label-sm text-light-secondary dark:text-dark-secondary hover:underline"
+                >
+                  All Events →
+                </Link>
+              </div>
+              <div className="flex items-center gap-gutter-xs">
+                <Button
+                  variant="pill"
+                  onClick={eventsCarousel.handlePrev}
+                  aria-label="Previous upcoming events"
+                  className="w-9 h-9 text-light-primary dark:text-dark-primary"
+                >
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    chevron_left
+                  </span>
+                </Button>
+                <Button
+                  variant="pill"
+                  onClick={eventsCarousel.handleNext}
+                  aria-label="Next upcoming events"
+                  className="w-9 h-9 text-light-primary dark:text-dark-primary"
+                >
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    chevron_right
+                  </span>
+                </Button>
+              </div>
+            </div>
+
+            <div
+              ref={eventsCarousel.trackRef}
+              onMouseEnter={eventsCarousel.pauseAuto}
+              onMouseLeave={eventsCarousel.resumeAuto}
+              onFocus={eventsCarousel.pauseAuto}
+              onBlur={eventsCarousel.resumeAuto}
+              className="flex gap-gutter-md overflow-x-auto scroll-smooth snap-x snap-mandatory no-scrollbar items-stretch flex-1"
+            >
+              {upcomingEvents.map((ev) => (
+                <EventCard key={ev.id} event={ev} variant="compact" />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

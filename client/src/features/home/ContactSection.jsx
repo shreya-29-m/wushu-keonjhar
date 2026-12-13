@@ -1,7 +1,9 @@
-
 import { useState } from 'react';
-import { INQUIRY_TOPICS } from '../../data/faqsAndContactData';
-import { IMAGES } from '../../data/mediaUrls';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { getInquiryTopics, submitInquiry } from '../../services/contactService';
+import { getContactOffice } from '../../services/siteConfigService';
+import Button from '../../components/common/Button';
+import SiteImage from '../../components/common/SiteImage';
 
 export default function ContactSection() {
   const [name, setName] = useState('');
@@ -11,73 +13,77 @@ export default function ContactSection() {
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState({});
   const [contactStatus, setContactStatus] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e) {
+  const { data: office } = useAsyncData(getContactOffice, {
+    officeTitle: '',
+    officeAddressLines: [],
+    officeHours: '',
+    mapPinLabel: '',
+    mapAriaLabel: 'Location map',
+    backgroundPhoto: '',
+    formTitle: 'Send a Message',
+    submitButtonText: 'Send Message',
+    contactHint: '',
+  });
+  const { data: topics } = useAsyncData(getInquiryTopics, []);
+
+  async function handleSubmit(e) {
     e.preventDefault();
 
     const newErrors = {};
-
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
     const trimmedPhone = phone.trim();
     const trimmedMessage = message.trim();
 
-    // Name: 2–60 characters
     if (!/^[\p{L}][\p{L}\s.'-]{1,59}$/u.test(trimmedName)) {
       newErrors.name = 'Enter a valid name (2–60 characters).';
     }
-
-    // At least one contact method is required
     if (!trimmedEmail && !trimmedPhone) {
       newErrors.contact = 'Please provide either your email or phone number.';
     }
-
-    // Email validation (only when provided)
-    if (
-      trimmedEmail &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)
-    ) {
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
       newErrors.email = 'Please enter a valid email address.';
     }
-
-    // Indian mobile: 10 digits, optionally with +91
-    if (
-      trimmedPhone &&
-      !/^(?:\+91[\s-]?)?[6-9]\d{9}$/.test(trimmedPhone)
-    ) {
+    if (trimmedPhone && !/^(?:\+91[\s-]?)?[6-9]\d{9}$/.test(trimmedPhone)) {
       newErrors.phone = 'Enter a valid 10-digit Indian mobile number.';
     }
-
     if (!topic) {
       newErrors.topic = 'Please select an inquiry topic.';
     }
-
     if (trimmedMessage.length < 10 || trimmedMessage.length > 1000) {
       newErrors.message = 'Message must contain 10–1000 characters.';
     }
 
     setErrors(newErrors);
-
     if (Object.keys(newErrors).length > 0) {
       setContactStatus('');
       return;
     }
 
-    // Frontend validation only; actual message delivery needs backend integration.
-    setContactStatus(
-      'Your details passed validation. Message submission is not connected yet.',
-    );
+    setSubmitting(true);
+    const res = await submitInquiry({
+      name: trimmedName,
+      email: trimmedEmail,
+      phone: trimmedPhone,
+      topic,
+      message: trimmedMessage,
+    });
+    setSubmitting(false);
 
-    setName('');
-    setEmail('');
-    setPhone('');
-    setTopic('');
-    setMessage('');
+    setContactStatus(res.message || res.error || 'Demo mode: this message is not sent anywhere yet.');
+    if (res.sent) {
+      setName('');
+      setEmail('');
+      setPhone('');
+      setTopic('');
+      setMessage('');
+    }
   }
 
   const inputClass =
     'w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-gutter-md py-gutter-sm font-body text-body-md text-center';
-
   const errorClass = 'text-red-600 dark:text-red-400 font-body text-body-sm';
 
   return (
@@ -85,16 +91,16 @@ export default function ContactSection() {
       id="contact"
       className="relative overflow-hidden py-section bg-gradient-to-b from-light-surface-container-lowest via-light-surface-container-low to-light-surface-variant/75 dark:from-dark-surface dark:via-dark-surface-container-low dark:to-dark-surface-container"
     >
-      <img
-        src={IMAGES.dojoInterior}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.06] dark:opacity-[0.09] pointer-events-none"
-      />
+      {office.backgroundPhoto && (
+        <SiteImage
+          src={office.backgroundPhoto}
+          decorative
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.06] dark:opacity-[0.09] pointer-events-none"
+        />
+      )}
 
       <div className="relative z-10 max-w-5xl mx-auto px-gutter-lg md:px-page-margin">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
-
           {/* Office Details */}
           <div className="h-full flex flex-col items-center justify-between text-center p-gutter-xl rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-md">
             <div className="flex flex-col items-center gap-gutter-xs">
@@ -105,24 +111,24 @@ export default function ContactSection() {
                 location_on
               </span>
               <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                District Headquarters
+                {office.officeTitle}
               </h3>
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Keonjhar Indoor Stadium, Mining Road
-                <br />
-                Keonjhar, Odisha 758001
+                {office.officeAddressLines[0]}
+                {office.officeAddressLines[1] && (
+                  <>
+                    <br />
+                    {office.officeAddressLines[1]}
+                  </>
+                )}
               </p>
               <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                Mon–Sat · 06:00–10:00 &amp; 16:30–19:30
+                {office.officeHours}
               </span>
             </div>
 
             <div className="w-full h-36 rounded overflow-hidden bg-light-surface-variant/60 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant relative">
-              <svg
-                viewBox="0 0 360 150"
-                className="w-full h-full"
-                aria-label="Keonjhar Indoor Stadium location map"
-              >
+              <svg viewBox="0 0 360 150" className="w-full h-full" aria-label={office.mapAriaLabel}>
                 <path
                   d="M20 40 H340 M20 105 H340 M110 15 V135 M245 15 V135"
                   className="stroke-light-outline-variant dark:stroke-dark-outline-variant"
@@ -132,7 +138,7 @@ export default function ContactSection() {
                 <circle cx="180" cy="72" r="6" className="fill-light-primary dark:fill-dark-primary" />
               </svg>
               <span className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-sm border border-light-outline-variant/60">
-                Mining Road · Keonjhar
+                {office.mapPinLabel}
               </span>
             </div>
           </div>
@@ -144,10 +150,9 @@ export default function ContactSection() {
             className="h-full flex flex-col items-center text-center p-gutter-xl rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-md"
           >
             <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              Send a Message
+              {office.formTitle}
             </h3>
 
-            {/* Full Name */}
             <div className="w-full">
               <input
                 type="text"
@@ -166,7 +171,6 @@ export default function ContactSection() {
               {errors.name && <p className={errorClass}>{errors.name}</p>}
             </div>
 
-            {/* Email */}
             <div className="w-full">
               <input
                 type="email"
@@ -184,7 +188,6 @@ export default function ContactSection() {
               {errors.email && <p className={errorClass}>{errors.email}</p>}
             </div>
 
-            {/* Phone */}
             <div className="w-full">
               <input
                 type="tel"
@@ -204,14 +207,15 @@ export default function ContactSection() {
             </div>
 
             <p className="w-full text-left font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              * Provide at least one contact method: email or phone.
+              {office.contactHint}
             </p>
 
             {errors.contact && (
-              <p className={errorClass} role="alert">{errors.contact}</p>
+              <p className={errorClass} role="alert">
+                {errors.contact}
+              </p>
             )}
 
-            {/* Inquiry Topic */}
             <div className="w-full">
               <select
                 required
@@ -225,8 +229,8 @@ export default function ContactSection() {
                 className={inputClass}
               >
                 <option value="">Select Inquiry Topic *</option>
-                {INQUIRY_TOPICS.map((item) => (
-                  <option key={item.value} value={item.value}>
+                {topics.map((item) => (
+                  <option key={item.id} value={item.value}>
                     {item.label}
                   </option>
                 ))}
@@ -234,7 +238,6 @@ export default function ContactSection() {
               {errors.topic && <p className={errorClass}>{errors.topic}</p>}
             </div>
 
-            {/* Message */}
             <div className="w-full">
               <textarea
                 rows={3}
@@ -257,15 +260,17 @@ export default function ContactSection() {
               </p>
             </div>
 
-            <button
+            <Button
               type="submit"
-              className="btn-3d-primary inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:bg-light-primary-container"
+              variant="primary"
+              disabled={submitting}
+              className="px-gutter-lg py-gutter-sm text-label-lg"
             >
-              <span>Send Message</span>
-            </button>
+              <span>{submitting ? 'Sending...' : office.submitButtonText}</span>
+            </Button>
 
             {contactStatus && (
-              <p role="status" className="font-body text-body-sm text-light-primary dark:text-dark-primary">
+              <p role="status" className="font-body text-body-sm text-light-secondary dark:text-dark-secondary">
                 {contactStatus}
               </p>
             )}
