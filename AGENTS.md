@@ -14,7 +14,7 @@ Official public-facing website and future CMS platform for the **Keonjhar Distri
 - `client/src/components/cards/` — Reusable domain cards (`DojoCard`, `EventCard`, `MemberCard`, `NewsCard`, `SponsorCard`).
 - `client/src/features/home/` — Home page sections (`HeroSection`–`ContactSection`).
 - `client/src/components/gallery/` — Gallery-specific components (`AlbumModal`).
-- `client/src/data/` — Static content modules matching `KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` field names.
+- `client/src/data/` — Static content modules matching `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` field names.
 - `client/src/services/` — Data-access adapter layer (components call services, never `data/` directly).
 - `client/src/hooks/` — Reusable React hooks (`useCarousel`).
 - `client/public/images/` — Compressed local WebP image assets.
@@ -42,7 +42,7 @@ Verify against `package.json` before running:
   - `npm run ci` — Run `lint`, `format:check`, `check:size`, `test`, and `build` in sequence
 
 ## 5. Requirements & Implementation Plan
-- **Data Fields & Permissions:** `KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` (planned move to `docs/requirements/` in Fix 14).
+- **Data Fields & Permissions:** `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md`.
 - **Stitch Handover Context:** `project_context_handover_memory.md`.
 - **Milestone Plan:** `docs/implementation/README.md` (`M1`–`M11`).
 
@@ -61,7 +61,7 @@ Verify against `package.json` before running:
 
 ## 8. Coding & Architecture Rules
 - **400-line limit:** Every `.js`, `.jsx`, and `.css` file in `client/src/` must stay under 400 lines.
-- **No typed-in content in components:** All text, names, addresses, phone numbers, and lists live in `client/src/data/` using field names from `KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md`. Store dates as ISO strings (`YYYY-MM-DD`) and format only on display.
+- **No typed-in content in components:** All text, names, addresses, phone numbers, and lists live in `client/src/data/` using field names from `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md`. Store dates as ISO strings (`YYYY-MM-DD`) and format only on display.
 - **Services-only data access:** Components call `client/src/services/*` only; only `services/` may import from `data/`.
 - **Reusable components:** Repeated markup (headings, links, cards, modals) belongs in `components/common/` or feature folders and is rendered with `.map()`.
 - **Unique IDs & React keys:** Every record in `data/` must have a unique `id`. Always use `key={item.id}` — never array index `idx` for dynamic/filterable lists.

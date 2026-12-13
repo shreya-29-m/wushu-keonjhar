@@ -9,7 +9,7 @@
 ## Project Overview
 - **Frontend (`client/`, `localhost:5173`):** React 19 + Vite 8 + Tailwind CSS v3. Home page (`M1-T1`–`M1-T4`), client routing (`M1-T5`), and all eight visitor subpages (`M2`–`M9`) are implemented with `React.lazy`, `PageLayout`, and `NotFoundPage`.
 - **Backend (`server/`, `localhost:4000`):** Express 5 + Mongoose 9 + `dotenv` + `cors` + `bcryptjs` installed; MongoDB connection and `GET /api/health` are working. Models, CORS middleware wiring, public APIs, and CMS (`M10`–`M11`) are pending.
-- **Specification:** `KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` + Stitch 8-screen prototype.
+- **Specification:** `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` + Stitch 8-screen prototype.
 
 ---
 
