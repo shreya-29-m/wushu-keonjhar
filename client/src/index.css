@@ -50,7 +50,8 @@
 }
 
 .news-ticker-wrap:hover .animate-news-ticker,
-.news-ticker-wrap:focus-within .animate-news-ticker {
+.news-ticker-wrap:focus-within .animate-news-ticker,
+.news-ticker-paused .animate-news-ticker {
   animation-play-state: paused;
 }
 
@@ -313,4 +314,24 @@
   background-image:
     radial-gradient(at 18% 18%, rgba(123, 216, 177, 0.08) 0px, transparent 55%),
     radial-gradient(at 82% 82%, rgba(255, 182, 142, 0.06) 0px, transparent 52%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .animate-news-ticker {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .btn-3d-primary,
+  .btn-3d-light,
+  .btn-3d-dark,
+  .btn-3d-surface,
+  .btn-3d-pill {
+    transition: none !important;
+    transform: none !important;
+  }
 }

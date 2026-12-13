@@ -25,7 +25,9 @@ function ScrollManager() {
     if (hash) {
       const target = document.getElementById(hash.slice(1));
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth' });
+        const reduced =
+          typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
         return;
       }
     }

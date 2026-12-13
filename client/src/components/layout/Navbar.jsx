@@ -1,28 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ANNOUNCEMENTS } from '../../data/heroAndAboutData';
-
-const PRIMARY_LINKS = [
-  { label: 'Home', to: '/' },
-  { label: 'About', to: '/#about' },
-  { label: 'News', to: '/news' },
-  { label: 'Events', to: '/events' },
-  { label: 'Gallery', to: '/gallery' },
-  { label: 'Dojos', to: '/dojos' },
-  { label: 'Members', to: '/members' },
-];
-
-const MORE_LINKS = [
-  { label: 'Achievements', to: '/achievements' },
-  { label: 'FAQs', to: '/faqs' },
-  { label: 'Contact', to: '/#contact' },
-];
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { getAnnouncements, getBranding, getNavigationLinks } from '../../services/siteConfigService';
+import { formatIsoShortRange } from '../../utils/dateUtils';
+import NavLink from '../common/NavLink';
 
 export default function Navbar({ isDark, onToggleTheme, onShare }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [tickerPaused, setTickerPaused] = useState(() =>
+    typeof window !== 'undefined' ? Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) : false,
+  );
   const moreWrapRef = useRef(null);
   const { pathname } = useLocation();
+
+  const { data: branding } = useAsyncData(getBranding, {
+    associationShortName: 'Keonjhar Wushu',
+    associationSubtitle: 'District Association',
+  });
+  const { data: navLinks } = useAsyncData(getNavigationLinks, { primary: [], more: [] });
+  const { data: announcements } = useAsyncData(getAnnouncements, []);
 
   const isMoreActive = pathname === '/achievements' || pathname === '/faqs';
 
@@ -71,33 +68,21 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
               </span>
               <span className="flex flex-col text-left">
                 <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">
-                  Keonjhar Wushu
+                  {branding.associationShortName}
                 </span>
                 <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  District Association
+                  {branding.associationSubtitle}
                 </span>
               </span>
             </Link>
 
             {/* Locked Single-Row Desktop Navigation */}
             <nav aria-label="Primary" className="hidden xl:flex items-center justify-center gap-gutter-md">
-              {PRIMARY_LINKS.map((link) => {
-                const active = isLinkActive(link.to);
-                return (
-                  <Link
-                    key={link.label}
-                    to={link.to}
-                    aria-current={active ? 'page' : undefined}
-                    className={
-                      active
-                        ? 'px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-primary dark:text-dark-primary bg-light-surface-variant/60 dark:bg-dark-surface-variant/60'
-                        : 'px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change'
-                    }
-                  >
-                    {link.label}
-                  </Link>
-                );
-              })}
+              {navLinks.primary.map((link) => (
+                <NavLink key={link.id} to={link.to} active={isLinkActive(link.to)} variant="desktop">
+                  {link.label}
+                </NavLink>
+              ))}
 
               {/* More Dropdown: Achievements, FAQs, Contact */}
               <div ref={moreWrapRef} className="relative">
@@ -125,23 +110,17 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
                     id="nav-more-menu"
                     className="absolute right-0 mt-2 w-48 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 text-left"
                   >
-                    {MORE_LINKS.map((item) => {
-                      const active = isLinkActive(item.to);
-                      return (
-                        <Link
-                          key={item.label}
-                          to={item.to}
-                          onClick={() => setMoreOpen(false)}
-                          className={`block px-gutter-md py-gutter-sm font-label text-label-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container ${
-                            active
-                              ? 'text-light-primary dark:text-dark-primary bg-light-surface-variant/40 dark:bg-dark-surface-variant/40'
-                              : 'text-light-on-surface dark:text-dark-on-surface'
-                          }`}
-                        >
-                          {item.label}
-                        </Link>
-                      );
-                    })}
+                    {navLinks.more.map((item) => (
+                      <NavLink
+                        key={item.id}
+                        to={item.to}
+                        active={isLinkActive(item.to)}
+                        variant="dropdown"
+                        onClick={() => setMoreOpen(false)}
+                      >
+                        {item.label}
+                      </NavLink>
+                    ))}
                   </div>
                 )}
               </div>
@@ -194,38 +173,33 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
               className="xl:hidden pb-gutter-md pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant"
             >
               <div className="grid grid-cols-3 gap-gutter-sm text-center">
-                {PRIMARY_LINKS.map((link) => {
-                  const active = isLinkActive(link.to);
-                  return (
-                    <Link
-                      key={link.label}
-                      to={link.to}
-                      onClick={() => setMobileOpen(false)}
-                      className={
-                        active
-                          ? 'py-gutter-xs rounded font-label text-label-md text-light-primary dark:text-dark-primary'
-                          : 'py-gutter-xs rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                      }
-                    >
-                      {link.label}
-                    </Link>
-                  );
-                })}
+                {navLinks.primary.map((link) => (
+                  <NavLink
+                    key={link.id}
+                    to={link.to}
+                    active={isLinkActive(link.to)}
+                    variant="mobile"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    {link.label}
+                  </NavLink>
+                ))}
               </div>
               <details className="mt-gutter-sm pt-gutter-sm border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 text-center">
                 <summary className="py-gutter-xs font-label text-label-md text-light-primary dark:text-dark-primary cursor-pointer list-none">
                   More (Achievements · FAQs · Contact)
                 </summary>
                 <div className="grid grid-cols-3 gap-gutter-sm pt-gutter-xs">
-                  {MORE_LINKS.map((item) => (
-                    <Link
-                      key={item.label}
+                  {navLinks.more.map((item) => (
+                    <NavLink
+                      key={item.id}
                       to={item.to}
+                      active={isLinkActive(item.to)}
+                      variant="mobile"
                       onClick={() => setMobileOpen(false)}
-                      className="py-gutter-xs rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
                     >
                       {item.label}
-                    </Link>
+                    </NavLink>
                   ))}
                 </div>
               </details>
@@ -238,7 +212,7 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
       <div
         id="announcement-ticker"
         aria-label="Announcements Ticker"
-        className="news-ticker-wrap w-full bg-gradient-to-r from-pine-overlay via-light-primary-container to-pine-overlay dark:from-dark-surface-container-lowest dark:via-pine-overlay dark:to-dark-surface-container-lowest text-light-on-primary border-b border-light-on-primary/15 dark:border-dark-outline-variant overflow-hidden"
+        className={`news-ticker-wrap ${tickerPaused ? 'news-ticker-paused' : ''} w-full bg-gradient-to-r from-pine-overlay via-light-primary-container to-pine-overlay dark:from-dark-surface-container-lowest dark:via-pine-overlay dark:to-dark-surface-container-lowest text-light-on-primary border-b border-light-on-primary/15 dark:border-dark-outline-variant overflow-hidden`}
       >
         <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin flex items-center gap-gutter-md py-gutter-xs">
           <Link
@@ -253,16 +227,16 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
           <div className="flex-1 overflow-hidden">
             <div className="animate-news-ticker items-center gap-gutter-xl">
               {[false, true].map((isDup) =>
-                ANNOUNCEMENTS.map((item, idx) => (
-                  <span key={`${isDup ? 'dup' : 'main'}-${idx}`} className="inline-flex items-center gap-gutter-xl">
+                announcements.map((item) => (
+                  <span key={`${isDup ? 'dup' : 'main'}-${item.id}`} className="inline-flex items-center gap-gutter-xl">
                     <Link
-                      to={`/${item.href}`}
+                      to={item.href}
                       aria-hidden={isDup || undefined}
                       tabIndex={isDup ? -1 : undefined}
                       className="inline-flex items-center gap-gutter-sm font-body text-body-sm text-light-on-primary hover:text-light-inverse-primary transition-colors duration-state-change whitespace-nowrap"
                     >
                       <span className="font-label text-label-sm text-light-inverse-primary uppercase">
-                        {item.date}
+                        {formatIsoShortRange(item.startDate, item.endDate)}
                       </span>
                       <span>{item.text}</span>
                     </Link>
@@ -274,6 +248,18 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
               )}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setTickerPaused((prev) => !prev)}
+            aria-pressed={tickerPaused}
+            aria-label={tickerPaused ? 'Resume announcements ticker' : 'Pause announcements ticker'}
+            className="shrink-0 inline-flex items-center gap-1 px-gutter-sm py-1 rounded-sm border border-light-on-primary/35 bg-pine-overlay/60 text-light-on-primary hover:bg-pine-overlay font-label text-label-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-light-inverse-primary"
+          >
+            <span className="material-symbols-outlined text-label-md" aria-hidden="true">
+              {tickerPaused ? 'play_arrow' : 'pause'}
+            </span>
+            <span className="hidden sm:inline">{tickerPaused ? 'Play' : 'Pause'}</span>
+          </button>
         </div>
       </div>
     </>

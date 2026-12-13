@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 
+function prefersReducedMotion() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 /**
  * Provides prev/next scroll controls and 8s auto-scroll for a horizontal snap carousel.
- * Pauses auto-scroll while hovered or focused.
+ * Pauses auto-scroll while hovered or focused and disables auto-scroll for reduced-motion users.
  */
 export function useCarousel() {
   const trackRef = useRef(null);
@@ -19,21 +24,23 @@ export function useCarousel() {
   const scrollNext = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
     const maxScroll = track.scrollWidth - track.clientWidth;
     if (track.scrollLeft >= maxScroll - 8) {
-      track.scrollTo({ left: 0, behavior: 'smooth' });
+      track.scrollTo({ left: 0, behavior });
     } else {
-      track.scrollBy({ left: getStep(), behavior: 'smooth' });
+      track.scrollBy({ left: getStep(), behavior });
     }
   }, [getStep]);
 
   const scrollPrev = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
     if (track.scrollLeft <= 8) {
-      track.scrollTo({ left: track.scrollWidth - track.clientWidth, behavior: 'smooth' });
+      track.scrollTo({ left: track.scrollWidth - track.clientWidth, behavior });
     } else {
-      track.scrollBy({ left: -getStep(), behavior: 'smooth' });
+      track.scrollBy({ left: -getStep(), behavior });
     }
   }, [getStep]);
 
@@ -46,12 +53,24 @@ export function useCarousel() {
 
   const startAuto = useCallback(() => {
     stopAuto();
+    if (prefersReducedMotion()) return;
     timerRef.current = setInterval(scrollNext, 8000);
   }, [scrollNext, stopAuto]);
 
   useEffect(() => {
     startAuto();
-    return stopAuto;
+    if (typeof window === 'undefined' || !window.matchMedia) return stopAuto;
+
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => {
+      if (media.matches) stopAuto();
+      else startAuto();
+    };
+    media.addEventListener('change', onChange);
+    return () => {
+      stopAuto();
+      media.removeEventListener('change', onChange);
+    };
   }, [startAuto, stopAuto]);
 
   const handlePrev = useCallback(() => {
