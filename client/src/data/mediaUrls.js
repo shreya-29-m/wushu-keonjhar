@@ -1,0 +1,15 @@
+export const IMAGES = {
+  hero: 'home/hero-taolu-group.webp',
+  weapons: 'about/wushu-practice-weapons.webp',
+  dojoInterior: 'dojos/kalinga-nagar-central-dojo.webp',
+  camp: 'news/winter-taolu-camp.webp',
+  squad: 'news/odisha-state-squad.webp',
+  barbil: 'dojos/barbil-sports-complex.webp',
+  bgForest: 'home/keonjhar-forest-backdrop.webp',
+  championship: 'events/district-championship-arena.webp',
+  sanda: 'events/sanda-sparring-camp.webp',
+  videoTaolu: 'gallery/changquan-taolu-routine.webp',
+  medalistFemale: 'achievements/medalist-female-taolu.webp',
+  medalistMale: 'achievements/medalist-male-sanda.webp',
+  medalistJunior: 'achievements/medalist-junior-podium.webp',
+};

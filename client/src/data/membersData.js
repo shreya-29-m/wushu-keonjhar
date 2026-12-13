@@ -1,0 +1,93 @@
+import { IMAGES } from './mediaUrls';
+
+export const MEMBER_ROLES = ['All Members', 'Executive Board', 'Head Coaches', 'Referees & Judges'];
+
+export const LEADERSHIP_SECTION_CONFIG = {
+  id: 'kdwa-leadership-header',
+  heading: 'Association Leadership Tree',
+  subtitle:
+    'Organizational hierarchy guiding Wushu governance, Taolu forms, and Sanda training across Keonjhar District.',
+  backgroundPhoto: IMAGES.bgForest,
+  ctaText: 'View Full Committee',
+  ctaTo: '/members',
+};
+
+export const MEMBERS = [
+  {
+    id: 'member-debashis-mohanty',
+    fullName: 'Debashis Mohanty',
+    roleCategory: 'Executive Board',
+    officialTitle: 'General Secretary',
+    reportsTo: null,
+    assignedDojo: 'dojo-kalinga-nagar',
+    shortBio: 'NIS Certified Coach & National Judge · District Head',
+    profilePhoto: IMAGES.medalistMale,
+    isCertifiedCoach: true,
+  },
+  {
+    id: 'member-susmita-panda',
+    fullName: 'Susmita Panda',
+    roleCategory: 'Head Coaches',
+    officialTitle: 'Chief Taolu Coach',
+    reportsTo: 'member-debashis-mohanty',
+    assignedDojo: 'dojo-anandapur',
+    shortBio: 'Former National Gold Medalist · Changquan & Taijiquan Wing',
+    profilePhoto: IMAGES.medalistFemale,
+    isCertifiedCoach: true,
+  },
+  {
+    id: 'member-rajeshwar-munda',
+    fullName: 'Rajeshwar Munda',
+    roleCategory: 'Head Coaches',
+    officialTitle: 'Sanda Director',
+    reportsTo: 'member-debashis-mohanty',
+    assignedDojo: 'dojo-barbil',
+    shortBio: 'State Sanda Referee · Barbil Conditioning & Sparring Wing',
+    profilePhoto: IMAGES.medalistJunior,
+    isCertifiedCoach: true,
+  },
+  {
+    id: 'member-ananya-patra',
+    fullName: 'Ananya Patra',
+    roleCategory: 'Head Coaches',
+    officialTitle: 'Anandapur Dojo Lead',
+    reportsTo: 'member-susmita-panda',
+    assignedDojo: 'dojo-anandapur',
+    shortBio: 'Junior Taolu & Weapons Instructor',
+    profilePhoto: IMAGES.medalistFemale,
+    isCertifiedCoach: true,
+  },
+  {
+    id: 'member-satyajit-nayak',
+    fullName: 'Satyajit Nayak',
+    roleCategory: 'Executive Board',
+    officialTitle: 'Joda Block Lead',
+    reportsTo: 'member-rajeshwar-munda',
+    assignedDojo: 'dojo-joda',
+    shortBio: "Youth Sanda & Women's Batch Coach",
+    profilePhoto: IMAGES.medalistJunior,
+    isCertifiedCoach: true,
+  },
+  {
+    id: 'member-pravat-sahoo',
+    fullName: 'Pravat Kumar Sahoo',
+    roleCategory: 'Referees & Judges',
+    officialTitle: 'Chief District Referee',
+    reportsTo: null,
+    assignedDojo: 'dojo-kalinga-nagar',
+    shortBio: 'WAI Certified Judge · Taolu & Sanda Scoring Panel',
+    profilePhoto: IMAGES.medalistMale,
+    isCertifiedCoach: false,
+  },
+  {
+    id: 'member-manasi-swain',
+    fullName: 'Manasi Swain',
+    roleCategory: 'Referees & Judges',
+    officialTitle: 'State Sanda Judge',
+    reportsTo: null,
+    assignedDojo: 'dojo-kalinga-nagar',
+    shortBio: 'Women’s Division Official · Keonjhar Indoor Stadium',
+    profilePhoto: IMAGES.medalistFemale,
+    isCertifiedCoach: false,
+  },
+];

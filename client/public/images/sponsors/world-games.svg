@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 40" fill="none">
+  <defs>
+    <linearGradient id="twg-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A855F7" />
+      <stop offset="55%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#84CC16" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M10 10 V24 A10 10 0 0 0 30 24 V12 A10 10 0 0 1 50 12 V24 A10 10 0 0 1 30 24"
+    stroke="url(#twg-grad)"
+    stroke-width="4"
+    stroke-linecap="round"
+  />
+</svg>
