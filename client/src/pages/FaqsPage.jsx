@@ -1,32 +1,19 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useState } from 'react';
+import Button from '../components/common/Button';
+import EmptyState from '../components/common/EmptyState';
 import SubpageBreadcrumb from '../components/layout/SubpageBreadcrumb';
-import { FAQS } from '../data/faqsAndContactData';
-
-const TOPICS = ['All Topics', 'Admissions', 'Training & Gear', 'Competitions', 'Safety & Rules'];
-
-const TOPIC_MAP = {
-  0: 'Admissions',
-  1: 'Training & Gear',
-  2: 'Competitions',
-  3: 'Safety & Rules',
-  4: 'Admissions',
-  5: 'Competitions',
-  6: 'Admissions',
-};
+import useAsyncData from '../hooks/useAsyncData';
+import { getFaqs, getFaqTopics } from '../services/faqService';
 
 export default function FaqsPage() {
   const [query, setQuery] = useState('');
   const [activeTopic, setActiveTopic] = useState('All Topics');
 
-  const filteredFaqs = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return FAQS.map((item, idx) => ({ ...item, topic: TOPIC_MAP[idx] || 'Admissions' })).filter((item) => {
-      const okTopic = activeTopic === 'All Topics' || item.topic === activeTopic;
-      const okQ = !q || item.q.toLowerCase().includes(q) || item.a.toLowerCase().includes(q);
-      return okTopic && okQ;
-    });
-  }, [query, activeTopic]);
+  const loadTopics = useCallback(() => getFaqTopics(), []);
+  const { data: topics } = useAsyncData(loadTopics, []);
+
+  const loadFaqs = useCallback(() => getFaqs({ query, topic: activeTopic }), [query, activeTopic]);
+  const { data: filteredFaqs, loading, error } = useAsyncData(loadFaqs, []);
 
   return (
     <div className="bg-wushu-faqs min-h-[70vh]">
@@ -58,80 +45,84 @@ export default function FaqsPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
-              {TOPICS.map((topic) => (
-                <button
+              {topics.map((topic) => (
+                <Button
                   key={topic}
-                  type="button"
+                  variant={activeTopic === topic ? 'primary' : 'pill'}
                   onClick={() => setActiveTopic(topic)}
-                  className={
-                    activeTopic === topic
-                      ? 'btn-3d-primary px-gutter-md py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md'
-                      : 'btn-3d-pill px-gutter-md py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-md'
-                  }
+                  className="px-gutter-md py-1.5 text-label-md"
                 >
                   {topic}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
 
-          {/* Accordions */}
-          <div className="flex flex-col gap-gutter-md">
-            {filteredFaqs.map((item) => (
-              <details
-                key={item.q}
-                open={Boolean(item.defaultOpen)}
-                className="group rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden"
-              >
-                <summary className="flex items-center justify-between gap-gutter-md p-gutter-lg cursor-pointer list-none text-left">
-                  <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface flex-1">
-                    {item.q}
-                  </span>
-                  <span
-                    className="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary transition-transform duration-state-change group-open:rotate-180 shrink-0"
-                    aria-hidden="true"
-                  >
-                    expand_more
-                  </span>
-                </summary>
-                <div className="px-gutter-lg pb-gutter-lg text-left">
-                  <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {item.a}
-                  </p>
-                </div>
-              </details>
-            ))}
-          </div>
+          {error && (
+            <EmptyState
+              icon="error"
+              title="Unable to load FAQs"
+              resetLabel="Show All FAQs"
+              onReset={() => {
+                setQuery('');
+                setActiveTopic('All Topics');
+              }}
+            />
+          )}
 
-          {filteredFaqs.length === 0 && (
-            <div className="rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-              <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                No matching questions found
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setActiveTopic('All Topics');
-                }}
-                className="btn-3d-primary px-gutter-md py-gutter-xs rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md"
-              >
-                Show All FAQs
-              </button>
+          {loading && filteredFaqs.length === 0 ? (
+            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-center">
+              Loading questions...
+            </p>
+          ) : (
+            <div className="flex flex-col gap-gutter-md">
+              {filteredFaqs.map((item) => (
+                <details
+                  key={item.id}
+                  open={Boolean(item.openByDefault)}
+                  className="group rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden"
+                >
+                  <summary className="flex items-center justify-between gap-gutter-md p-gutter-lg cursor-pointer list-none text-left">
+                    <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface flex-1">
+                      {item.question}
+                    </span>
+                    <span
+                      className="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary transition-transform duration-state-change group-open:rotate-180 shrink-0"
+                      aria-hidden="true"
+                    >
+                      expand_more
+                    </span>
+                  </summary>
+                  <div className="px-gutter-lg pb-gutter-lg text-left">
+                    <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {item.answer}
+                    </p>
+                  </div>
+                </details>
+              ))}
             </div>
+          )}
+
+          {!loading && !error && filteredFaqs.length === 0 && (
+            <EmptyState
+              icon="help"
+              title="No matching questions found"
+              resetLabel="Show All FAQs"
+              onReset={() => {
+                setQuery('');
+                setActiveTopic('All Topics');
+              }}
+            />
           )}
 
           {/* Bottom CTA */}
           <div className="flex justify-center mt-gutter-xl">
-            <Link
-              to="/#contact"
-              className="btn-3d-primary inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg"
-            >
+            <Button variant="primary" to="/#contact" className="gap-gutter-sm px-gutter-xl py-gutter-md text-label-lg">
               <span>Still have questions? Contact Us</span>
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                 arrow_forward
               </span>
-            </Link>
+            </Button>
           </div>
         </div>
       </section>

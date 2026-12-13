@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import Button from '../common/Button';
+import Modal from '../common/Modal';
+import SiteImage from '../common/SiteImage';
 
 export default function AlbumModal({ album, initialIndex = 0, onClose }) {
   const [mediaFilter, setMediaFilter] = useState('all');
@@ -7,7 +10,7 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
   const filteredItems = useMemo(() => {
     if (!album) return [];
     if (mediaFilter === 'all') return album.items;
-    return album.items.filter((item) => item.type === mediaFilter);
+    return album.items.filter((item) => item.mediaType === mediaFilter);
   }, [album, mediaFilter]);
 
   const safeIdx = filteredItems.length > 0 ? currentIdx % filteredItems.length : 0;
@@ -16,7 +19,6 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
   useEffect(() => {
     if (!album) return undefined;
     function onKeyDown(e) {
-      if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight' && filteredItems.length > 0) {
         setCurrentIdx((prev) => (prev + 1) % filteredItems.length);
       }
@@ -26,127 +28,121 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [album, filteredItems.length, onClose]);
-
-  if (!album || !activeItem) return null;
+  }, [album, filteredItems.length]);
 
   return (
-    <div
+    <Modal
+      isOpen={Boolean(album && activeItem)}
+      onClose={onClose}
+      labelledBy="album-modal-title"
       id="album-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="album-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-50 bg-pine-overlay/90 flex items-center justify-center p-gutter-md md:p-gutter-lg"
+      maxWidth="max-w-4xl flex flex-col"
     >
-      <div className="max-w-4xl w-full rounded overflow-hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col">
-        {/* Header */}
-        <div className="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
-          <h2 id="album-modal-title" className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-            {album.title}
-          </h2>
-          <div className="flex items-center gap-gutter-xs">
-            {['all', 'photo', 'video'].map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => {
-                  setMediaFilter(f);
-                  setCurrentIdx(0);
-                }}
-                className={
-                  mediaFilter === f
-                    ? 'btn-3d-primary px-gutter-sm py-1 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm uppercase'
-                    : 'btn-3d-pill px-gutter-sm py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-sm uppercase'
-                }
-              >
-                {f === 'all' ? 'All' : f === 'photo' ? 'Photos' : 'Videos'}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-3d-surface ml-2 px-gutter-md py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-sm"
+      {album && activeItem && (
+        <>
+          <div className="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+            <h2
+              id="album-modal-title"
+              className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface"
             >
-              Close
-            </button>
+              {album.albumName}
+            </h2>
+            <div className="flex items-center gap-gutter-xs">
+              {['all', 'photo', 'video'].map((f) => (
+                <Button
+                  key={f}
+                  variant={mediaFilter === f ? 'primary' : 'pill'}
+                  onClick={() => {
+                    setMediaFilter(f);
+                    setCurrentIdx(0);
+                  }}
+                  className="px-gutter-sm py-1 text-label-sm uppercase"
+                >
+                  {f === 'all' ? 'All' : f === 'photo' ? 'Photos' : 'Videos'}
+                </Button>
+              ))}
+              <Button variant="surface" onClick={onClose} className="ml-2 px-gutter-md py-1 text-label-sm">
+                Close
+              </Button>
+            </div>
           </div>
-        </div>
 
-        {/* Stage */}
-        <div className="relative aspect-video w-full bg-pine-overlay overflow-hidden">
-          <img src={activeItem.image} alt={activeItem.title} className="w-full h-full object-cover" />
-          {activeItem.type === 'video' && (
-            <div className="absolute inset-0 flex items-center justify-center bg-pine-overlay/30">
-              <span className="inline-flex items-center gap-2 px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest/95 text-light-primary font-label text-label-lg shadow-lg">
-                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                  play_circle
+          <div className="relative aspect-video w-full bg-pine-overlay overflow-hidden">
+            <SiteImage
+              src={activeItem.mediaUrl}
+              alt={activeItem.title}
+              priority
+              className="w-full h-full object-cover"
+            />
+            {activeItem.mediaType === 'video' && (
+              <div className="absolute inset-0 flex items-center justify-center bg-pine-overlay/30">
+                <span className="inline-flex items-center gap-2 px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest/95 text-light-primary font-label text-label-lg shadow-lg">
+                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                    play_circle
+                  </span>
+                  <span>Video Highlight · {activeItem.duration}</span>
                 </span>
-                <span>Video Highlight · {activeItem.duration}</span>
+              </div>
+            )}
+
+            <Button
+              variant="surface"
+              aria-label="Previous item"
+              onClick={() => setCurrentIdx((prev) => (prev - 1 + filteredItems.length) % filteredItems.length)}
+              className="!absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 !rounded-full bg-light-surface-container-lowest/90"
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                chevron_left
               </span>
-            </div>
-          )}
+            </Button>
+            <Button
+              variant="surface"
+              aria-label="Next item"
+              onClick={() => setCurrentIdx((prev) => (prev + 1) % filteredItems.length)}
+              className="!absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 !rounded-full bg-light-surface-container-lowest/90"
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                chevron_right
+              </span>
+            </Button>
 
-          <button
-            type="button"
-            aria-label="Previous item"
-            onClick={() => setCurrentIdx((prev) => (prev - 1 + filteredItems.length) % filteredItems.length)}
-            className="btn-3d-surface absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-light-surface-container-lowest/90 text-light-primary flex items-center justify-center"
-          >
-            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-              chevron_left
+            <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded bg-pine-overlay/90 text-light-on-primary font-label text-label-sm tabular-nums">
+              {safeIdx + 1} / {filteredItems.length}
             </span>
-          </button>
-          <button
-            type="button"
-            aria-label="Next item"
-            onClick={() => setCurrentIdx((prev) => (prev + 1) % filteredItems.length)}
-            className="btn-3d-surface absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-light-surface-container-lowest/90 text-light-primary flex items-center justify-center"
-          >
-            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-              chevron_right
-            </span>
-          </button>
-
-          <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded bg-pine-overlay/90 text-light-on-primary font-label text-label-sm tabular-nums">
-            {safeIdx + 1} / {filteredItems.length}
-          </span>
-        </div>
-
-        {/* Caption & Thumbnails */}
-        <div className="p-gutter-md flex flex-col gap-gutter-sm">
-          <div className="flex flex-wrap items-center justify-between gap-gutter-sm text-left">
-            <div>
-              <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                {activeItem.title}
-              </h3>
-              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {activeItem.caption}
-              </p>
-            </div>
           </div>
 
-          <div className="flex gap-gutter-sm overflow-x-auto pb-1">
-            {filteredItems.map((item, idx) => (
-              <button
-                key={`${item.title}-${idx}`}
-                type="button"
-                aria-label={item.title}
-                onClick={() => setCurrentIdx(idx)}
-                className={`shrink-0 w-24 h-16 rounded overflow-hidden border-2 ${
-                  idx === safeIdx
-                    ? 'border-light-primary dark:border-dark-primary'
-                    : 'border-transparent opacity-70 hover:opacity-100'
-                }`}
-              >
-                <img src={item.image} alt="" className="w-full h-full object-cover" />
-              </button>
-            ))}
+          <div className="p-gutter-md flex flex-col gap-gutter-sm">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm text-left">
+              <div>
+                <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                  {activeItem.title}
+                </h3>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {activeItem.shortCaption}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-gutter-sm overflow-x-auto pb-1">
+              {filteredItems.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={item.title}
+                  onClick={() => setCurrentIdx(idx)}
+                  className={`shrink-0 w-24 h-16 rounded overflow-hidden border-2 ${
+                    idx === safeIdx
+                      ? 'border-light-primary dark:border-dark-primary'
+                      : 'border-transparent opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  <SiteImage src={item.mediaUrl} alt="" decorative className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </Modal>
   );
 }

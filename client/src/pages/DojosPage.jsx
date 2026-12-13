@@ -1,61 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useMemo, useState } from 'react';
+import DojoCard from '../components/cards/DojoCard';
+import Button from '../components/common/Button';
+import EmptyState from '../components/common/EmptyState';
+import Modal from '../components/common/Modal';
 import SubpageBreadcrumb from '../components/layout/SubpageBreadcrumb';
-import { IMAGES } from '../data/mediaUrls';
+import useAsyncData from '../hooks/useAsyncData';
+import { getDojos } from '../services/dojoService';
 
-const DOJO_LIST = [
-  {
-    key: 'keonjhar',
-    name: 'Kalinga Nagar Dojo',
-    city: 'Keonjhar Town',
-    timings: '06:00–08:00 & 17:00–19:30',
-    coach: 'Debashis Mohanty · Taolu & Weapons',
-    address: 'Keonjhar Indoor Stadium, Mining Road, Keonjhar 758001',
-    landmark: 'Opposite District Sports Office',
-    pinLabel: 'Mining Road · Keonjhar',
-    image: IMAGES.dojoInterior,
-  },
-  {
-    key: 'barbil',
-    name: 'Barbil Sports Dojo',
-    city: 'Barbil',
-    timings: '05:30–07:30 & 16:30–19:00',
-    coach: 'Rajeshwar Munda · Sanda & Conditioning',
-    address: 'Barbil Sports Complex, Mining Area, Barbil 758035',
-    landmark: 'Near Barbil Stadium Gate',
-    pinLabel: 'Barbil Complex',
-    image: IMAGES.barbil,
-  },
-  {
-    key: 'anandapur',
-    name: 'Anandapur Hall',
-    city: 'Anandapur',
-    timings: '06:00–08:00 & 17:00–18:30',
-    coach: 'Susmita Panda · Taijiquan & Youth',
-    address: 'Anandapur Municipal Indoor Hall, Anandapur 758021',
-    landmark: 'Near Baitarani Bridge',
-    pinLabel: 'Anandapur Hall',
-    image: IMAGES.weapons,
-  },
-];
+function formatTimings(dojo) {
+  return dojo.morningStartTime
+    ? `${dojo.morningStartTime}–${dojo.morningEndTime} & ${dojo.eveningStartTime}–${dojo.eveningEndTime}`
+    : `${dojo.eveningStartTime}–${dojo.eveningEndTime}`;
+}
 
 export default function DojosPage() {
   const [selected, setSelected] = useState('all');
   const [mapModalDojo, setMapModalDojo] = useState(null);
 
-  const visibleDojos = useMemo(
-    () => (selected === 'all' ? DOJO_LIST : DOJO_LIST.filter((d) => d.key === selected)),
-    [selected],
-  );
+  const loadDojos = useCallback(() => getDojos({ onlyDojosPage: true }), []);
+  const { data: dojos, loading, error } = useAsyncData(loadDojos, []);
 
-  useEffect(() => {
-    if (!mapModalDojo) return undefined;
-    function onKeyDown(e) {
-      if (e.key === 'Escape') setMapModalDojo(null);
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [mapModalDojo]);
+  const visibleDojos = useMemo(
+    () => (selected === 'all' ? dojos : dojos.filter((d) => d.key === selected)),
+    [dojos, selected],
+  );
 
   return (
     <div className="bg-wushu-dojos min-h-[70vh]">
@@ -82,117 +50,74 @@ export default function DojosPage() {
                 className="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-gutter-md py-gutter-xs font-body text-body-md"
               >
                 <option value="all">All Affiliated Dojos</option>
-                {DOJO_LIST.map((d) => (
-                  <option key={d.key} value={d.key}>
-                    {d.name}
+                {dojos.map((d) => (
+                  <option key={d.id} value={d.key}>
+                    {d.dojoName}
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          {/* Dojos Grid */}
-          <div
-            className={
-              visibleDojos.length === 1
-                ? 'max-w-2xl mx-auto grid grid-cols-1 gap-gutter-lg'
-                : 'grid grid-cols-1 md:grid-cols-3 gap-gutter-lg'
-            }
-          >
-            {visibleDojos.map((dojo) => (
-              <article
-                key={dojo.key}
-                className="flex flex-col rounded overflow-hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-left"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-light-surface-container dark:bg-dark-surface-container">
-                  <img src={dojo.image} alt={dojo.name} className="w-full h-full object-cover" />
-                </div>
-                <div className="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
-                  <span className="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary">
-                    {dojo.city}
-                  </span>
-                  <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                    {dojo.name}
-                  </h2>
-                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {dojo.coach}
-                  </p>
-                  <p className="font-body text-body-sm text-light-secondary dark:text-dark-secondary tabular-nums">
-                    {dojo.timings}
-                  </p>
+          {error && (
+            <EmptyState
+              icon="error"
+              title="Unable to load dojos"
+              resetLabel="Show All Dojos"
+              onReset={() => setSelected('all')}
+            />
+          )}
 
-                  {/* Embedded SVG Mini-Map */}
-                  <div className="relative w-full h-24 rounded overflow-hidden bg-light-surface-variant/60 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant mt-auto">
-                    <svg viewBox="0 0 280 96" className="w-full h-full" aria-hidden="true">
-                      <path
-                        d="M10 30 H270 M10 70 H270 M85 8 V88 M195 8 V88"
-                        className="stroke-light-outline-variant dark:stroke-dark-outline-variant"
-                        strokeWidth="2"
-                      />
-                      <circle cx="140" cy="48" r="10" className="fill-light-primary/20 dark:fill-dark-primary/25" />
-                      <circle cx="140" cy="48" r="4.5" className="fill-light-primary dark:fill-dark-primary" />
-                    </svg>
-                    <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-sm border border-light-outline-variant/60 whitespace-nowrap">
-                      {dojo.pinLabel}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-gutter-sm pt-gutter-xs">
-                    <button
-                      type="button"
-                      onClick={() => setMapModalDojo(dojo)}
-                      className="btn-3d-surface flex-1 inline-flex items-center justify-center gap-1 px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-primary dark:text-dark-primary font-label text-label-md"
-                    >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        map
-                      </span>
-                      <span>View Map</span>
-                    </button>
-                    <Link
-                      to="/#contact"
-                      className="btn-3d-surface flex-1 inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-md"
-                    >
-                      Contact Dojo
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+          {loading && dojos.length === 0 ? (
+            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Loading training centers...
+            </p>
+          ) : (
+            <div
+              className={
+                visibleDojos.length === 1
+                  ? 'max-w-2xl mx-auto grid grid-cols-1 gap-gutter-lg'
+                  : 'grid grid-cols-1 md:grid-cols-3 gap-gutter-lg'
+              }
+            >
+              {visibleDojos.map((dojo) => (
+                <DojoCard key={dojo.id} dojo={dojo} variant="full" onViewMap={setMapModalDojo} />
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Dojo Map Modal */}
-      {mapModalDojo && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="dojo-map-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setMapModalDojo(null);
-          }}
-          className="fixed inset-0 z-50 bg-pine-overlay/90 flex items-center justify-center p-gutter-lg"
-        >
-          <div className="max-w-lg w-full rounded overflow-hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-md">
-            <h2 id="dojo-map-title" className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-              {mapModalDojo.name}
+      <Modal
+        isOpen={Boolean(mapModalDojo)}
+        onClose={() => setMapModalDojo(null)}
+        labelledBy="dojo-map-title"
+        maxWidth="max-w-lg p-gutter-xl text-center flex flex-col items-center gap-gutter-md"
+      >
+        {mapModalDojo && (
+          <>
+            <h2
+              id="dojo-map-title"
+              className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface"
+            >
+              {mapModalDojo.dojoName}
             </h2>
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {mapModalDojo.address}
+              {mapModalDojo.fullAddress}
             </p>
             <p className="font-body text-body-sm text-light-secondary dark:text-dark-secondary">
-              Landmark: {mapModalDojo.landmark} · {mapModalDojo.timings}
+              Landmark: {mapModalDojo.nearbyLandmark} · {formatTimings(mapModalDojo)}
             </p>
-            <button
-              type="button"
+            <Button
+              variant="primary"
               onClick={() => setMapModalDojo(null)}
-              className="btn-3d-primary px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg"
+              className="px-gutter-lg py-gutter-sm text-label-lg"
             >
               Close Map
-            </button>
-          </div>
-        </div>
-      )}
+            </Button>
+          </>
+        )}
+      </Modal>
     </div>
   );
 }
