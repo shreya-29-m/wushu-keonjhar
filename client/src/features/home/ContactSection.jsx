@@ -37,13 +37,10 @@ export default function ContactSection() {
     const trimmedPhone = phone.trim();
     const trimmedMessage = message.trim();
 
-    if (!/^[\p{L}][\p{L}\s.'-]{1,59}$/u.test(trimmedName)) {
-      newErrors.name = 'Enter a valid name (2–60 characters).';
+    if (!/^[\p{L}][\p{L}\s.'-]{1,79}$/u.test(trimmedName)) {
+      newErrors.name = 'Enter a valid name (2–80 characters).';
     }
-    if (!trimmedEmail && !trimmedPhone) {
-      newErrors.contact = 'Please provide either your email or phone number.';
-    }
-    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
       newErrors.email = 'Please enter a valid email address.';
     }
     if (trimmedPhone && !/^(?:\+91[\s-]?)?[6-9]\d{9}$/.test(trimmedPhone)) {
@@ -145,7 +142,6 @@ export default function ContactSection() {
 
           {/* Inquiry Form */}
           <form
-            noValidate
             onSubmit={handleSubmit}
             className="h-full flex flex-col items-center text-center p-gutter-xl rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-md"
           >
@@ -157,7 +153,7 @@ export default function ContactSection() {
               <input
                 type="text"
                 required
-                maxLength={60}
+                maxLength={80}
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
@@ -174,13 +170,14 @@ export default function ContactSection() {
             <div className="w-full">
               <input
                 type="email"
-                maxLength={254}
+                required
+                maxLength={120}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  setErrors((prev) => ({ ...prev, email: '', contact: '' }));
+                  setErrors((prev) => ({ ...prev, email: '' }));
                 }}
-                placeholder="Email Address"
+                placeholder="Email Address *"
                 aria-label="Email Address"
                 aria-invalid={!!errors.email}
                 className={inputClass}
@@ -192,13 +189,13 @@ export default function ContactSection() {
               <input
                 type="tel"
                 inputMode="tel"
-                maxLength={14}
+                maxLength={15}
                 value={phone}
                 onChange={(e) => {
                   setPhone(e.target.value);
-                  setErrors((prev) => ({ ...prev, phone: '', contact: '' }));
+                  setErrors((prev) => ({ ...prev, phone: '' }));
                 }}
-                placeholder="Phone Number (+91)"
+                placeholder="Phone Number (+91, optional)"
                 aria-label="Phone Number"
                 aria-invalid={!!errors.phone}
                 className={inputClass}
@@ -209,12 +206,6 @@ export default function ContactSection() {
             <p className="w-full text-left font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {office.contactHint}
             </p>
-
-            {errors.contact && (
-              <p className={errorClass} role="alert">
-                {errors.contact}
-              </p>
-            )}
 
             <div className="w-full">
               <select
