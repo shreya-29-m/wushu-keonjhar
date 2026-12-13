@@ -1,26 +1,84 @@
+
 import { useState } from 'react';
 import { INQUIRY_TOPICS } from '../../data/faqsAndContactData';
 import { IMAGES } from '../../data/mediaUrls';
 
 export default function ContactSection() {
   const [name, setName] = useState('');
-  const [contact, setContact] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [topic, setTopic] = useState('');
   const [message, setMessage] = useState('');
+  const [errors, setErrors] = useState({});
   const [contactStatus, setContactStatus] = useState('');
 
   function handleSubmit(e) {
     e.preventDefault();
-    const matched = INQUIRY_TOPICS.find((t) => t.value === topic);
-    const label = matched ? matched.label : 'your';
+
+    const newErrors = {};
+
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+    const trimmedMessage = message.trim();
+
+    // Name: 2–60 characters
+    if (!/^[\p{L}][\p{L}\s.'-]{1,59}$/u.test(trimmedName)) {
+      newErrors.name = 'Enter a valid name (2–60 characters).';
+    }
+
+    // At least one contact method is required
+    if (!trimmedEmail && !trimmedPhone) {
+      newErrors.contact = 'Please provide either your email or phone number.';
+    }
+
+    // Email validation (only when provided)
+    if (
+      trimmedEmail &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)
+    ) {
+      newErrors.email = 'Please enter a valid email address.';
+    }
+
+    // Indian mobile: 10 digits, optionally with +91
+    if (
+      trimmedPhone &&
+      !/^(?:\+91[\s-]?)?[6-9]\d{9}$/.test(trimmedPhone)
+    ) {
+      newErrors.phone = 'Enter a valid 10-digit Indian mobile number.';
+    }
+
+    if (!topic) {
+      newErrors.topic = 'Please select an inquiry topic.';
+    }
+
+    if (trimmedMessage.length < 10 || trimmedMessage.length > 1000) {
+      newErrors.message = 'Message must contain 10–1000 characters.';
+    }
+
+    setErrors(newErrors);
+
+    if (Object.keys(newErrors).length > 0) {
+      setContactStatus('');
+      return;
+    }
+
+    // Frontend validation only; actual message delivery needs backend integration.
     setContactStatus(
-      `Thank you. Your "${label}" inquiry has been received—our district office will respond within 24 hours.`,
+      'Your details passed validation. Message submission is not connected yet.',
     );
+
     setName('');
-    setContact('');
+    setEmail('');
+    setPhone('');
     setTopic('');
     setMessage('');
   }
+
+  const inputClass =
+    'w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-gutter-md py-gutter-sm font-body text-body-md text-center';
+
+  const errorClass = 'text-red-600 dark:text-red-400 font-body text-body-sm';
 
   return (
     <section
@@ -33,9 +91,11 @@ export default function ContactSection() {
         aria-hidden="true"
         className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.06] dark:opacity-[0.09] pointer-events-none"
       />
+
       <div className="relative z-10 max-w-5xl mx-auto px-gutter-lg md:px-page-margin">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
-          {/* Office Details + HQ Location Map */}
+
+          {/* Office Details */}
           <div className="h-full flex flex-col items-center justify-between text-center p-gutter-xl rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-md">
             <div className="flex flex-col items-center gap-gutter-xs">
               <span
@@ -56,8 +116,13 @@ export default function ContactSection() {
                 Mon–Sat · 06:00–10:00 &amp; 16:30–19:30
               </span>
             </div>
+
             <div className="w-full h-36 rounded overflow-hidden bg-light-surface-variant/60 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant relative">
-              <svg viewBox="0 0 360 150" className="w-full h-full" aria-label="Keonjhar Indoor Stadium location map">
+              <svg
+                viewBox="0 0 360 150"
+                className="w-full h-full"
+                aria-label="Keonjhar Indoor Stadium location map"
+              >
                 <path
                   d="M20 40 H340 M20 105 H340 M110 15 V135 M245 15 V135"
                   className="stroke-light-outline-variant dark:stroke-dark-outline-variant"
@@ -72,64 +137,133 @@ export default function ContactSection() {
             </div>
           </div>
 
-          {/* Centered Inquiry Form */}
+          {/* Inquiry Form */}
           <form
+            noValidate
             onSubmit={handleSubmit}
             className="h-full flex flex-col items-center text-center p-gutter-xl rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-md"
           >
             <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
               Send a Message
             </h3>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Full Name"
-              aria-label="Full Name"
-              className="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-gutter-md py-gutter-sm font-body text-body-md text-center"
-            />
-            <input
-              type="text"
-              required
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-              placeholder="Email or Phone"
-              aria-label="Email or Phone"
-              className="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-gutter-md py-gutter-sm font-body text-body-md text-center"
-            />
 
-            <select
-              name="topic"
-              required
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              aria-label="Select Inquiry Topic"
-              className="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-gutter-md py-gutter-sm font-body text-body-md text-center"
-            >
-              <option value="">Select Inquiry Topic</option>
-              {INQUIRY_TOPICS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+            {/* Full Name */}
+            <div className="w-full">
+              <input
+                type="text"
+                required
+                maxLength={60}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setErrors((prev) => ({ ...prev, name: '' }));
+                }}
+                placeholder="Full Name *"
+                aria-label="Full Name"
+                aria-invalid={!!errors.name}
+                className={inputClass}
+              />
+              {errors.name && <p className={errorClass}>{errors.name}</p>}
+            </div>
 
-            <textarea
-              rows={3}
-              required
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Your inquiry (dojo batch, camp, or event)"
-              aria-label="Your inquiry"
-              className="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-gutter-md py-gutter-sm font-body text-body-md text-center"
-            />
+            {/* Email */}
+            <div className="w-full">
+              <input
+                type="email"
+                maxLength={254}
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setErrors((prev) => ({ ...prev, email: '', contact: '' }));
+                }}
+                placeholder="Email Address"
+                aria-label="Email Address"
+                aria-invalid={!!errors.email}
+                className={inputClass}
+              />
+              {errors.email && <p className={errorClass}>{errors.email}</p>}
+            </div>
+
+            {/* Phone */}
+            <div className="w-full">
+              <input
+                type="tel"
+                inputMode="tel"
+                maxLength={14}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setErrors((prev) => ({ ...prev, phone: '', contact: '' }));
+                }}
+                placeholder="Phone Number (+91)"
+                aria-label="Phone Number"
+                aria-invalid={!!errors.phone}
+                className={inputClass}
+              />
+              {errors.phone && <p className={errorClass}>{errors.phone}</p>}
+            </div>
+
+            <p className="w-full text-left font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              * Provide at least one contact method: email or phone.
+            </p>
+
+            {errors.contact && (
+              <p className={errorClass} role="alert">{errors.contact}</p>
+            )}
+
+            {/* Inquiry Topic */}
+            <div className="w-full">
+              <select
+                required
+                value={topic}
+                onChange={(e) => {
+                  setTopic(e.target.value);
+                  setErrors((prev) => ({ ...prev, topic: '' }));
+                }}
+                aria-label="Select Inquiry Topic"
+                aria-invalid={!!errors.topic}
+                className={inputClass}
+              >
+                <option value="">Select Inquiry Topic *</option>
+                {INQUIRY_TOPICS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+              {errors.topic && <p className={errorClass}>{errors.topic}</p>}
+            </div>
+
+            {/* Message */}
+            <div className="w-full">
+              <textarea
+                rows={3}
+                required
+                minLength={10}
+                maxLength={1000}
+                value={message}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  setErrors((prev) => ({ ...prev, message: '' }));
+                }}
+                placeholder="Your inquiry (10–1000 characters) *"
+                aria-label="Your inquiry"
+                aria-invalid={!!errors.message}
+                className={inputClass}
+              />
+              {errors.message && <p className={errorClass}>{errors.message}</p>}
+              <p className="text-right font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {message.length}/1000
+              </p>
+            </div>
+
             <button
               type="submit"
               className="btn-3d-primary inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:bg-light-primary-container"
             >
               <span>Send Message</span>
             </button>
+
             {contactStatus && (
               <p role="status" className="font-body text-body-sm text-light-primary dark:text-dark-primary">
                 {contactStatus}
