@@ -1,10 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { ANNOUNCEMENTS } from '../../data/heroAndAboutData';
+
+const PRIMARY_LINKS = [
+  { label: 'Home', to: '/' },
+  { label: 'About', to: '/#about' },
+  { label: 'News', to: '/news' },
+  { label: 'Events', to: '/events' },
+  { label: 'Gallery', to: '/gallery' },
+  { label: 'Dojos', to: '/dojos' },
+  { label: 'Members', to: '/members' },
+];
+
+const MORE_LINKS = [
+  { label: 'Achievements', to: '/achievements' },
+  { label: 'FAQs', to: '/faqs' },
+  { label: 'Contact', to: '/#contact' },
+];
 
 export default function Navbar({ isDark, onToggleTheme, onShare }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const moreWrapRef = useRef(null);
+  const { pathname } = useLocation();
+
+  const isMoreActive = pathname === '/achievements' || pathname === '/faqs';
 
   useEffect(() => {
     function handleOutsideClick(e) {
@@ -23,13 +43,19 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
     };
   }, []);
 
+  function isLinkActive(to) {
+    if (to === '/') return pathname === '/';
+    if (to.startsWith('/#')) return false;
+    return pathname === to;
+  }
+
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-gradient-to-r from-light-surface-container-lowest/95 via-light-surface-container-low/95 to-light-surface-container-lowest/95 dark:from-dark-surface-container-lowest/95 dark:via-dark-surface-container-low/95 dark:to-dark-surface-container-lowest/95 border-b border-light-outline-variant dark:border-dark-outline-variant">
         <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin">
           <div className="flex items-center justify-between gap-gutter-md py-gutter-md">
             {/* Association Logo */}
-            <a href="#home" className="flex items-center gap-gutter-sm shrink-0">
+            <Link to="/" className="flex items-center gap-gutter-sm shrink-0">
               <span className="inline-flex items-center justify-center w-10 h-10 rounded bg-gradient-to-br from-light-primary to-light-primary-container dark:from-dark-primary dark:to-dark-inverse-primary text-light-on-primary dark:text-dark-on-primary">
                 <svg
                   viewBox="0 0 32 32"
@@ -51,53 +77,27 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
                   District Association
                 </span>
               </span>
-            </a>
+            </Link>
 
-            {/* Centered Primary Navigation */}
+            {/* Locked Single-Row Desktop Navigation */}
             <nav aria-label="Primary" className="hidden xl:flex items-center justify-center gap-gutter-md">
-              <a
-                href="#home"
-                aria-current="page"
-                className="px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-primary dark:text-dark-primary bg-light-surface-variant/60 dark:bg-dark-surface-variant/60"
-              >
-                Home
-              </a>
-              <a
-                href="#about"
-                className="px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change"
-              >
-                About
-              </a>
-              <a
-                href="#news"
-                className="px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change"
-              >
-                News
-              </a>
-              <a
-                href="#events"
-                className="px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change"
-              >
-                Events
-              </a>
-              <a
-                href="#gallery"
-                className="px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change"
-              >
-                Gallery
-              </a>
-              <a
-                href="#dojos"
-                className="px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change"
-              >
-                Dojos
-              </a>
-              <a
-                href="#members"
-                className="px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change"
-              >
-                Members
-              </a>
+              {PRIMARY_LINKS.map((link) => {
+                const active = isLinkActive(link.to);
+                return (
+                  <Link
+                    key={link.label}
+                    to={link.to}
+                    aria-current={active ? 'page' : undefined}
+                    className={
+                      active
+                        ? 'px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-primary dark:text-dark-primary bg-light-surface-variant/60 dark:bg-dark-surface-variant/60'
+                        : 'px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change'
+                    }
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
 
               {/* More Dropdown: Achievements, FAQs, Contact */}
               <div ref={moreWrapRef} className="relative">
@@ -109,7 +109,11 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
                     e.stopPropagation();
                     setMoreOpen((prev) => !prev);
                   }}
-                  className="btn-3d-pill inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change"
+                  className={`btn-3d-pill inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded font-label text-label-lg transition-colors duration-state-change ${
+                    isMoreActive
+                      ? 'text-light-primary dark:text-dark-primary bg-light-surface-variant/60 dark:bg-dark-surface-variant/60'
+                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary'
+                  }`}
                 >
                   <span>More</span>
                   <span className="material-symbols-outlined text-title-md" aria-hidden="true">
@@ -121,27 +125,23 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
                     id="nav-more-menu"
                     className="absolute right-0 mt-2 w-48 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 text-left"
                   >
-                    <a
-                      href="#achievements"
-                      onClick={() => setMoreOpen(false)}
-                      className="block px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
-                    >
-                      Achievements
-                    </a>
-                    <a
-                      href="#faqs"
-                      onClick={() => setMoreOpen(false)}
-                      className="block px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
-                    >
-                      FAQs
-                    </a>
-                    <a
-                      href="#contact"
-                      onClick={() => setMoreOpen(false)}
-                      className="block px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
-                    >
-                      Contact
-                    </a>
+                    {MORE_LINKS.map((item) => {
+                      const active = isLinkActive(item.to);
+                      return (
+                        <Link
+                          key={item.label}
+                          to={item.to}
+                          onClick={() => setMoreOpen(false)}
+                          className={`block px-gutter-md py-gutter-sm font-label text-label-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container ${
+                            active
+                              ? 'text-light-primary dark:text-dark-primary bg-light-surface-variant/40 dark:bg-dark-surface-variant/40'
+                              : 'text-light-on-surface dark:text-dark-on-surface'
+                          }`}
+                        >
+                          {item.label}
+                        </Link>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -194,55 +194,39 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
               className="xl:hidden pb-gutter-md pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant"
             >
               <div className="grid grid-cols-3 gap-gutter-sm text-center">
-                {[
-                  { label: 'Home', href: '#home', active: true },
-                  { label: 'About', href: '#about' },
-                  { label: 'News', href: '#news' },
-                  { label: 'Events', href: '#events' },
-                  { label: 'Gallery', href: '#gallery' },
-                  { label: 'Dojos', href: '#dojos' },
-                  { label: 'Members', href: '#members' },
-                ].map((link) => (
-                  <a
-                    key={link.label}
-                    href={link.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={
-                      link.active
-                        ? 'py-gutter-xs rounded font-label text-label-md text-light-primary dark:text-dark-primary'
-                        : 'py-gutter-xs rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                    }
-                  >
-                    {link.label}
-                  </a>
-                ))}
+                {PRIMARY_LINKS.map((link) => {
+                  const active = isLinkActive(link.to);
+                  return (
+                    <Link
+                      key={link.label}
+                      to={link.to}
+                      onClick={() => setMobileOpen(false)}
+                      className={
+                        active
+                          ? 'py-gutter-xs rounded font-label text-label-md text-light-primary dark:text-dark-primary'
+                          : 'py-gutter-xs rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                      }
+                    >
+                      {link.label}
+                    </Link>
+                  );
+                })}
               </div>
               <details className="mt-gutter-sm pt-gutter-sm border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 text-center">
                 <summary className="py-gutter-xs font-label text-label-md text-light-primary dark:text-dark-primary cursor-pointer list-none">
                   More (Achievements · FAQs · Contact)
                 </summary>
                 <div className="grid grid-cols-3 gap-gutter-sm pt-gutter-xs">
-                  <a
-                    href="#achievements"
-                    onClick={() => setMobileOpen(false)}
-                    className="py-gutter-xs rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                  >
-                    Achievements
-                  </a>
-                  <a
-                    href="#faqs"
-                    onClick={() => setMobileOpen(false)}
-                    className="py-gutter-xs rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                  >
-                    FAQs
-                  </a>
-                  <a
-                    href="#contact"
-                    onClick={() => setMobileOpen(false)}
-                    className="py-gutter-xs rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                  >
-                    Contact
-                  </a>
+                  {MORE_LINKS.map((item) => (
+                    <Link
+                      key={item.label}
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      className="py-gutter-xs rounded font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
                 </div>
               </details>
             </nav>
@@ -257,22 +241,22 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
         className="news-ticker-wrap w-full bg-gradient-to-r from-pine-overlay via-light-primary-container to-pine-overlay dark:from-dark-surface-container-lowest dark:via-pine-overlay dark:to-dark-surface-container-lowest text-light-on-primary border-b border-light-on-primary/15 dark:border-dark-outline-variant overflow-hidden"
       >
         <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin flex items-center gap-gutter-md py-gutter-xs">
-          <a
-            href="#news"
+          <Link
+            to="/news"
             className="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-sm bg-light-inverse-primary text-pine-overlay font-label text-label-sm uppercase tracking-wider"
           >
             <span className="material-symbols-outlined text-label-md" aria-hidden="true">
               campaign
             </span>
             <span>Announcements</span>
-          </a>
+          </Link>
           <div className="flex-1 overflow-hidden">
             <div className="animate-news-ticker items-center gap-gutter-xl">
               {[false, true].map((isDup) =>
                 ANNOUNCEMENTS.map((item, idx) => (
                   <span key={`${isDup ? 'dup' : 'main'}-${idx}`} className="inline-flex items-center gap-gutter-xl">
-                    <a
-                      href={item.href}
+                    <Link
+                      to={`/${item.href}`}
                       aria-hidden={isDup || undefined}
                       tabIndex={isDup ? -1 : undefined}
                       className="inline-flex items-center gap-gutter-sm font-body text-body-sm text-light-on-primary hover:text-light-inverse-primary transition-colors duration-state-change whitespace-nowrap"
@@ -281,7 +265,7 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
                         {item.date}
                       </span>
                       <span>{item.text}</span>
-                    </a>
+                    </Link>
                     <span className="text-light-inverse-primary/60" aria-hidden="true">
                       •
                     </span>

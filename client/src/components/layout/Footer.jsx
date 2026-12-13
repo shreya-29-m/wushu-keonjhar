@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 export default function Footer() {
   return (
     <footer className="bg-gradient-to-r from-pine-overlay via-light-primary-container to-pine-overlay dark:from-dark-surface-container-lowest dark:via-pine-overlay dark:to-dark-surface-container-lowest text-light-on-primary py-section">
@@ -18,27 +20,27 @@ export default function Footer() {
           <div className="flex flex-col items-center gap-gutter-sm">
             <h3 className="font-title text-title-md text-light-on-primary">Quick Links</h3>
             <div className="grid grid-cols-2 gap-x-gutter-xl gap-y-gutter-xs">
-              <a href="#about" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
+              <Link to="/#about" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
                 About
-              </a>
-              <a href="#news" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
+              </Link>
+              <Link to="/news" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
                 News
-              </a>
-              <a href="#events" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
+              </Link>
+              <Link to="/events" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
                 Events
-              </a>
-              <a href="#gallery" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
+              </Link>
+              <Link to="/gallery" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
                 Gallery
-              </a>
-              <a
-                href="#achievements"
+              </Link>
+              <Link
+                to="/achievements"
                 className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary"
               >
                 Achievements
-              </a>
-              <a href="#dojos" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
+              </Link>
+              <Link to="/dojos" className="font-body text-body-sm text-light-on-primary/80 hover:text-light-on-primary">
                 Dojos
-              </a>
+              </Link>
             </div>
           </div>
 

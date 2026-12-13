@@ -1,21 +1,36 @@
 import { useEffect, useState } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Footer from './components/layout/Footer';
 import Navbar from './components/layout/Navbar';
-import AboutSection from './components/sections/AboutSection';
-import AchievementsSection from './components/sections/AchievementsSection';
-import ContactSection from './components/sections/ContactSection';
-import DojosSection from './components/sections/DojosSection';
-import EventsSection from './components/sections/EventsSection';
-import FaqsSection from './components/sections/FaqsSection';
-import HeroSection from './components/sections/HeroSection';
-import LeadershipSection from './components/sections/LeadershipSection';
-import NewsSection from './components/sections/NewsSection';
-import SponsorsSection from './components/sections/SponsorsSection';
-import VideoHighlightsSection from './components/sections/VideoHighlightsSection';
+import AchievementsPage from './pages/AchievementsPage';
+import DojosPage from './pages/DojosPage';
+import EventsPage from './pages/EventsPage';
+import FaqsPage from './pages/FaqsPage';
+import GalleryPage from './pages/GalleryPage';
+import HomePage from './pages/HomePage';
+import MembersPage from './pages/MembersPage';
+import NewsPage from './pages/NewsPage';
 
 function getInitialDark() {
   if (typeof document === 'undefined') return false;
   return document.documentElement.classList.contains('dark');
+}
+
+function ScrollManager() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname, hash]);
+
+  return null;
 }
 
 export default function App() {
@@ -61,33 +76,36 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Navbar isDark={isDark} onToggleTheme={handleToggleTheme} onShare={handleShare} />
+    <BrowserRouter>
+      <ScrollManager />
+      <div className="min-h-screen flex flex-col">
+        <Navbar isDark={isDark} onToggleTheme={handleToggleTheme} onShare={handleShare} />
 
-      <main className="flex-1">
-        <HeroSection />
-        <AboutSection />
-        <NewsSection />
-        <DojosSection />
-        <EventsSection />
-        <VideoHighlightsSection />
-        <AchievementsSection />
-        <LeadershipSection />
-        <SponsorsSection />
-        <FaqsSection />
-        <ContactSection />
-      </main>
+        <main className="flex-1">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/news" element={<NewsPage />} />
+            <Route path="/events" element={<EventsPage />} />
+            <Route path="/dojos" element={<DojosPage />} />
+            <Route path="/gallery" element={<GalleryPage />} />
+            <Route path="/achievements" element={<AchievementsPage />} />
+            <Route path="/members" element={<MembersPage />} />
+            <Route path="/faqs" element={<FaqsPage />} />
+            <Route path="*" element={<HomePage />} />
+          </Routes>
+        </main>
 
-      <Footer />
+        <Footer />
 
-      {shareToastOpen && (
-        <div
-          role="status"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-gutter-sm rounded bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-label text-label-md"
-        >
-          Page link ready to share
-        </div>
-      )}
-    </div>
+        {shareToastOpen && (
+          <div
+            role="status"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-gutter-sm rounded bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-label text-label-md"
+          >
+            Page link ready to share
+          </div>
+        )}
+      </div>
+    </BrowserRouter>
   );
 }

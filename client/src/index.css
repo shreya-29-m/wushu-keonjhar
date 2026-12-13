@@ -262,3 +262,55 @@
     radial-gradient(at 50% 10%, rgba(123, 216, 177, 0.08) 0px, transparent 58%),
     linear-gradient(135deg, #121714 0%, #181f1b 100%);
 }
+
+.bg-wushu-events {
+  background-color: #f6fbf5;
+  background-image:
+    radial-gradient(at 15% 20%, rgba(0, 93, 66, 0.08) 0px, transparent 55%),
+    radial-gradient(at 85% 80%, rgba(155, 69, 0, 0.06) 0px, transparent 52%);
+}
+.dark .bg-wushu-events {
+  background-color: #101412;
+  background-image:
+    radial-gradient(at 15% 20%, rgba(123, 216, 177, 0.08) 0px, transparent 55%),
+    radial-gradient(at 85% 80%, rgba(255, 182, 142, 0.06) 0px, transparent 52%);
+}
+
+.bg-wushu-news {
+  background-color: #f6fbf5;
+  background-image:
+    radial-gradient(at 15% 15%, rgba(0, 93, 66, 0.08) 0px, transparent 55%),
+    radial-gradient(at 85% 85%, rgba(155, 69, 0, 0.06) 0px, transparent 52%);
+}
+.dark .bg-wushu-news {
+  background-color: #101412;
+  background-image:
+    radial-gradient(at 15% 15%, rgba(123, 216, 177, 0.08) 0px, transparent 55%),
+    radial-gradient(at 85% 85%, rgba(255, 182, 142, 0.06) 0px, transparent 52%);
+}
+
+.bg-wushu-gallery {
+  background-color: #f4f9f3;
+  background-image:
+    radial-gradient(at 18% 20%, rgba(0, 93, 66, 0.08) 0px, transparent 55%),
+    radial-gradient(at 82% 80%, rgba(155, 69, 0, 0.06) 0px, transparent 52%);
+}
+.dark .bg-wushu-gallery {
+  background-color: #121714;
+  background-image:
+    radial-gradient(at 18% 20%, rgba(123, 216, 177, 0.08) 0px, transparent 55%),
+    radial-gradient(at 82% 80%, rgba(255, 182, 142, 0.06) 0px, transparent 52%);
+}
+
+.bg-wushu-members {
+  background-color: #f5faf4;
+  background-image:
+    radial-gradient(at 18% 18%, rgba(0, 93, 66, 0.08) 0px, transparent 55%),
+    radial-gradient(at 82% 82%, rgba(155, 69, 0, 0.06) 0px, transparent 52%);
+}
+.dark .bg-wushu-members {
+  background-color: #121714;
+  background-image:
+    radial-gradient(at 18% 18%, rgba(123, 216, 177, 0.08) 0px, transparent 55%),
+    radial-gradient(at 82% 82%, rgba(255, 182, 142, 0.06) 0px, transparent 52%);
+}

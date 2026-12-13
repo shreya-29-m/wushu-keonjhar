@@ -1,0 +1,12 @@
+{
+  "name": "wushu-keonjhar",
+  "private": true,
+  "scripts": {
+    "dev:client": "npm --prefix client run dev",
+    "dev:server": "npm --prefix server run dev",
+    "lint:client": "npm --prefix client run lint",
+    "build:client": "npm --prefix client run build",
+    "check:server": "node --check server/src/index.js",
+    "ci": "npm run lint:client && npm run build:client && npm run check:server"
+  }
+}
