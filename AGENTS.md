@@ -19,7 +19,7 @@ Official public-facing website and future CMS platform for the **Keonjhar Distri
 - `client/src/hooks/` — Reusable React hooks (`useCarousel`).
 - `client/public/images/` — Compressed local WebP image assets.
 - `client/scripts/` — Repo quality scripts (`check-file-size.js`).
-- `server/src/` — Express backend (`app.js`, `index.js`, `config/db.js`, `routes/`), plus `server/tests/`.
+- `server/src/` — Express backend (`app.js`, `index.js`, `config/db.js`, `middleware/`, `routes/`), plus `server/tests/`.
 - `docs/implementation/` — Milestone & task breakdown (`M1`–`M11`).
 - `docs/agent-handover/` — Current project handover & status docs (kept in sync with `main`).
 
