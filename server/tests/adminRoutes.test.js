@@ -47,7 +47,16 @@ function startAdminTestServer() {
         name: 'News Editor',
         email: 'news@keonjharwushu.org',
         role: 'district_admin',
-        permissions: ['news.view', 'news.create', 'news.edit', 'news.hide', 'news.delete', 'messages.view'],
+        permissions: [
+          'news.view',
+          'news.create',
+          'news.edit',
+          'news.hide',
+          'news.delete',
+          'photos.view',
+          'photos.edit',
+          'messages.view',
+        ],
         isActive: true,
       },
     ],
@@ -82,7 +91,20 @@ function startAdminTestServer() {
       findUserById: async (id) => users.get(id) || null,
     },
     adminDeps: {
-      stores: { news: createMemoryStore(BASELINE_NEWS) },
+      stores: {
+        news: createMemoryStore(BASELINE_NEWS),
+        'gallery-media': createMemoryStore([
+          {
+            id: 'photo-1',
+            albumId: 'championships',
+            mediaType: 'photo',
+            title: 'Opening March',
+            captureDate: '2026-02-14',
+            mediaUrl: 'events/district-championship-arena.webp',
+            isVisible: true,
+          },
+        ]),
+      },
       configStore: {
         get: async () => siteConfig,
         updateSection: async (section, value) => {
@@ -129,6 +151,8 @@ test('Admin collection endpoints enforce auth (401), permissions (403), and full
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${editorToken}` },
       body: JSON.stringify({
+        _id: 'malformed-object-id',
+        createdAt: '2020-01-01',
         id: 'news-cms-test',
         headline: 'New Training Mat Arrival',
         publishDate: '2026-12-14',
@@ -139,6 +163,16 @@ test('Admin collection endpoints enforce auth (401), permissions (403), and full
       }),
     });
     assert.equal(createRes.status, 201);
+    const createdItem = await createRes.json();
+    assert.equal(createdItem._id, undefined);
+    assert.equal(createdItem.createdAt, undefined);
+
+    const mediaEscalationRes = await fetch(`${baseUrl}/api/admin/gallery-media/photo-1`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${editorToken}` },
+      body: JSON.stringify({ mediaType: 'video', videoUrl: 'https://youtu.be/dQw4w9WgXcQ' }),
+    });
+    assert.equal(mediaEscalationRes.status, 403);
 
     const editRes = await fetch(`${baseUrl}/api/admin/news/news-cms-test`, {
       method: 'PUT',
@@ -183,10 +217,19 @@ test('SiteConfig restricts platformSettings to platform_admin and messages allow
       body: JSON.stringify({ sponsorsStripVisibility: { showSupportedBySponsorsStrip: false, heading: 'Supporters' } }),
     });
     assert.equal(allowedSettings.status, 200);
-    assert.equal(
-      (await allowedSettings.json()).platformSettings.sponsorsStripVisibility.showSupportedBySponsorsStrip,
-      false,
-    );
+    const updatedSettings = await allowedSettings.json();
+    assert.equal(updatedSettings.platformSettings.sponsorsStripVisibility.showSupportedBySponsorsStrip, false);
+    assert.ok(updatedSettings.platformSettings.homeCardCounts);
+
+    const partialContactRes = await fetch(`${baseUrl}/api/admin/site-config/contactOffice`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
+      body: JSON.stringify({ officialEmail: 'updated@keonjharwushu.org' }),
+    });
+    assert.equal(partialContactRes.status, 200);
+    const updatedContact = await partialContactRes.json();
+    assert.equal(updatedContact.contactOffice.officialEmail, 'updated@keonjharwushu.org');
+    assert.ok(updatedContact.contactOffice.officeAddressLines.length > 0);
 
     const listMessages = await fetch(`${baseUrl}/api/admin/messages`, {
       headers: { Authorization: `Bearer ${editorToken}` },

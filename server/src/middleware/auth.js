@@ -48,7 +48,7 @@ export function createRequireAuth({ findUserById = (id) => AdminUser.findOne({ i
 
     try {
       const secret = getJwtSecret(jwtSecret);
-      const payload = jwt.verify(token, secret);
+      const payload = jwt.verify(token, secret, { algorithms: ['HS256'] });
       const user = await findUserById(payload.sub);
       if (!user || user.isActive === false) {
         return res.status(401).json({ error: 'Account inactive or invalid.' });

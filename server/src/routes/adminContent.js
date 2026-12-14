@@ -53,6 +53,19 @@ function createDefaultStore(Model, sort) {
   };
 }
 
+function sanitizePayload(body, preserveId = false) {
+  if (!body || typeof body !== 'object') return {};
+  const clean = { ...body };
+  delete clean._id;
+  delete clean.createdAt;
+  delete clean.updatedAt;
+  delete clean.__v;
+  if (preserveId) {
+    delete clean.id;
+  }
+  return clean;
+}
+
 function resolveMediaPerm(collectionKey, mediaType, action) {
   if (collectionKey === 'gallery-media' && mediaType === 'video') {
     return `videos.${action}`;
@@ -109,7 +122,7 @@ export function createAdminContentRouter({ requireAuth, stores = {} } = {}) {
         return res.status(403).json({ error: `Permission denied: requires ${perm}.` });
       }
 
-      const payload = { ...req.body };
+      const payload = sanitizePayload(req.body, false);
       if (!payload.id) {
         payload.id = `${collection}-${Date.now()}`;
       }
@@ -139,7 +152,18 @@ export function createAdminContentRouter({ requireAuth, stores = {} } = {}) {
         return res.status(403).json({ error: `Permission denied: requires ${perm}.` });
       }
 
-      const updated = await store.updateById(id, req.body);
+      const incomingType = req.body?.mediaType;
+      if (collection === 'gallery-media' && incomingType && incomingType !== existing.mediaType) {
+        const targetEditPerm = resolveMediaPerm(collection, incomingType, 'edit');
+        const targetCreatePerm = resolveMediaPerm(collection, incomingType, 'create');
+        if (!hasPerm(req.user, targetEditPerm) || !hasPerm(req.user, targetCreatePerm)) {
+          return res.status(403).json({
+            error: `Permission denied: changing mediaType requires ${targetCreatePerm} and ${targetEditPerm}.`,
+          });
+        }
+      }
+
+      const updated = await store.updateById(id, sanitizePayload(req.body, true));
       return res.json(updated);
     } catch (err) {
       if (err?.name === 'ValidationError') {

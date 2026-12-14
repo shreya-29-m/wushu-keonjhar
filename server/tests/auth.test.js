@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { createApp } from '../src/app.js';
 import { requirePermission, requirePlatformAdmin } from '../src/middleware/auth.js';
 import AdminUser from '../src/models/AdminUser.js';
@@ -147,6 +148,14 @@ test('POST /api/auth/login issues JWT, rejects bad credentials or disabled accou
       body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'NewStrongPassword1!' }),
     });
     assert.equal(reloginRes.status, 200);
+
+    const hs512Token = jwt.sign({ sub: 'admin-district-1', role: 'district_admin' }, TEST_SECRET, {
+      algorithm: 'HS512',
+    });
+    const wrongAlgRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${hs512Token}` },
+    });
+    assert.equal(wrongAlgRes.status, 401);
   } finally {
     server.close();
   }

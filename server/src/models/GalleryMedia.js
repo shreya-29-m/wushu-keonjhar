@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { ISO_DATE_RE } from './validators.js';
+import { isValidOptionalYouTubeUrl, ISO_DATE_RE } from './validators.js';
 
 const { Schema } = mongoose;
 
@@ -17,7 +17,15 @@ const galleryMediaSchema = new Schema(
     },
     shortCaption: { type: String, default: '', trim: true, maxlength: 200 },
     mediaUrl: { type: String, required: true, trim: true },
-    videoUrl: { type: String, default: '', trim: true },
+    videoUrl: {
+      type: String,
+      default: '',
+      trim: true,
+      validate: {
+        validator: isValidOptionalYouTubeUrl,
+        message: 'videoUrl must be an approved HTTPS YouTube URL (youtube.com, youtu.be, or youtube-nocookie.com).',
+      },
+    },
     duration: { type: String, default: '', trim: true },
     category: { type: String, default: '', trim: true },
     shortTitle: { type: String, default: '', trim: true },

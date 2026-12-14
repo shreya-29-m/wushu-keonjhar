@@ -62,9 +62,23 @@ test('GalleryAlbum and GalleryMedia validate media types and ISO captureDate', a
     title: 'Changquan Gold Routine',
     captureDate: '2026-02-15',
     mediaUrl: 'gallery/changquan-taolu-routine.webp',
-    videoUrl: '',
+    videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
   });
   await media.validate();
+
+  const invalidVideoUrl = new GalleryMedia({
+    id: 'gal-evil',
+    albumId: 'championships',
+    mediaType: 'video',
+    title: 'Bad Embed',
+    captureDate: '2026-02-15',
+    mediaUrl: 'gallery/changquan-taolu-routine.webp',
+    videoUrl: 'https://evil.example.com/embed/123',
+  });
+  await assert.rejects(
+    () => invalidVideoUrl.validate(),
+    (err) => Boolean(err?.errors.videoUrl),
+  );
 
   const invalidType = new GalleryMedia({
     id: 'gal-2',

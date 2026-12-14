@@ -74,17 +74,26 @@ export function createAdminSiteConfigRouter({ requireAuth, configStore = createD
         return res.status(403).json({ error: msg });
       }
 
-      const payload = req.body && typeof req.body === 'object' ? { ...req.body } : {};
-      if (section === 'footer') {
-        delete payload.officeAddressLines;
-        delete payload.officialEmail;
-        delete payload.officialPhone;
-      }
-
-      const updated = await configStore.updateSection(section, payload);
-      if (!updated) {
+      const existing = await configStore.get();
+      if (!existing) {
         return res.status(404).json({ error: 'SiteConfig not initialized.' });
       }
+
+      const rawPayload = req.body && typeof req.body === 'object' ? { ...req.body } : {};
+      delete rawPayload._id;
+      delete rawPayload.createdAt;
+      delete rawPayload.updatedAt;
+      delete rawPayload.singletonKey;
+      if (section === 'footer') {
+        delete rawPayload.officeAddressLines;
+        delete rawPayload.officialEmail;
+        delete rawPayload.officialPhone;
+      }
+
+      const existingSection = existing[section] && typeof existing[section] === 'object' ? existing[section] : {};
+      const mergedSection = { ...existingSection, ...rawPayload };
+
+      const updated = await configStore.updateSection(section, mergedSection);
       return res.json(updated);
     } catch (err) {
       if (err?.name === 'ValidationError') {
