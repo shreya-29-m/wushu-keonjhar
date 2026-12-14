@@ -50,5 +50,5 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run server CI
+      - name: Run server CI (lint, format check, and tests)
         run: npm run ci
