@@ -8,6 +8,6 @@
 | Reusable UI & domain cards (`common/`, `cards/`) | COMPLETE | `Button`, `EmptyState`, `Modal` (`<dialog>`), `NavLink`, `SectionHeading`, `SiteImage`, `*Card` |
 | Local compressed WebP media + `mediaService.getImageUrl()` | COMPLETE | `client/public/images/<section>/*.webp`, `mediaService.js` |
 | Reduced motion & keyboard accessibility | COMPLETE | `useCarousel.js`, `index.css`, `Navbar.jsx` ticker Pause, native `<dialog>` `Modal` |
-| Honest Contact demo mode, email validation & YouTube embed helper | COMPLETE | `ContactSection.jsx`, `contactService.js`, `videoUtils.js` |
-| Server foundation & `M10-T1` middleware (`app.js`, CORS, 100 KB limit, `errorHandler.js`, `oxlint`/Prettier, tests) | COMPLETE | `server/src/app.js`, `server/src/index.js`, `server/src/middleware/errorHandler.js`, `server/tests/health.test.js` |
-| Backend schemas, public APIs & Admin CMS (`M10-T2`–`M11`) | PENDING | Planned in `docs/implementation/M10` & `M11` |
+| Live API integration (`lib/api.js`, `usePublicResource`, fallback) | COMPLETE | `client/src/lib/api.js`, `client/src/services/*`, `client/src/tests/api.test.js` |
+| Backend models, `/api/public/*`, seed script & rate-limited `/api/contact` (`M10`) | COMPLETE | `server/src/models/*`, `routes/public.js`, `routes/contact.js`, `seed/seedData.js` |
+| JWT Auth, permission-guarded `/api/admin/*` APIs & `/admin` CMS UI (`M11`) | COMPLETE | `routes/auth.js`, `adminContent.js`, `adminSiteConfig.js`, `adminMessages.js`, `pages/admin/*`, `tests/admin.test.js` |
