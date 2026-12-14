@@ -65,7 +65,7 @@ async function startAuthTestServer() {
     const server = http.createServer(app);
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address();
-      resolve({ server, users, baseUrl: `http://127.0.0.1:${port}` });
+      resolve({ app, server, users, baseUrl: `http://127.0.0.1:${port}` });
     });
   });
 }
@@ -190,4 +190,47 @@ test('requirePermission and requirePlatformAdmin enforce role permissions cleanl
   assert.equal(runGuard(requirePermission('news.delete'), owner).nextCalled, true);
   assert.equal(runGuard(requirePlatformAdmin, editor).statusCode, 403);
   assert.equal(runGuard(requirePlatformAdmin, owner).nextCalled, true);
+});
+
+test('POST /api/auth/login enforces 10 attempts per 15 minutes and trusts single proxy hop', async () => {
+  const { app, server, baseUrl } = await startAuthTestServer();
+  assert.equal(app.get('trust proxy'), 1);
+
+  try {
+    for (let i = 0; i < 10; i += 1) {
+      const res = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': '203.0.113.10',
+        },
+        body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'wrong' }),
+      });
+      assert.equal(res.status, 401);
+    }
+
+    const eleventhRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Forwarded-For': '203.0.113.10',
+      },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'WushuPass123!' }),
+    });
+    assert.equal(eleventhRes.status, 429);
+    const limitBody = await eleventhRes.json();
+    assert.equal(limitBody.error, 'Too many login attempts. Please wait 15 minutes.');
+
+    const otherIpRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Forwarded-For': '203.0.113.11',
+      },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'WushuPass123!' }),
+    });
+    assert.equal(otherIpRes.status, 200);
+  } finally {
+    server.close();
+  }
 });
