@@ -87,12 +87,12 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
                   className="w-full h-full object-cover"
                 />
                 {activeItem.mediaType === 'video' && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-pine-overlay/40">
-                    <span className="inline-flex items-center gap-2 px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest/95 text-light-primary font-label text-label-lg shadow-lg">
-                      <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                  <div className="absolute bottom-3 left-3">
+                    <span className="inline-flex items-center gap-1.5 px-gutter-md py-1 rounded bg-pine-overlay/90 text-light-on-primary font-label text-label-sm">
+                      <span className="material-symbols-outlined text-label-md" aria-hidden="true">
                         videocam
                       </span>
-                      <span>Video coming soon{activeItem.duration ? ` · ${activeItem.duration}` : ''}</span>
+                      <span>{activeItem.duration ? `Video · ${activeItem.duration}` : 'Video'}</span>
                     </span>
                   </div>
                 )}

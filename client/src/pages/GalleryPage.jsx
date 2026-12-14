@@ -149,7 +149,7 @@ export default function GalleryPage() {
                       <span className="material-symbols-outlined text-label-md" aria-hidden="true">
                         {getYouTubeEmbedUrl(card.videoUrl) ? 'play_arrow' : 'videocam'}
                       </span>
-                      {getYouTubeEmbedUrl(card.videoUrl) ? card.duration : `Coming soon · ${card.duration}`}
+                      {card.duration}
                     </span>
                   )}
 

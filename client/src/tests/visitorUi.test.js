@@ -34,7 +34,7 @@ describe('Visitor UI fixes', () => {
     expect(html).toContain('I agree to be contacted by Keonjhar District Wushu Association regarding my inquiry.');
   });
 
-  it('renders YouTube iframe when videoUrl is valid and clear coming-soon state when empty in AlbumModal', () => {
+  it('renders YouTube iframe when videoUrl is valid and clean fallback preview when empty in AlbumModal', () => {
     const linkedAlbum = {
       id: 'a1',
       albumName: 'Championships',
@@ -63,6 +63,7 @@ describe('Visitor UI fixes', () => {
       createElement(AlbumModal, { album: unlinkedAlbum, initialIndex: 0, onClose: () => {} }),
     );
     expect(unlinkedHtml).not.toContain('<iframe');
-    expect(unlinkedHtml).toContain('Video coming soon');
+    expect(unlinkedHtml).not.toContain('play_arrow');
+    expect(unlinkedHtml).not.toMatch(/coming soon/i);
   });
 });

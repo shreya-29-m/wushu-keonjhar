@@ -41,17 +41,13 @@ export default function VideoHighlightsSection() {
                       alt={vid.alt}
                       className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-state-change"
                     />
-                    {embedUrl ? (
+                    {embedUrl && (
                       <span className="absolute inset-0 flex items-center justify-center">
                         <span className="w-12 h-12 rounded-full bg-light-surface-container-lowest/95 text-light-primary flex items-center justify-center shadow-md">
                           <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                             play_arrow
                           </span>
                         </span>
-                      </span>
-                    ) : (
-                      <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-sm bg-pine-overlay/90 text-light-inverse-primary font-label text-label-sm">
-                        Video coming soon
                       </span>
                     )}
                     <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-sm bg-pine-overlay/90 text-light-on-primary font-label text-label-sm tabular-nums">
@@ -86,22 +82,12 @@ export default function VideoHighlightsSection() {
                   className="w-full h-full border-0"
                 />
               ) : (
-                <>
-                  <SiteImage
-                    src={activeVideo.image}
-                    alt={activeVideo.alt}
-                    priority
-                    className="w-full h-full object-cover opacity-75"
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center bg-pine-overlay/45">
-                    <span className="inline-flex items-center gap-2 px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest/95 text-light-primary font-label text-label-lg shadow-lg">
-                      <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                        videocam
-                      </span>
-                      <span>Video coming soon</span>
-                    </span>
-                  </div>
-                </>
+                <SiteImage
+                  src={activeVideo.image}
+                  alt={activeVideo.alt}
+                  priority
+                  className="w-full h-full object-cover"
+                />
               )}
             </div>
             <div className="p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
@@ -117,14 +103,6 @@ export default function VideoHighlightsSection() {
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-xl text-pretty">
                 {activeVideo.desc}
               </p>
-              {!activeEmbedUrl && (
-                <p
-                  role="status"
-                  className="font-label text-label-md text-light-primary dark:text-dark-primary bg-light-surface-variant/70 dark:bg-dark-surface-variant/60 px-gutter-md py-1.5 rounded"
-                >
-                  Video coming soon — official KDWA footage link will be published here once uploaded.
-                </p>
-              )}
               <Button
                 variant="primary"
                 onClick={() => setActiveVideo(null)}
