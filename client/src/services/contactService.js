@@ -1,15 +1,18 @@
 import { INQUIRY_TOPICS } from '../data/faqsAndContactData';
+import { apiRequest, fetchWithFallback, isApiConfigured } from '../lib/api';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_EMAIL_LENGTH = 120;
 
 export async function getInquiryTopics() {
-  return INQUIRY_TOPICS;
+  const home = await fetchWithFallback('/public/home', () => null);
+  return home?.siteConfig?.inquiryTopics || INQUIRY_TOPICS;
 }
 
-export async function submitInquiry(payload) {
+export async function submitInquiry(payload, options = {}) {
   const name = typeof payload?.name === 'string' ? payload.name.trim() : '';
   const email = typeof payload?.email === 'string' ? payload.email.trim() : '';
+  const phone = typeof payload?.phone === 'string' ? payload.phone.trim() : '';
   const topic = typeof payload?.topic === 'string' ? payload.topic.trim() : '';
   const message = typeof payload?.message === 'string' ? payload.message.trim() : '';
 
@@ -27,10 +30,30 @@ export async function submitInquiry(payload) {
     };
   }
 
-  // Static mode: no backend endpoint connected yet.
-  return {
-    sent: false,
-    demo: true,
-    message: 'Demo mode: this message is not sent anywhere yet.',
-  };
+  if (!isApiConfigured(options.baseUrl)) {
+    return {
+      sent: false,
+      demo: true,
+      message: 'Demo mode: this message is not sent anywhere yet.',
+    };
+  }
+
+  try {
+    const response = await apiRequest('/contact', {
+      method: 'POST',
+      body: { name, email, phone, topic, message },
+      ...options,
+    });
+    return {
+      sent: Boolean(response?.sent),
+      id: response?.id,
+      submittedAt: response?.submittedAt,
+      message: response?.message || 'Thank you! Your inquiry has been recorded by KDWA.',
+    };
+  } catch (err) {
+    return {
+      sent: false,
+      error: err instanceof Error ? err.message : 'Unable to send inquiry right now.',
+    };
+  }
 }

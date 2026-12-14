@@ -13,6 +13,7 @@ export default function ContactSection() {
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState({});
   const [contactStatus, setContactStatus] = useState('');
+  const [contactIsError, setContactIsError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const { data: office } = useAsyncData(getContactOffice, {
@@ -69,6 +70,7 @@ export default function ContactSection() {
     });
     setSubmitting(false);
 
+    setContactIsError(Boolean(res.error && !res.sent && !res.demo));
     setContactStatus(res.message || res.error || 'Demo mode: this message is not sent anywhere yet.');
     if (res.sent) {
       setName('');
@@ -261,7 +263,12 @@ export default function ContactSection() {
             </Button>
 
             {contactStatus && (
-              <p role="status" className="font-body text-body-sm text-light-secondary dark:text-dark-secondary">
+              <p
+                role="status"
+                className={
+                  contactIsError ? errorClass : 'font-body text-body-sm text-light-secondary dark:text-dark-secondary'
+                }
+              >
                 {contactStatus}
               </p>
             )}
