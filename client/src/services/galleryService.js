@@ -46,9 +46,18 @@ export async function getGalleryMedia({ albumId = 'all', mediaType = 'all' } = {
   return payload?.media || [];
 }
 
-export async function getVideoHighlights() {
-  const payload = await fetchWithFallback('/public/home', () => ({
-    videoHighlights: VIDEO_HIGHLIGHTS.filter((v) => v.alsoShowInHomeVideoHighlights),
-  }));
-  return payload?.videoHighlights || VIDEO_HIGHLIGHTS.filter((v) => v.alsoShowInHomeVideoHighlights);
+function normalizeVideoHighlight(vid) {
+  return {
+    ...vid,
+    image: vid.image || vid.mediaUrl || '',
+    alt: vid.alt || vid.title || '',
+    shortTitle: vid.shortTitle || vid.title || '',
+  };
+}
+
+export async function getVideoHighlights(options = {}) {
+  const localHighlights = VIDEO_HIGHLIGHTS.filter((v) => v.alsoShowInHomeVideoHighlights);
+  const payload = await fetchWithFallback('/public/home', () => ({ videoHighlights: localHighlights }), options);
+  const items = payload?.videoHighlights || localHighlights;
+  return items.map(normalizeVideoHighlight);
 }

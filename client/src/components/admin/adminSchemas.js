@@ -1,60 +1,19 @@
+import { SITE_CONFIG_SECTIONS } from './siteConfigSchemas';
+
+export { SITE_CONFIG_SECTIONS };
+
 export function hasPermission(user, code) {
   if (!user) return false;
   if (user.role === 'platform_admin') return true;
   return Array.isArray(user.permissions) && user.permissions.includes(code);
 }
 
-export const SITE_CONFIG_SECTIONS = [
-  {
-    key: 'branding',
-    label: 'Branding (ONE)',
-    viewPerm: 'branding.view',
-    editPerm: 'branding.edit',
-    fields: [
-      { name: 'associationShortName', label: 'Association Short Name', type: 'text', required: true },
-      { name: 'associationSubtitle', label: 'Association Subtitle', type: 'text', required: true },
-      { name: 'associationFullName', label: 'Association Full Name', type: 'text', required: true },
-    ],
-  },
-  {
-    key: 'heroBanner',
-    label: 'Hero Banner (ONE)',
-    viewPerm: 'hero.view',
-    editPerm: 'hero.edit',
-    fields: [
-      { name: 'mainHeadline', label: 'Main Headline', type: 'text', required: true },
-      { name: 'shortIntro', label: 'Short Intro', type: 'textarea', required: true },
-      { name: 'backgroundPhoto', label: 'Background Photo Path', type: 'text', required: true },
-      { name: 'firstButtonText', label: 'First Button Text', type: 'text', required: true },
-      { name: 'firstButtonDestination', label: 'First Button Destination', type: 'text', required: true },
-      { name: 'secondButtonText', label: 'Second Button Text', type: 'text', required: true },
-      { name: 'secondButtonDestination', label: 'Second Button Destination', type: 'text', required: true },
-    ],
-  },
-  {
-    key: 'contactOffice',
-    label: 'Contact Office (ONE)',
-    viewPerm: 'contact.view',
-    editPerm: 'contact.edit',
-    fields: [
-      { name: 'officeTitle', label: 'Office Title', type: 'text', required: true },
-      { name: 'officialEmail', label: 'Official Email', type: 'text', required: true },
-      { name: 'officialPhone', label: 'Official Phone', type: 'text', required: true },
-      { name: 'officeHours', label: 'Office Hours', type: 'text', required: true },
-      { name: 'mapPinLabel', label: 'Map Pin Label', type: 'text', required: false },
-    ],
-  },
-  {
-    key: 'footer',
-    label: 'Footer (ONE)',
-    viewPerm: 'footer.view',
-    editPerm: 'footer.edit',
-    fields: [
-      { name: 'shortIntro', label: 'Short Intro', type: 'textarea', required: true },
-      { name: 'copyrightLine', label: 'Copyright Line', type: 'text', required: true },
-    ],
-  },
-];
+export function canAccessSiteConfigSection(user, section, mode = 'view') {
+  if (!user || !section) return false;
+  if (user.role === 'platform_admin') return true;
+  if (section.platformOnly) return false;
+  return hasPermission(user, mode === 'edit' ? section.editPerm : section.viewPerm);
+}
 
 export const ADMIN_COLLECTIONS = [
   {

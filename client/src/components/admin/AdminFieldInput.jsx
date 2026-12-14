@@ -4,6 +4,25 @@ const INPUT_CLASS =
 export default function AdminFieldInput({ field, value, onChange, disabled = false }) {
   const id = `admin-field-${field.name}`;
 
+  if (field.type === 'checkbox') {
+    return (
+      <label
+        htmlFor={id}
+        className="flex items-center gap-2 font-label text-label-sm text-light-on-surface dark:text-dark-on-surface pt-1"
+      >
+        <input
+          id={id}
+          type="checkbox"
+          checked={Boolean(value)}
+          disabled={disabled}
+          onChange={(e) => onChange(field.name, e.target.checked)}
+          className="rounded border-light-outline-variant dark:border-dark-outline-variant"
+        />
+        <span>{field.label}</span>
+      </label>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
@@ -26,14 +45,14 @@ export default function AdminFieldInput({ field, value, onChange, disabled = fal
             </option>
           ))}
         </select>
-      ) : field.type === 'textarea' ? (
+      ) : field.type === 'textarea' || field.type === 'lines' ? (
         <textarea
           id={id}
           rows={3}
-          value={value ?? ''}
+          value={Array.isArray(value) ? value.join('\n') : (value ?? '')}
           required={field.required}
           disabled={disabled}
-          onChange={(e) => onChange(field.name, e.target.value)}
+          onChange={(e) => onChange(field.name, field.type === 'lines' ? e.target.value.split('\n') : e.target.value)}
           className={INPUT_CLASS}
         />
       ) : (
@@ -43,7 +62,7 @@ export default function AdminFieldInput({ field, value, onChange, disabled = fal
           value={value ?? ''}
           required={field.required}
           disabled={disabled}
-          onChange={(e) => onChange(field.name, e.target.value)}
+          onChange={(e) => onChange(field.name, field.type === 'number' ? Number(e.target.value || 0) : e.target.value)}
           className={INPUT_CLASS}
         />
       )}

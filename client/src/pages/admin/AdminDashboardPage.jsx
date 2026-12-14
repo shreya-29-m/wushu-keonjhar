@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CollectionCrudPanel from '../../components/admin/CollectionCrudPanel';
+import ChangePasswordCard from '../../components/admin/ChangePasswordCard';
 import MessagesPanel from '../../components/admin/MessagesPanel';
 import SiteConfigPanel from '../../components/admin/SiteConfigPanel';
 import { getVisibleAdminTabs } from '../../components/admin/adminSchemas';
@@ -14,6 +15,7 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(() => Boolean(getStoredAdminToken()));
   const [error, setError] = useState('');
   const [activeTabId, setActiveTabId] = useState('');
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
 
   useEffect(() => {
     const token = getStoredAdminToken();
@@ -89,10 +91,21 @@ export default function AdminDashboardPage() {
                     Signed in as {user.name} ({user.role})
                   </p>
                 </div>
-                <Button variant="surface" onClick={handleLogout} className="px-4 py-2 text-label-md">
-                  Sign Out
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="surface"
+                    onClick={() => setShowPasswordForm((prev) => !prev)}
+                    className="px-4 py-2 text-label-md"
+                  >
+                    Change Password
+                  </Button>
+                  <Button variant="surface" onClick={handleLogout} className="px-4 py-2 text-label-md">
+                    Sign Out
+                  </Button>
+                </div>
               </div>
+
+              {showPasswordForm && <ChangePasswordCard onClose={() => setShowPasswordForm(false)} />}
 
               <div role="tablist" aria-label="CMS Sections" className="flex flex-wrap gap-2">
                 {tabs.map((tab) => (

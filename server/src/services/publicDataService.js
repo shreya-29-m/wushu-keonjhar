@@ -135,7 +135,15 @@ export function createPublicDataService(customRepos = {}) {
         announcements: deriveAnnouncements(news),
         latestNews: news.filter((n) => n.whereToShow !== 'Live Update Only').slice(0, countsConfig.latestNews || 4),
         upcomingEvents: events.slice(0, countsConfig.upcomingEvents || 4),
-        videoHighlights: media.filter((m) => m.mediaType === 'video').slice(0, countsConfig.videoHighlights || 3),
+        videoHighlights: media
+          .filter((m) => m.mediaType === 'video')
+          .slice(0, countsConfig.videoHighlights || 3)
+          .map((v) => ({
+            ...v,
+            image: v.image || v.mediaUrl || '',
+            alt: v.alt || v.title || '',
+            shortTitle: v.shortTitle || v.title || '',
+          })),
         medalists: achievements,
         leadership: {
           config: config?.leadershipSection || {},

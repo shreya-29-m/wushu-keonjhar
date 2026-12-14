@@ -2,10 +2,17 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { getVisibleAdminTabs, hasPermission } from '../components/admin/adminSchemas';
+import ChangePasswordCard from '../components/admin/ChangePasswordCard';
+import { canAccessSiteConfigSection, getVisibleAdminTabs, hasPermission } from '../components/admin/adminSchemas';
+import {
+  SITE_CONFIG_SECTIONS,
+  siteConfigFormToPayload,
+  siteConfigSectionToForm,
+} from '../components/admin/siteConfigSchemas';
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 import AdminLoginPage from '../pages/admin/AdminLoginPage';
 import {
+  changeAdminPassword,
   deleteAdminMessage,
   listAdminCollection,
   listAdminMessages,
@@ -50,6 +57,7 @@ describe('M11-T3 Admin UI, permissions, and service', () => {
     await toggleAdminItemVisibility('news', 'news-1', false, opts);
     await listAdminMessages(opts);
     await deleteAdminMessage('msg-1', opts);
+    await changeAdminPassword({ currentPassword: 'old', newPassword: 'newStrongPassword1!' }, opts);
 
     expect(calls[0].url).toBe('http://localhost:4000/api/auth/login');
     expect(calls[1].url).toBe('http://localhost:4000/api/admin/news');
@@ -57,9 +65,37 @@ describe('M11-T3 Admin UI, permissions, and service', () => {
     expect(calls[2].method).toBe('PATCH');
     expect(calls[3].url).toBe('http://localhost:4000/api/admin/messages');
     expect(calls[4].method).toBe('DELETE');
+    expect(calls[5].url).toBe('http://localhost:4000/api/auth/change-password');
+    expect(calls[5].method).toBe('POST');
   });
 
-  it('renders AdminLoginPage and unauthenticated AdminDashboardPage cleanly', () => {
+  it('exposes platformSettings only to platform_admin and maps nested SiteConfig form data', () => {
+    const editor = { id: 'u1', role: 'district_admin', permissions: ['contact.view', 'contact.edit'] };
+    const owner = { id: 'u2', role: 'platform_admin', permissions: [] };
+    const platformSection = SITE_CONFIG_SECTIONS.find((s) => s.key === 'platformSettings');
+    const contactSection = SITE_CONFIG_SECTIONS.find((s) => s.key === 'contactOffice');
+
+    expect(platformSection).toBeDefined();
+    expect(canAccessSiteConfigSection(editor, platformSection, 'view')).toBe(false);
+    expect(canAccessSiteConfigSection(owner, platformSection, 'edit')).toBe(true);
+    expect(contactSection.fields.some((f) => f.name === 'officeAddressLines')).toBe(true);
+
+    const form = siteConfigSectionToForm('platformSettings', {
+      associationLogo: '',
+      sponsorsStripVisibility: { showSupportedBySponsorsStrip: false, heading: 'Partners' },
+      homeCardCounts: { latestNews: 3, upcomingEvents: 4, videoHighlights: 3, faqsPreview: 5 },
+    });
+    expect(form.showSupportedBySponsorsStrip).toBe(false);
+    const payload = siteConfigFormToPayload('platformSettings', { ...form, latestNewsCount: 6 });
+    expect(payload.homeCardCounts.latestNews).toBe(6);
+
+    const contactPayload = siteConfigFormToPayload('contactOffice', {
+      officeAddressLines: ['Line 1', '  ', 'Line 2'],
+    });
+    expect(contactPayload.officeAddressLines).toEqual(['Line 1', 'Line 2']);
+  });
+
+  it('renders AdminLoginPage, AdminDashboardPage, and ChangePasswordCard cleanly', () => {
     const loginHtml = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AdminLoginPage)));
     expect(loginHtml).toContain('KDWA Admin Sign In');
     expect(loginHtml).toContain('type="email"');
@@ -68,5 +104,9 @@ describe('M11-T3 Admin UI, permissions, and service', () => {
     const dashHtml = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AdminDashboardPage)));
     expect(dashHtml).toContain('Admin Dashboard');
     expect(dashHtml).toContain('Administrator Sign-In Required');
+
+    const pwHtml = renderToStaticMarkup(createElement(ChangePasswordCard));
+    expect(pwHtml).toContain('Change Account Password');
+    expect(pwHtml).toContain('Update Password');
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apiRequest, fetchWithFallback, getApiBaseUrl, isApiConfigured } from '../lib/api';
 import { submitInquiry } from '../services/contactService';
+import { getVideoHighlights } from '../services/galleryService';
 
 describe('API client and live/fallback behavior', () => {
   it('resolves base URL cleanly and reports configured state', () => {
@@ -84,5 +85,32 @@ describe('API client and live/fallback behavior', () => {
     );
     expect(failRes.sent).toBe(false);
     expect(failRes.error).toBe('Too many contact submissions.');
+  });
+
+  it('normalizes video highlight mediaUrl/title fields into image/alt/shortTitle in live API mode', async () => {
+    const mockFetch = async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        videoHighlights: [
+          {
+            id: 'gal-vid-1',
+            mediaType: 'video',
+            title: 'Changquan Gold Routine',
+            mediaUrl: 'gallery/changquan-taolu-routine.webp',
+            videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+            category: 'Taolu Highlight',
+            duration: '02:18',
+          },
+        ],
+      }),
+    });
+
+    const highlights = await getVideoHighlights({ baseUrl: 'http://localhost:4000/api', fetchImpl: mockFetch });
+    expect(highlights.length).toBe(1);
+    expect(highlights[0].image).toBe('gallery/changquan-taolu-routine.webp');
+    expect(highlights[0].alt).toBe('Changquan Gold Routine');
+    expect(highlights[0].shortTitle).toBe('Changquan Gold Routine');
   });
 });

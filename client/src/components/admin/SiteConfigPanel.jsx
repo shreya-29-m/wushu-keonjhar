@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { getAdminSiteConfig, updateAdminSiteConfigSection } from '../../services/adminService';
 import Button from '../common/Button';
 import AdminFieldInput from './AdminFieldInput';
-import { SITE_CONFIG_SECTIONS, hasPermission } from './adminSchemas';
+import { SITE_CONFIG_SECTIONS, canAccessSiteConfigSection } from './adminSchemas';
+import { siteConfigFormToPayload, siteConfigSectionToForm } from './siteConfigSchemas';
 
 export default function SiteConfigPanel({ user }) {
-  const availableSections = SITE_CONFIG_SECTIONS.filter((sec) => hasPermission(user, sec.viewPerm));
+  const availableSections = SITE_CONFIG_SECTIONS.filter((sec) => canAccessSiteConfigSection(user, sec, 'view'));
   const [selectedKey, setSelectedKey] = useState(availableSections[0]?.key || 'branding');
   const [config, setConfig] = useState(null);
   const [draft, setDraft] = useState({});
@@ -15,11 +16,13 @@ export default function SiteConfigPanel({ user }) {
 
   useEffect(() => {
     let active = true;
+    const firstKey =
+      SITE_CONFIG_SECTIONS.find((sec) => canAccessSiteConfigSection(user, sec, 'view'))?.key || 'branding';
     getAdminSiteConfig()
       .then((data) => {
         if (!active) return;
         setConfig(data);
-        setDraft(data?.[selectedKey] || {});
+        setDraft(siteConfigSectionToForm(firstKey, data?.[firstKey] || {}));
         setLoading(false);
       })
       .catch((err) => {
@@ -30,10 +33,10 @@ export default function SiteConfigPanel({ user }) {
     return () => {
       active = false;
     };
-  }, [selectedKey]);
+  }, [user]);
 
   const currentSection = availableSections.find((sec) => sec.key === selectedKey) || availableSections[0];
-  const canEdit = currentSection ? hasPermission(user, currentSection.editPerm) : false;
+  const canEdit = currentSection ? canAccessSiteConfigSection(user, currentSection, 'edit') : false;
 
   async function handleSave(e) {
     e.preventDefault();
@@ -41,8 +44,10 @@ export default function SiteConfigPanel({ user }) {
     setError('');
     setStatus('');
     try {
-      const updated = await updateAdminSiteConfigSection(currentSection.key, draft);
+      const payload = siteConfigFormToPayload(currentSection.key, draft, config?.[currentSection.key] || {});
+      const updated = await updateAdminSiteConfigSection(currentSection.key, payload);
       setConfig(updated);
+      setDraft(siteConfigSectionToForm(currentSection.key, updated?.[currentSection.key] || {}));
       setStatus(`${currentSection.label} updated.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update section.');
@@ -66,7 +71,7 @@ export default function SiteConfigPanel({ user }) {
             variant={sec.key === currentSection.key ? 'primary' : 'surface'}
             onClick={() => {
               setSelectedKey(sec.key);
-              setDraft(config?.[sec.key] || {});
+              setDraft(siteConfigSectionToForm(sec.key, config?.[sec.key] || {}));
               setStatus('');
             }}
             className="px-3 py-1.5 text-label-sm"
