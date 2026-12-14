@@ -17,8 +17,9 @@ server/src/app.js
   -> cors({ origin: process.env.CLIENT_URL })
   -> express.json({ limit: '100kb' })
   -> routes/health.js (GET /api/health)
+  -> middleware/errorHandler.js (notFound, errorHandler)
 server/tests/health.test.js
-  -> Tests app.js without requiring a live MongoDB connection
+  -> Tests app.js (health, CORS, JSON limits, 404/errorHandler) without requiring a live MongoDB connection
 ```
 
 The client currently uses the `services/` layer over static `data/` modules (including demo-mode `contactService.submitInquiry()`). Persistence is limited to the browser `localStorage` key `kdwa-theme`. Backend models, public APIs, and admin auth/CMS are planned for `M10`–`M11`.
