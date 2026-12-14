@@ -1,3 +1,5 @@
+> Old Stitch prototype notes. Not the current React app.
+
 # PROJECT_CONTEXT.md — Keonjhar District Wushu Association (KDWA) Technical Reference Manual
 
 > **Last Synchronized:** 2026-12-12T23:32:53-08:00  

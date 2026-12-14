@@ -3,9 +3,9 @@
 This document records prototype placeholders, permission dependencies, and deployment items that must be resolved before launching the Keonjhar District Wushu Association (KDWA) website into production.
 
 ## 1. Supported By / Governing Body Logos (`client/public/images/sponsors/`)
-- The "Supported By" strip currently displays placeholder SVG emblems (`wai.svg`, `ioc.svg`, `world-games.svg`, `ioa.svg`, `myas.svg`, `sai.svg`, `oswa.svg`, `koa.svg`).
-- **Protected Symbols:** Olympic rings (`ioc.svg`, `ioa.svg`) are legally protected marks.
-- **Required Action:** Remove any organization that has not granted formal permission/affiliation to KDWA, and replace retained items with official approved logo files.
+- The "Supported By" strip currently displays five **unconfirmed placeholder SVG emblems** (`wai.svg`, `myas.svg`, `sai.svg`, `oswa.svg`, `koa.svg`); these must **not** be presented as confirmed KDWA supporters without written permission.
+- **Removed Unconfirmed Marks:** `ioc.svg`, `ioa.svg`, and `world-games.svg` (and Olympic rings artwork) have been removed from `client/src/data/sponsorsData.js` and `client/public/images/sponsors/`.
+- **Required Action:** Confirm written affiliation/sponsorship permission for any retained body, remove any remaining organization without formal approval, and replace retained items with official approved logo files.
 
 ## 2. Placeholder Association People, Addresses & Contact Details
 The following entries in `client/src/data/` are design-prototype placeholders requiring KDWA verification and consent before publication:

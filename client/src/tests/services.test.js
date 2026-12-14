@@ -138,10 +138,57 @@ describe('KDWA service layer', () => {
     expect((await getHomeFaqs()).length).toBeGreaterThan(0);
     expect((await getInquiryTopics()).length).toBeGreaterThan(0);
 
-    const res = await submitInquiry({ name: 'Test User', topic: 'admissions', message: 'Hello world testing.' });
+    const res = await submitInquiry({
+      name: 'Test User',
+      email: 'athlete@example.com',
+      topic: 'admissions',
+      message: 'Hello world testing.',
+    });
     expect(res.sent).toBe(false);
     expect(res.demo).toBe(true);
     expect(res.message).toMatch(/Demo mode/i);
+  });
+
+  it('validates inquiry email presence and format in submitInquiry', async () => {
+    const valid = await submitInquiry({
+      name: 'Test User',
+      email: '  athlete@example.com  ',
+      topic: 'admissions',
+      message: 'Looking for admission timings.',
+    });
+    expect(valid.sent).toBe(false);
+    expect(valid.demo).toBe(true);
+    expect(valid.error).toBeUndefined();
+
+    const missingEmail = await submitInquiry({
+      name: 'Test User',
+      topic: 'admissions',
+      message: 'Looking for admission timings.',
+    });
+    expect(missingEmail.sent).toBe(false);
+    expect(missingEmail.demo).toBeUndefined();
+    expect(missingEmail.error).toMatch(/missing required/i);
+
+    const blankEmail = await submitInquiry({
+      name: 'Test User',
+      email: '   ',
+      topic: 'admissions',
+      message: 'Looking for admission timings.',
+    });
+    expect(blankEmail.sent).toBe(false);
+    expect(blankEmail.error).toMatch(/missing required/i);
+
+    for (const badEmail of ['not-an-email', 'user@domain', 'bad space@example.com', `${'a'.repeat(115)}@example.com`]) {
+      const invalid = await submitInquiry({
+        name: 'Test User',
+        email: badEmail,
+        topic: 'admissions',
+        message: 'Looking for admission timings.',
+      });
+      expect(invalid.sent).toBe(false);
+      expect(invalid.demo).toBeUndefined();
+      expect(invalid.error).toMatch(/valid email/i);
+    }
   });
 
   it('resolves relative image paths through getImageUrl and validates YouTube URLs safely', () => {

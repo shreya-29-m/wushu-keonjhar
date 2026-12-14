@@ -79,10 +79,14 @@ describe('KDWA static data integrity', () => {
     }
   });
 
-  it('uses external image assets for sponsors instead of inline SVG markup', () => {
+  it('uses external image assets for sponsors without inline SVG markup or unconfirmed IOC/IOA/World Games claims', () => {
+    const blockedSponsorIds = new Set(['sponsor-ioc', 'sponsor-ioa', 'sponsor-world-games']);
     for (const sponsor of SPONSORS) {
       expect(sponsor.organizationLogo.startsWith('/images/sponsors/')).toBe(true);
       expect(sponsor.organizationLogo).not.toContain('<svg');
+      expect(blockedSponsorIds.has(sponsor.id)).toBe(false);
+      expect(sponsor.organizationLogo).not.toMatch(/\/(ioc|ioa|world-games)\.svg$/i);
+      expect(sponsor.organizationName).not.toMatch(/Olympic Committee|World Games|\bIOA\b/i);
     }
   });
 
