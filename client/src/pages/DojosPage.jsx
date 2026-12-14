@@ -32,14 +32,14 @@ export default function DojosPage() {
       <section className="py-section">
         <div className="max-w-7xl mx-auto px-gutter-lg md:px-page-margin">
           {/* Dropdown Filter Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md mb-gutter-xl">
+          <div className="relative z-20 flex flex-col md:flex-row md:items-center justify-between gap-gutter-md mb-gutter-xl">
             <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
               Affiliated Dojos &amp; Training Centers
             </h1>
-            <div className="flex items-center gap-gutter-sm">
+            <div className="flex flex-wrap items-center gap-gutter-sm w-full md:w-auto">
               <label
                 htmlFor="dojo-page-filter"
-                className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap"
               >
                 Select Dojo Center:
               </label>
@@ -47,7 +47,7 @@ export default function DojosPage() {
                 id="dojo-page-filter"
                 value={selected}
                 onChange={(e) => setSelected(e.target.value)}
-                className="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-gutter-md py-gutter-xs font-body text-body-md"
+                className="w-full sm:w-auto min-w-[230px] rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface pl-gutter-md pr-10 py-gutter-xs font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary"
               >
                 <option value="all">All Affiliated Dojos</option>
                 {dojos.map((d) => (

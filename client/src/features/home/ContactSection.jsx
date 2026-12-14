@@ -11,6 +11,7 @@ export default function ContactSection() {
   const [phone, setPhone] = useState('');
   const [topic, setTopic] = useState('');
   const [message, setMessage] = useState('');
+  const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState({});
   const [contactStatus, setContactStatus] = useState('');
   const [contactIsError, setContactIsError] = useState(false);
@@ -19,6 +20,8 @@ export default function ContactSection() {
   const { data: office } = useAsyncData(getContactOffice, {
     officeTitle: '',
     officeAddressLines: [],
+    officialEmail: '',
+    officialPhone: '',
     officeHours: '',
     mapPinLabel: '',
     mapAriaLabel: 'Location map',
@@ -53,6 +56,9 @@ export default function ContactSection() {
     if (trimmedMessage.length < 10 || trimmedMessage.length > 1000) {
       newErrors.message = 'Message must contain 10–1000 characters.';
     }
+    if (!consent) {
+      newErrors.consent = 'Please confirm consent before sending.';
+    }
 
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
@@ -78,6 +84,7 @@ export default function ContactSection() {
       setPhone('');
       setTopic('');
       setMessage('');
+      setConsent(false);
     }
   }
 
@@ -101,7 +108,7 @@ export default function ContactSection() {
       <div className="relative z-10 max-w-5xl mx-auto px-gutter-lg md:px-page-margin">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
           {/* Office Details */}
-          <div className="h-full flex flex-col items-center justify-between text-center p-gutter-xl rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-md">
+          <div className="h-full flex flex-col items-center text-center p-gutter-xl rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-md">
             <div className="flex flex-col items-center gap-gutter-xs">
               <span
                 className="material-symbols-outlined text-headline-lg text-light-primary dark:text-dark-primary"
@@ -124,19 +131,47 @@ export default function ContactSection() {
               <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                 {office.officeHours}
               </span>
+              {(office.officialEmail || office.officialPhone) && (
+                <p className="font-body text-body-sm text-light-primary dark:text-dark-primary tabular-nums pt-1">
+                  {office.officialEmail}
+                  {office.officialEmail && office.officialPhone ? ' · ' : ''}
+                  {office.officialPhone}
+                </p>
+              )}
             </div>
 
-            <div className="w-full h-36 rounded overflow-hidden bg-light-surface-variant/60 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant relative">
-              <svg viewBox="0 0 360 150" className="w-full h-full" aria-label={office.mapAriaLabel}>
+            <div className="w-full flex-1 min-h-[220px] rounded overflow-hidden bg-light-surface-variant/60 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant relative">
+              <svg
+                viewBox="0 0 360 220"
+                preserveAspectRatio="xMidYMid slice"
+                className="w-full h-full"
+                aria-label={office.mapAriaLabel}
+              >
                 <path
-                  d="M20 40 H340 M20 105 H340 M110 15 V135 M245 15 V135"
+                  d="M0 55 H360 M0 115 H360 M0 175 H360 M85 0 V220 M180 0 V220 M275 0 V220"
                   className="stroke-light-outline-variant dark:stroke-dark-outline-variant"
                   strokeWidth="2"
                 />
-                <circle cx="180" cy="72" r="14" className="fill-light-primary/20 dark:fill-dark-primary/25" />
-                <circle cx="180" cy="72" r="6" className="fill-light-primary dark:fill-dark-primary" />
+                <path
+                  d="M25 190 Q120 140 180 115 T335 45"
+                  fill="none"
+                  className="stroke-light-secondary/45 dark:stroke-dark-secondary/45"
+                  strokeWidth="2.5"
+                  strokeDasharray="6 5"
+                />
+                <rect
+                  x="130"
+                  y="82"
+                  width="100"
+                  height="64"
+                  rx="8"
+                  className="fill-light-primary/10 dark:fill-dark-primary/15 stroke-light-primary/35 dark:stroke-dark-primary/35"
+                  strokeWidth="1.5"
+                />
+                <circle cx="180" cy="112" r="18" className="fill-light-primary/20 dark:fill-dark-primary/25" />
+                <circle cx="180" cy="112" r="7" className="fill-light-primary dark:fill-dark-primary" />
               </svg>
-              <span className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-sm border border-light-outline-variant/60">
+              <span className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-sm border border-light-outline-variant/60 whitespace-nowrap shadow-sm">
                 {office.mapPinLabel}
               </span>
             </div>
@@ -219,7 +254,7 @@ export default function ContactSection() {
                 }}
                 aria-label="Select Inquiry Topic"
                 aria-invalid={!!errors.topic}
-                className={inputClass}
+                className={`${inputClass} pl-gutter-md pr-10`}
               >
                 <option value="">Select Inquiry Topic *</option>
                 {topics.map((item) => (
@@ -251,6 +286,28 @@ export default function ContactSection() {
               <p className="text-right font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {message.length}/1000
               </p>
+            </div>
+
+            <div className="w-full text-left">
+              <label
+                htmlFor="contact-consent"
+                className="flex items-start gap-2.5 cursor-pointer font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              >
+                <input
+                  id="contact-consent"
+                  type="checkbox"
+                  required
+                  checked={consent}
+                  onChange={(e) => {
+                    setConsent(e.target.checked);
+                    setErrors((prev) => ({ ...prev, consent: '' }));
+                  }}
+                  aria-invalid={!!errors.consent}
+                  className="mt-0.5 h-4 w-4 rounded border-light-outline-variant dark:border-dark-outline-variant text-light-primary focus:ring-light-primary shrink-0"
+                />
+                <span>I agree to be contacted by Keonjhar District Wushu Association regarding my inquiry. *</span>
+              </label>
+              {errors.consent && <p className={errorClass}>{errors.consent}</p>}
             </div>
 
             <Button

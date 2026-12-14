@@ -4,6 +4,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { getAnnouncements, getBranding, getNavigationLinks } from '../../services/siteConfigService';
 import { formatIsoShortRange } from '../../utils/dateUtils';
 import NavLink from '../common/NavLink';
+import SiteImage from '../common/SiteImage';
 
 export default function Navbar({ isDark, onToggleTheme, onShare }) {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -12,16 +13,17 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
     typeof window !== 'undefined' ? Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) : false,
   );
   const moreWrapRef = useRef(null);
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
 
   const { data: branding } = useAsyncData(getBranding, {
     associationShortName: 'Keonjhar Wushu',
     associationSubtitle: 'District Association',
+    associationLogo: 'home/kdwa-emblem.svg',
   });
   const { data: navLinks } = useAsyncData(getNavigationLinks, { primary: [], more: [] });
   const { data: announcements } = useAsyncData(getAnnouncements, []);
 
-  const isMoreActive = pathname === '/achievements' || pathname === '/faqs';
+  const isMoreActive = pathname === '/achievements' || pathname === '/faqs' || pathname === '/contact';
 
   useEffect(() => {
     function handleOutsideClick(e) {
@@ -41,8 +43,8 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
   }, []);
 
   function isLinkActive(to) {
-    if (to === '/') return pathname === '/';
-    if (to.startsWith('/#')) return false;
+    if (to === '/') return pathname === '/' && hash !== '#about';
+    if (to.startsWith('/#')) return pathname === '/' && hash === to.slice(1);
     return pathname === to;
   }
 
@@ -53,19 +55,28 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
           <div className="flex items-center justify-between gap-gutter-md py-gutter-md">
             {/* Association Logo */}
             <Link to="/" className="flex items-center gap-gutter-sm shrink-0">
-              <span className="inline-flex items-center justify-center w-10 h-10 rounded bg-gradient-to-br from-light-primary to-light-primary-container dark:from-dark-primary dark:to-dark-inverse-primary text-light-on-primary dark:text-dark-on-primary">
-                <svg
-                  viewBox="0 0 32 32"
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  <circle cx="16" cy="16" r="12" />
-                  <path d="M10 21 L16 9 L22 21 M12 17 H20" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
+              {branding.associationLogo ? (
+                <SiteImage
+                  src={branding.associationLogo}
+                  alt={`${branding.associationShortName} emblem`}
+                  priority
+                  className="w-10 h-10 rounded object-contain shrink-0"
+                />
+              ) : (
+                <span className="inline-flex items-center justify-center w-10 h-10 rounded bg-gradient-to-br from-light-primary to-light-primary-container dark:from-dark-primary dark:to-dark-inverse-primary text-light-on-primary dark:text-dark-on-primary">
+                  <svg
+                    viewBox="0 0 32 32"
+                    className="w-6 h-6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <circle cx="16" cy="16" r="12" />
+                    <path d="M10 21 L16 9 L22 21 M12 17 H20" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              )}
               <span className="flex flex-col text-left">
                 <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface leading-none">
                   {branding.associationShortName}
@@ -225,27 +236,35 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
             <span>Announcements</span>
           </Link>
           <div className="flex-1 overflow-hidden">
-            <div className="animate-news-ticker items-center gap-gutter-xl">
-              {[false, true].map((isDup) =>
-                announcements.map((item) => (
-                  <span key={`${isDup ? 'dup' : 'main'}-${item.id}`} className="inline-flex items-center gap-gutter-xl">
-                    <Link
-                      to={item.href}
-                      aria-hidden={isDup || undefined}
-                      tabIndex={isDup ? -1 : undefined}
-                      className="inline-flex items-center gap-gutter-sm font-body text-body-sm text-light-on-primary hover:text-light-inverse-primary transition-colors duration-state-change whitespace-nowrap"
+            <div className="animate-news-ticker items-center">
+              {[false, true].map((isDup) => (
+                <div
+                  key={isDup ? 'dup-track' : 'main-track'}
+                  className="shrink-0 flex items-center gap-gutter-xl pr-gutter-xl"
+                >
+                  {announcements.map((item) => (
+                    <span
+                      key={`${isDup ? 'dup' : 'main'}-${item.id}`}
+                      className="inline-flex items-center gap-gutter-xl"
                     >
-                      <span className="font-label text-label-sm text-light-inverse-primary uppercase">
-                        {formatIsoShortRange(item.startDate, item.endDate)}
+                      <Link
+                        to={item.href || '/#news'}
+                        aria-hidden={isDup || undefined}
+                        tabIndex={isDup ? -1 : undefined}
+                        className="inline-flex items-center gap-gutter-sm font-body text-body-sm text-light-on-primary hover:text-light-inverse-primary underline-offset-4 hover:underline transition-colors duration-state-change whitespace-nowrap"
+                      >
+                        <span className="font-label text-label-sm text-light-inverse-primary uppercase">
+                          {formatIsoShortRange(item.startDate, item.endDate)}
+                        </span>
+                        <span>{item.text}</span>
+                      </Link>
+                      <span className="text-light-inverse-primary/60" aria-hidden="true">
+                        •
                       </span>
-                      <span>{item.text}</span>
-                    </Link>
-                    <span className="text-light-inverse-primary/60" aria-hidden="true">
-                      •
                     </span>
-                  </span>
-                )),
-              )}
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
           <button

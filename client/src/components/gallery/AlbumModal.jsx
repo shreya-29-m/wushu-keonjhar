@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Button from '../common/Button';
 import Modal from '../common/Modal';
 import SiteImage from '../common/SiteImage';
+import { getYouTubeEmbedUrl } from '../../utils/videoUtils';
 
 export default function AlbumModal({ album, initialIndex = 0, onClose }) {
   const [mediaFilter, setMediaFilter] = useState('all');
@@ -15,6 +16,7 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
 
   const safeIdx = filteredItems.length > 0 ? currentIdx % filteredItems.length : 0;
   const activeItem = filteredItems[safeIdx];
+  const activeEmbedUrl = activeItem?.mediaType === 'video' ? getYouTubeEmbedUrl(activeItem.videoUrl) : null;
 
   useEffect(() => {
     if (!album) return undefined;
@@ -68,21 +70,33 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
           </div>
 
           <div className="relative aspect-video w-full bg-pine-overlay overflow-hidden">
-            <SiteImage
-              src={activeItem.mediaUrl}
-              alt={activeItem.title}
-              priority
-              className="w-full h-full object-cover"
-            />
-            {activeItem.mediaType === 'video' && (
-              <div className="absolute inset-0 flex items-center justify-center bg-pine-overlay/30">
-                <span className="inline-flex items-center gap-2 px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest/95 text-light-primary font-label text-label-lg shadow-lg">
-                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                    play_circle
-                  </span>
-                  <span>Video Highlight · {activeItem.duration}</span>
-                </span>
-              </div>
+            {activeItem.mediaType === 'video' && activeEmbedUrl ? (
+              <iframe
+                src={activeEmbedUrl}
+                title={activeItem.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="w-full h-full border-0"
+              />
+            ) : (
+              <>
+                <SiteImage
+                  src={activeItem.mediaUrl}
+                  alt={activeItem.title}
+                  priority
+                  className="w-full h-full object-cover"
+                />
+                {activeItem.mediaType === 'video' && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-pine-overlay/40">
+                    <span className="inline-flex items-center gap-2 px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest/95 text-light-primary font-label text-label-lg shadow-lg">
+                      <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                        videocam
+                      </span>
+                      <span>Video coming soon{activeItem.duration ? ` · ${activeItem.duration}` : ''}</span>
+                    </span>
+                  </div>
+                )}
+              </>
             )}
 
             <Button

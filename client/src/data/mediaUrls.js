@@ -1,4 +1,5 @@
 export const IMAGES = {
+  emblem: 'home/kdwa-emblem.svg',
   hero: 'home/hero-taolu-group.webp',
   weapons: 'about/wushu-practice-weapons.webp',
   dojoInterior: 'dojos/kalinga-nagar-central-dojo.webp',

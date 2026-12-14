@@ -6,6 +6,7 @@ import AlbumModal from '../components/gallery/AlbumModal';
 import SubpageBreadcrumb from '../components/layout/SubpageBreadcrumb';
 import useAsyncData from '../hooks/useAsyncData';
 import { getAlbums, getGalleryMedia } from '../services/galleryService';
+import { getYouTubeEmbedUrl } from '../utils/videoUtils';
 
 const MEDIA_FILTERS = [
   { id: 'all', label: 'All Media' },
@@ -146,9 +147,9 @@ export default function GalleryPage() {
                   {card.mediaType === 'video' && (
                     <span className="absolute top-3 right-3 px-2 py-0.5 rounded bg-pine-overlay/90 text-light-on-primary font-mono text-label-sm inline-flex items-center gap-1">
                       <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-                        play_arrow
+                        {getYouTubeEmbedUrl(card.videoUrl) ? 'play_arrow' : 'videocam'}
                       </span>
-                      {card.duration}
+                      {getYouTubeEmbedUrl(card.videoUrl) ? card.duration : `Coming soon · ${card.duration}`}
                     </span>
                   )}
 

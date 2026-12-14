@@ -28,21 +28,30 @@ export default function VideoHighlightsSection() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
             {videos.map((vid) => {
               const embedUrl = getYouTubeEmbedUrl(vid.videoUrl);
-              const cardContent = (
-                <>
+              return (
+                <button
+                  key={vid.id}
+                  type="button"
+                  onClick={() => setActiveVideo(vid)}
+                  className="group h-full flex flex-col rounded overflow-hidden bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-center transition-colors duration-state-change hover:border-light-primary"
+                >
                   <div className="relative aspect-video w-full overflow-hidden bg-pine-overlay">
                     <SiteImage
                       src={vid.image}
                       alt={vid.alt}
-                      className={`w-full h-full object-cover opacity-90 ${embedUrl ? 'group-hover:scale-105 transition-transform duration-state-change' : ''}`}
+                      className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-state-change"
                     />
-                    {embedUrl && (
+                    {embedUrl ? (
                       <span className="absolute inset-0 flex items-center justify-center">
                         <span className="w-12 h-12 rounded-full bg-light-surface-container-lowest/95 text-light-primary flex items-center justify-center shadow-md">
                           <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                             play_arrow
                           </span>
                         </span>
+                      </span>
+                    ) : (
+                      <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-sm bg-pine-overlay/90 text-light-inverse-primary font-label text-label-sm">
+                        Video coming soon
                       </span>
                     )}
                     <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-sm bg-pine-overlay/90 text-light-on-primary font-label text-label-sm tabular-nums">
@@ -57,28 +66,6 @@ export default function VideoHighlightsSection() {
                       {vid.shortTitle}
                     </h3>
                   </div>
-                </>
-              );
-
-              if (!embedUrl) {
-                return (
-                  <article
-                    key={vid.id}
-                    className="h-full flex flex-col rounded overflow-hidden bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-center"
-                  >
-                    {cardContent}
-                  </article>
-                );
-              }
-
-              return (
-                <button
-                  key={vid.id}
-                  type="button"
-                  onClick={() => setActiveVideo(vid)}
-                  className="group h-full flex flex-col rounded overflow-hidden bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-center transition-colors duration-state-change hover:border-light-primary"
-                >
-                  {cardContent}
                 </button>
               );
             })}
@@ -86,21 +73,36 @@ export default function VideoHighlightsSection() {
         </div>
       </section>
 
-      <Modal
-        isOpen={Boolean(activeVideo && activeEmbedUrl)}
-        onClose={() => setActiveVideo(null)}
-        labelledBy="video-modal-title"
-      >
-        {activeVideo && activeEmbedUrl && (
+      <Modal isOpen={Boolean(activeVideo)} onClose={() => setActiveVideo(null)} labelledBy="video-modal-title">
+        {activeVideo && (
           <>
             <div className="relative aspect-video w-full bg-pine-overlay overflow-hidden">
-              <iframe
-                src={activeEmbedUrl}
-                title={activeVideo.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="w-full h-full border-0"
-              />
+              {activeEmbedUrl ? (
+                <iframe
+                  src={activeEmbedUrl}
+                  title={activeVideo.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="w-full h-full border-0"
+                />
+              ) : (
+                <>
+                  <SiteImage
+                    src={activeVideo.image}
+                    alt={activeVideo.alt}
+                    priority
+                    className="w-full h-full object-cover opacity-75"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-pine-overlay/45">
+                    <span className="inline-flex items-center gap-2 px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest/95 text-light-primary font-label text-label-lg shadow-lg">
+                      <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                        videocam
+                      </span>
+                      <span>Video coming soon</span>
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
             <div className="p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
               <span className="font-label text-label-sm uppercase tracking-wider text-light-secondary dark:text-dark-secondary">
@@ -115,6 +117,14 @@ export default function VideoHighlightsSection() {
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-xl text-pretty">
                 {activeVideo.desc}
               </p>
+              {!activeEmbedUrl && (
+                <p
+                  role="status"
+                  className="font-label text-label-md text-light-primary dark:text-dark-primary bg-light-surface-variant/70 dark:bg-dark-surface-variant/60 px-gutter-md py-1.5 rounded"
+                >
+                  Video coming soon — official KDWA footage link will be published here once uploaded.
+                </p>
+              )}
               <Button
                 variant="primary"
                 onClick={() => setActiveVideo(null)}
