@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import mongoose from 'mongoose';
+import Achievement from '../src/models/Achievement.js';
+import Dojo from '../src/models/Dojo.js';
+import GalleryAlbum from '../src/models/GalleryAlbum.js';
+import GalleryMedia from '../src/models/GalleryMedia.js';
+import Member from '../src/models/Member.js';
+import Sponsor from '../src/models/Sponsor.js';
+
+test('Dojo validates townArea, trainingStyles, 24h times, and ObjectId ref', async () => {
+  const valid = new Dojo({
+    id: 'dojo-kalinga-nagar',
+    key: 'keonjhar',
+    dojoName: 'Kalinga Nagar Dojo',
+    fullName: 'Kalinga Nagar Central Dojo',
+    townArea: 'Keonjhar Town',
+    headCoach: new mongoose.Types.ObjectId(),
+    headCoachId: 'member-debashis-mohanty',
+    headCoachName: 'Debashis Mohanty',
+    trainingStyles: ['Taolu', 'Weapons'],
+    morningStartTime: '06:00',
+    morningEndTime: '08:00',
+    dojoPhoto: 'dojos/kalinga-nagar-central-dojo.webp',
+    fullAddress: 'Keonjhar Indoor Stadium, Mining Road',
+    shortMapLabel: 'Mining Road',
+  });
+  await valid.validate();
+
+  const noStyles = new Dojo({
+    id: 'dojo-bad',
+    key: 'bad',
+    dojoName: 'Bad Dojo',
+    fullName: 'Bad Dojo Full',
+    townArea: 'Keonjhar Town',
+    headCoachId: 'member-1',
+    headCoachName: 'Coach',
+    trainingStyles: [],
+    dojoPhoto: 'dojos/barbil-sports-complex.webp',
+    fullAddress: 'Address',
+    shortMapLabel: 'Pin',
+  });
+  await assert.rejects(
+    () => noStyles.validate(),
+    (err) => Boolean(err?.errors.trainingStyles),
+  );
+});
+
+test('GalleryAlbum and GalleryMedia validate media types and ISO captureDate', async () => {
+  const album = new GalleryAlbum({
+    id: 'championships',
+    albumName: 'District Championships',
+    albumCoverPhoto: 'events/district-championship-arena.webp',
+  });
+  await album.validate();
+
+  const media = new GalleryMedia({
+    id: 'gal-1',
+    album: album._id,
+    albumId: 'championships',
+    mediaType: 'video',
+    title: 'Changquan Gold Routine',
+    captureDate: '2026-02-15',
+    mediaUrl: 'gallery/changquan-taolu-routine.webp',
+    videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+  });
+  await media.validate();
+
+  const invalidVideoUrl = new GalleryMedia({
+    id: 'gal-evil',
+    albumId: 'championships',
+    mediaType: 'video',
+    title: 'Bad Embed',
+    captureDate: '2026-02-15',
+    mediaUrl: 'gallery/changquan-taolu-routine.webp',
+    videoUrl: 'https://evil.example.com/embed/123',
+  });
+  await assert.rejects(
+    () => invalidVideoUrl.validate(),
+    (err) => Boolean(err?.errors.videoUrl),
+  );
+
+  const invalidType = new GalleryMedia({
+    id: 'gal-2',
+    albumId: 'championships',
+    mediaType: 'audio',
+    title: 'Invalid',
+    captureDate: '2026-02-15',
+    mediaUrl: 'gallery/changquan-taolu-routine.webp',
+  });
+  await assert.rejects(
+    () => invalidType.validate(),
+    (err) => Boolean(err?.errors.mediaType),
+  );
+});
+
+test('Achievement enforces ageCategory, competitionLevel, and medalWon enums', async () => {
+  const valid = new Achievement({
+    id: 'ach-1',
+    athleteName: 'Subhashree Mahanta',
+    ageCategory: 'Senior',
+    competitionLevel: 'International',
+    medalWon: 'Gold',
+    eventChampionshipName: 'South Asian Wushu',
+    achievementSummary: 'Gold medalist.',
+    athletePhoto: 'achievements/medalist-female-taolu.webp',
+  });
+  await valid.validate();
+
+  const badMedal = new Achievement({
+    id: 'ach-2',
+    athleteName: 'Athlete',
+    ageCategory: 'Junior',
+    competitionLevel: 'State',
+    medalWon: 'Platinum',
+    eventChampionshipName: 'Meet',
+    achievementSummary: 'Summary',
+    athletePhoto: 'achievements/medalist-male-sanda.webp',
+  });
+  await assert.rejects(
+    () => badMedal.validate(),
+    (err) => Boolean(err?.errors.medalWon),
+  );
+});
+
+test('Member validates roleCategory and optional reportsTo / assignedDojo links', async () => {
+  const valid = new Member({
+    id: 'member-debashis-mohanty',
+    fullName: 'Debashis Mohanty',
+    roleCategory: 'Executive Board',
+    officialTitle: 'General Secretary',
+    reportsTo: null,
+    assignedDojo: 'dojo-kalinga-nagar',
+    shortBio: 'District Head',
+    profilePhoto: 'achievements/medalist-male-sanda.webp',
+    isCertifiedCoach: true,
+  });
+  await valid.validate();
+
+  const badRole = new Member({
+    id: 'member-bad',
+    fullName: 'Test Member',
+    roleCategory: 'Visitors',
+    officialTitle: 'Title',
+    shortBio: 'Bio',
+    profilePhoto: 'achievements/medalist-male-sanda.webp',
+  });
+  await assert.rejects(
+    () => badRole.validate(),
+    (err) => Boolean(err?.errors.roleCategory),
+  );
+});
+
+test('Sponsor validates required fields and uses isVisible without showOnWebsite', async () => {
+  const valid = new Sponsor({
+    id: 'sponsor-oswa',
+    organizationName: 'Odisha State Wushu',
+    organizationLogo: '/images/sponsors/oswa.svg',
+  });
+  await valid.validate();
+  assert.equal(valid.isVisible, true);
+});

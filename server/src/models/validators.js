@@ -1,0 +1,46 @@
+export const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const TIME_24H_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const ALLOWED_YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtu.be',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com',
+]);
+
+export function isValidOptionalIsoDate(value) {
+  return !value || ISO_DATE_RE.test(value);
+}
+
+export function isValidOptionalTime(value) {
+  return !value || TIME_24H_RE.test(value);
+}
+
+export function isValidOptionalYouTubeUrl(value) {
+  if (!value) return true;
+  if (typeof value !== 'string') return false;
+
+  let parsed;
+  try {
+    parsed = new URL(value.trim());
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase();
+  if (!ALLOWED_YOUTUBE_HOSTS.has(host)) return false;
+
+  let videoId = null;
+  if (host === 'youtu.be') {
+    videoId = parsed.pathname.slice(1).split('/')[0];
+  } else if (parsed.pathname === '/watch') {
+    videoId = parsed.searchParams.get('v');
+  } else if (parsed.pathname.startsWith('/embed/') || parsed.pathname.startsWith('/shorts/')) {
+    videoId = parsed.pathname.split('/')[2];
+  }
+  return Boolean(videoId && YOUTUBE_ID_RE.test(videoId));
+}

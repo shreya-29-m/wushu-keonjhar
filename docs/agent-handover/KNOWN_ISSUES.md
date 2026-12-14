@@ -1,6 +1,6 @@
 # Known Issues
 
-1. Contact inquiry submission currently runs in static demo mode (`submitInquiry()` returns `{ sent: false }`) until `M10-T5` (`POST /api/contact` with server validation and rate limiting) is built.
+1. Contact inquiry submission posts to `POST /api/contact` when `VITE_API_URL` is configured, and falls back explicitly to static demo mode (`{ sent: false, demo: true }`) when unconfigured or offline.
 2. `VIDEO_HIGHLIGHTS` entries currently have empty `videoUrl` values until verified KDWA YouTube URLs are supplied.
-3. Backend public content APIs, database models, and admin authentication/CMS (`M10`–`M11`) are still pending; running `server/` in production/dev mode requires a configured `MONGODB_URI` in `server/.env`.
-4. Placeholder images, member names/bios, contact details, and remaining non-Olympic sponsor logos remain tracked in `docs/IMAGE_PLACEHOLDERS.md` and `docs/LAUNCH_READINESS.md` awaiting verified KDWA content and formal permissions.
+3. Live MongoDB execution (`npm --prefix server run dev` / `npm --prefix server run seed`) requires `MONGODB_URI`, `CLIENT_URL`, and `JWT_SECRET` in `server/.env`; automated CI runs isolated tests without a live database.
+4. Placeholder images, member names/bios, contact details, and remaining non-Olympic sponsor logos remain tracked in `docs/IMAGE_PLACEHOLDERS.md` and `docs/LAUNCH_READINESS.md` awaiting verified KDWA content and formal permissions (plus Cloudinary upload integration once production credentials are set).

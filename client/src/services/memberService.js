@@ -1,15 +1,19 @@
 import { LEADERSHIP_SECTION_CONFIG, MEMBER_ROLES, MEMBERS } from '../data/membersData';
+import { fetchWithFallback } from '../lib/api';
 
 export async function getMemberRoles() {
   return MEMBER_ROLES;
 }
 
 export async function getMembers({ roleCategory = 'All Members' } = {}) {
-  if (roleCategory === 'All Members') return MEMBERS;
-  return MEMBERS.filter((m) => m.roleCategory === roleCategory);
+  const qs = roleCategory !== 'All Members' ? `?roleCategory=${encodeURIComponent(roleCategory)}` : '';
+  const payload = await fetchWithFallback(`/public/members${qs}`, () => ({
+    items: roleCategory === 'All Members' ? MEMBERS : MEMBERS.filter((m) => m.roleCategory === roleCategory),
+  }));
+  return payload?.items || [];
 }
 
-export async function getLeadershipHierarchy() {
+function buildLocalHierarchy() {
   const withChildren = new Set(MEMBERS.map((m) => m.reportsTo).filter(Boolean));
   const root = MEMBERS.find((m) => m.reportsTo === null && withChildren.has(m.id)) || null;
 
@@ -28,4 +32,15 @@ export async function getLeadershipHierarchy() {
     root,
     branches,
   };
+}
+
+export async function getLeadershipHierarchy() {
+  const payload = await fetchWithFallback('/public/members', () => ({ hierarchy: buildLocalHierarchy() }));
+  if (payload?.hierarchy) {
+    return {
+      config: LEADERSHIP_SECTION_CONFIG,
+      ...payload.hierarchy,
+    };
+  }
+  return buildLocalHierarchy();
 }

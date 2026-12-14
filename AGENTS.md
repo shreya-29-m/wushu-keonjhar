@@ -5,21 +5,23 @@ Official public-facing website and future CMS platform for the **Keonjhar Distri
 
 ## 2. Tech Stack
 - **Frontend (`client/`):** React 19, Vite 8, Tailwind CSS v3 (`@tailwindcss/forms`), `react-router-dom`, `oxlint`, `prettier`, `vitest`.
-- **Backend (`server/`):** Node.js (ESM), Express 5, Mongoose 9, MongoDB, `cors`, `bcryptjs`, `dotenv`.
+- **Backend (`server/`):** Node.js (ESM), Express 5, Mongoose 9, MongoDB, `cors`, `bcryptjs`, `jsonwebtoken`, `dotenv`, `oxlint`, `prettier`.
 
 ## 3. Folder Structure
-- `client/src/pages/` — Thin route page components (`HomePage`, `NewsPage`, `EventsPage`, `DojosPage`, `GalleryPage`, `AchievementsPage`, `MembersPage`, `FaqsPage`, `ContactPage`, `NotFoundPage`).
+- `client/src/pages/` — Thin route page components (`HomePage`, `NewsPage`, `EventsPage`, `DojosPage`, `GalleryPage`, `AchievementsPage`, `MembersPage`, `FaqsPage`, `ContactPage`, `NotFoundPage`, plus `admin/AdminLoginPage`, `admin/AdminDashboardPage`).
 - `client/src/components/layout/` — Shared page chrome (`PageLayout`, `Navbar`, `Footer`, `SubpageBreadcrumb`).
 - `client/src/components/common/` — Reusable UI primitives (`Button`, `EmptyState`, `Modal`, `NavLink`, `SectionHeading`, `SiteImage`).
 - `client/src/components/cards/` — Reusable domain cards (`DojoCard`, `EventCard`, `MemberCard`, `NewsCard`, `SponsorCard`).
+- `client/src/components/admin/` — Modular CMS dashboard panels (`AdminFieldInput`, `adminSchemas`, `CollectionCrudPanel`, `MessagesPanel`, `SiteConfigPanel`).
 - `client/src/features/home/` — Home page sections (`HeroSection`–`ContactSection`).
 - `client/src/components/gallery/` — Gallery-specific components (`AlbumModal`).
+- `client/src/lib/` — Frontend API client (`api.js` for `VITE_API_URL` requests and offline fallback).
 - `client/src/data/` — Static content modules matching `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` field names.
-- `client/src/services/` — Data-access adapter layer (components call services, never `data/` directly).
-- `client/src/hooks/` — Reusable React hooks (`useCarousel`).
+- `client/src/services/` — Data-access adapter layer (calls live backend when configured, with clean fallback to `data/`).
+- `client/src/hooks/` — Reusable React hooks (`useAsyncData`, `useCarousel`, `usePublicResource`).
 - `client/public/images/` — Compressed local WebP image assets.
 - `client/scripts/` — Repo quality scripts (`check-file-size.js`).
-- `server/src/` — Express backend (`app.js`, `index.js`, `config/db.js`, `middleware/`, `routes/`), plus `server/tests/`.
+- `server/src/` — Express backend (`app.js`, `index.js`, `config/db.js`, `middleware/`, `models/`, `routes/`, `seed/`, `services/`), plus `server/tests/`.
 - `docs/implementation/` — Milestone & task breakdown (`M1`–`M11`).
 - `docs/agent-handover/` — Current project handover & status docs (kept in sync with `main`).
 
@@ -41,6 +43,13 @@ Verify against `package.json` before running:
   - `npm run check:size` — Fail if any `.js`, `.jsx`, or `.css` file in `client/src/` exceeds 400 lines
   - `npm test` — Run `vitest run`
   - `npm run ci` — Run `lint`, `format:check`, `check:size`, `test`, and `build` in sequence
+- **Server (`server/`):**
+  - `npm run dev` / `npm start` — Start Express server (`http://localhost:4000`)
+  - `npm run seed` — Idempotently populate baseline Keonjhar records into MongoDB
+  - `npm run lint` — Run `oxlint src tests`
+  - `npm run format` / `npm run format:check` — Prettier formatting checks
+  - `npm test` — Run `node --test tests/*.test.js` without requiring a live MongoDB connection
+  - `npm run ci` — Run `lint`, `format:check`, and `test` in sequence
 
 ## 5. Requirements & Implementation Plan
 - **Data Fields & Permissions:** `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md`.
@@ -70,8 +79,8 @@ Verify against `package.json` before running:
 - **Images & logos:** No external image links (e.g., `googleusercontent.com`). Store compressed WebP images in `client/public/images/<section>/` (< 200 KB; hero < 150 KB), resolve paths via `mediaService.getImageUrl()`, and render through `SiteImage` (`loading="lazy"`, `decoding="async"`, `priority` for hero). Never display a logo or symbol of an organisation that hasn't given permission, even as a placeholder.
 - **Contact form demo mode:** Never show a "received" success message unless the server confirmed persistence. In static/demo mode, display `"Demo mode: this message is not sent anywhere yet."`
 - **Accessibility & reduced motion:** Respect `prefers-reduced-motion` in CSS and `useCarousel.js`. Provide a pause control for auto-moving tickers. Use native `<dialog>` (`showModal()`) for shared `Modal` focus management and `Escape` handling.
-- **Permissions:** Do not invent permission codes for `Achievements`, `Members`, `Sponsors`, `FAQs`, `Contact Section`, or `Admin Inbox` without user confirmation.
-- **Server conventions (M10+):** Split `src/app.js` and `src/index.js`, mount `cors({ origin: process.env.CLIENT_URL })`, set `express.json({ limit: '100kb' })`, and use uppercase `PORT`, `MONGODB_URI`, `CLIENT_URL` in `.env.example`. The server must run the same checks as the client: lint, format check, and tests in `npm run ci`.
+- **Permissions:** Use canonical `page.action` codes defined in `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` Section 6 without inventing unapproved fields or approval workflows.
+- **Server conventions (M10+):** Split `src/app.js` and `src/index.js`, mount `cors({ origin: process.env.CLIENT_URL })`, set `express.json({ limit: '100kb' })`, use uppercase `PORT`, `MONGODB_URI`, `CLIENT_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN` in `.env.example`, and keep all files in `client/src/` and `server/src/` `<= 400` lines. The server must run `lint`, `format:check`, and `test` in `npm run ci`.
 
 ## 9. Definition of Done
 A task is complete only when:

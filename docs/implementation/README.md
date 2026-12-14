@@ -2,13 +2,13 @@
 
 > **Hierarchy:** `Milestones → Tasks → Subtasks → Sub-subtasks`
 > **Convention:** `M<milestone>-T<task>` · Subtask: `M<milestone>-T<task>.<subtask>` · Sub-subtask: `M<milestone>-T<task>.<subtask>.<subsubtask>`
-> **Immediate Priority:** Complete **M1-T5** and **M2–M9** (all public-facing frontend pages) before **M10–M11** (Backend & CMS).
+> **Immediate Priority:** **M1–M11** are complete; proceed next to launch readiness and verified KDWA content/asset replacement (`docs/LAUNCH_READINESS.md`, `docs/IMAGE_PLACEHOLDERS.md`).
 
 ---
 
 ## Project Overview
-- **Frontend (`client/`, `localhost:5173`):** React 19 + Vite 8 + Tailwind CSS v3. Home page (`M1-T1`–`M1-T4`), client routing (`M1-T5`), and all eight visitor subpages (`M2`–`M9`) are implemented with `React.lazy`, `PageLayout`, and `NotFoundPage`.
-- **Backend (`server/`, `localhost:4000`):** Express 5 + Mongoose 9 + `dotenv` + `cors` + `bcryptjs` installed; `src/app.js` and `src/index.js` split, `cors({ origin: process.env.CLIENT_URL })`, `express.json({ limit: '100kb' })`, and centralized `notFound`/`errorHandler` (`src/middleware/errorHandler.js`) mounted, MongoDB connection helper ready, and `GET /api/health`, CORS, JSON limit, malformed JSON, and `404`/`500` error-handler tests passing in `server/tests/health.test.js`. Models, public APIs, and CMS (`M10-T2`–`M11`) are pending.
+- **Frontend (`client/`, `localhost:5173`):** React 19 + Vite 8 + Tailwind CSS v3. Home page (`M1-T1`–`M1-T4`), client routing (`M1-T5`), all eight visitor subpages (`M2`–`M9`), live API client (`VITE_API_URL`, `client/src/lib/api.js`) with offline fallback (`M10-T6`), and `/admin/login` + `/admin` CMS dashboard (`M11-T3`) are implemented with `React.lazy`, `PageLayout`, and `NotFoundPage`.
+- **Backend (`server/`, `localhost:4000`):** Express 5 + Mongoose 9 + `dotenv` + `cors` + `bcryptjs` + `jsonwebtoken` installed; `src/app.js` and `src/index.js` split, `cors({ origin: process.env.CLIENT_URL })`, `express.json({ limit: '100kb' })`, centralized `notFound`/`errorHandler`, Mongoose models (`M10-T2`–`M10-T3`), `/api/public/*` + idempotent `npm run seed` (`M10-T4`), rate-limited `POST /api/contact` (`M10-T5`), JWT `/api/auth/*` + permission guards (`M11-T1`), and protected `/api/admin/*` CRUD/SiteConfig/Messages endpoints (`M11-T2`) are implemented with `25` passing isolated `node:test` checks.
 - **Specification:** `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` + Stitch 8-screen prototype.
 
 ---
@@ -88,25 +88,24 @@
 | Task ID | Title | Dependencies | Status |
 |---|---|---|---|
 | `M10-T1` | Mount Existing `cors`, JSON Limits, Error Handling & Verify `/api/health` | None | Completed |
-| `M10-T2` | Mongoose Schemas: SiteConfig, Testimonials, News, Events & FAQs | `M10-T1` | Pending |
-| `M10-T3` | Mongoose Schemas: Dojos, Gallery, Achievements, Members & Sponsors | `M10-T1` | Pending |
-| `M10-T4` | Public Read (`GET`) REST Endpoints & Idempotent Seed Script | `M10-T2`, `M10-T3` | Pending |
-| `M10-T5` | Contact Inquiry (`POST /api/contact`) & Admin Inbox Schema | `M10-T1` | Pending |
-| `M10-T6` | Frontend API Client (`VITE_API_URL`) & Live API Integration | `M2`–`M9`, `M10-T4`, `M10-T5` | Pending |
+| `M10-T2` | Mongoose Schemas: SiteConfig, Testimonials, News, Events & FAQs | `M10-T1` | Completed |
+| `M10-T3` | Mongoose Schemas: Dojos, Gallery, Achievements, Members & Sponsors | `M10-T1` | Completed |
+| `M10-T4` | Public Read (`GET`) REST Endpoints & Idempotent Seed Script | `M10-T2`, `M10-T3` | Completed |
+| `M10-T5` | Contact Inquiry (`POST /api/contact`) & Admin Inbox Schema | `M10-T1` | Completed |
+| `M10-T6` | Frontend API Client (`VITE_API_URL`) & Live API Integration | `M2`–`M9`, `M10-T4`, `M10-T5` | Completed |
 
 #### M11 – CMS, Admin Dashboard, Authentication & Permissions
 | Task ID | Title | Dependencies | Status |
 |---|---|---|---|
-| `M11-T1` | Admin Auth (`bcryptjs` + `jsonwebtoken`) & Role/Permission Guard | `M10-T1` | Pending |
-| `M11-T2` | Protected Admin CRUD APIs, Dropdown Editors & Inbox Endpoints | `M10-T2`, `M10-T3`, `M10-T5`, `M11-T1` | Pending |
-| `M11-T3` | Admin Dashboard UI (`/admin`, `/admin/login`) & Inbox Management | `M10-T6`, `M11-T2` | Pending |
+| `M11-T1` | Admin Auth (`bcryptjs` + `jsonwebtoken`) & Role/Permission Guard | `M10-T1` | Completed |
+| `M11-T2` | Protected Admin CRUD APIs, Dropdown Editors & Inbox Endpoints | `M10-T2`, `M10-T3`, `M10-T5`, `M11-T1` | Completed |
+| `M11-T3` | Admin Dashboard UI (`/admin`, `/admin/login`) & Inbox Management | `M10-T6`, `M11-T2` | Completed |
 
 ---
 
 ## Implementation Order & Parallelism
 1. **Completed (`M1`–`M9`):** Client routing (`react-router-dom`), `PageLayout`, `SubpageBreadcrumb`, and all 8 visitor subpages (`M2` through `M9`) plus `NotFoundPage` are built and verified.
-2. **Backend Phase (`M10-T2`–`M10-T5`):** `M10-T1` is completed; `M10-T2`, `M10-T3`, and `M10-T5` can run in parallel next.
-3. **Integration & CMS (`M10-T6` → `M11`):** Connect public pages to live APIs, then build Admin Auth, CRUD, and Dashboard UI.
+2. **Completed (`M10`–`M11`):** Mongoose schemas, `/api/public/*` + `npm run seed`, rate-limited `POST /api/contact`, frontend API/fallback integration, JWT auth & permission guards, protected `/api/admin/*` routes, and `/admin/login` + `/admin` CMS dashboard UI are implemented and tested in CI.
 
 ---
 

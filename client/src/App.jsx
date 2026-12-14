@@ -11,6 +11,8 @@ const AchievementsPage = lazy(() => import('./pages/AchievementsPage'));
 const MembersPage = lazy(() => import('./pages/MembersPage'));
 const FaqsPage = lazy(() => import('./pages/FaqsPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
+const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'));
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function getInitialDark() {
@@ -116,6 +118,8 @@ export default function App() {
             <Route path="/members" element={<MembersPage />} />
             <Route path="/faqs" element={<FaqsPage />} />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/admin/login" element={<AdminLoginPage />} />
+            <Route path="/admin" element={<AdminDashboardPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

@@ -1,15 +1,20 @@
 import { DOJO_ALL_OVERVIEW, DOJOS, GALLERY_PREVIEW_CARDS } from '../data/dojosData';
+import { fetchWithFallback } from '../lib/api';
 
 export async function getDojos({ onlyDojosPage = false } = {}) {
-  if (onlyDojosPage) {
-    return DOJOS.filter((d) => d.showOnDojosPage);
-  }
-  return DOJOS;
+  const qs = onlyDojosPage ? '?onlyDojosPage=true' : '';
+  return fetchWithFallback(`/public/dojos${qs}`, () => {
+    if (onlyDojosPage) {
+      return DOJOS.filter((d) => d.showOnDojosPage);
+    }
+    return DOJOS;
+  });
 }
 
 export async function getDojoDetailsMap() {
+  const dojos = await getDojos();
   const map = { all: DOJO_ALL_OVERVIEW };
-  for (const dojo of DOJOS) {
+  for (const dojo of dojos) {
     map[dojo.key] = {
       id: dojo.id,
       key: dojo.key,
@@ -22,7 +27,8 @@ export async function getDojoDetailsMap() {
 }
 
 export async function getDojosAndGalleryPreview() {
-  const dojoPreviewCards = DOJOS.map((dojo) => ({
+  const dojos = await getDojos();
+  const dojoPreviewCards = dojos.map((dojo) => ({
     id: `preview-${dojo.id}`,
     key: dojo.key,
     tag: `Dojo · ${dojo.townArea}`,
@@ -35,6 +41,5 @@ export async function getDojosAndGalleryPreview() {
     objectTop: false,
   }));
 
-  // Preserve original carousel order: 2 dojos, 2 gallery previews, 2 dojos
   return [...dojoPreviewCards.slice(0, 2), ...GALLERY_PREVIEW_CARDS, ...dojoPreviewCards.slice(2)];
 }
