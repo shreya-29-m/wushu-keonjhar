@@ -2,14 +2,20 @@ import cors from 'cors';
 import express from 'express';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import healthRouter from './routes/health.js';
+import { createPublicRouter } from './routes/public.js';
 
-const app = express();
+export function createApp({ publicService } = {}) {
+  const app = express();
 
-app.use(cors({ origin: process.env.CLIENT_URL }));
-app.use(express.json({ limit: '100kb' }));
-app.use('/api/health', healthRouter);
+  app.use(cors({ origin: process.env.CLIENT_URL }));
+  app.use(express.json({ limit: '100kb' }));
+  app.use('/api/health', healthRouter);
+  app.use('/api/public', createPublicRouter(publicService));
 
-app.use(notFound);
-app.use(errorHandler);
+  app.use(notFound);
+  app.use(errorHandler);
 
-export default app;
+  return app;
+}
+
+export default createApp();
