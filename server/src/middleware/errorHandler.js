@@ -1,9 +1,8 @@
 function resolveStatusCode(err) {
-  if (Number.isInteger(err?.statusCode) && err.statusCode >= 400) {
-    return err.statusCode;
-  }
-  if (Number.isInteger(err?.status) && err.status >= 400) {
-    return err.status;
+  for (const candidate of [err?.statusCode, err?.status]) {
+    if (Number.isInteger(candidate) && candidate >= 400 && candidate < 600) {
+      return candidate;
+    }
   }
   return 500;
 }

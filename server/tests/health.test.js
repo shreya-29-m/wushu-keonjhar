@@ -99,15 +99,19 @@ test('errorHandler handles client errors, redacts 500 errors, and delegates when
   assert.deepEqual(clientRes.payload, { error: 'Validation failed.' });
 
   const serverRes = createMockRes(false);
+  const outOfRangeRes = createMockRes(false);
   const originalConsoleError = console.error;
   console.error = () => {};
   try {
     errorHandler(new Error('Sensitive DB stack detail'), {}, serverRes, () => {});
+    errorHandler(Object.assign(new Error('Out of range status'), { statusCode: 700 }), {}, outOfRangeRes, () => {});
   } finally {
     console.error = originalConsoleError;
   }
   assert.equal(serverRes.statusCode, 500);
   assert.deepEqual(serverRes.payload, { error: 'Internal server error.' });
+  assert.equal(outOfRangeRes.statusCode, 500);
+  assert.deepEqual(outOfRangeRes.payload, { error: 'Internal server error.' });
 
   let delegatedErr = null;
   const sentRes = createMockRes(true);
