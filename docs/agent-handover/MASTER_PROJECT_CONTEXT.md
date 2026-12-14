@@ -2,7 +2,7 @@
 
 ## Transfer Snapshot
 
-- Repository: `shreya-29-m/keonjhar-wushu-website`
+- Repository: `shreya-29-m/wushu-keonjhar`
 - Last merged `main` commit: `5c4a773` (PR #1)
 - Product: public Keonjhar District Wushu Association (KDWA) website and planned MERN CMS.
 
@@ -10,10 +10,10 @@ The current implementation is a React 19 + Vite 8 + Tailwind CSS v3 + `react-rou
 
 ## Current Capability
 
-- Frontend reads all entity content through `client/src/services/*` over `client/src/data/*`, renders images with `SiteImage` (`client/public/images/<section>/*.webp`), respects `prefers-reduced-motion`, includes an announcement ticker Pause button, uses native `<dialog>` `Modal`, enforces honest Contact demo mode, and validates YouTube links for `youtube-nocookie.com` embeds.
+- Frontend reads all entity content through `client/src/services/*` over `client/src/data/*`, renders images with `SiteImage` (`client/public/images/<section>/*.webp`), respects `prefers-reduced-motion`, includes an announcement ticker Pause button, uses native `<dialog>` `Modal`, enforces honest Contact demo mode with email validation in `contactService.js`, and validates YouTube links for `youtube-nocookie.com` embeds.
 - Server splits `src/app.js` (CORS + 100 KB JSON limit + `/api/health`) and `src/index.js`, with automated `/api/health` + middleware tests in `server/tests/health.test.js`.
 
 ## Verification Baseline
 
-- Client checks: `oxlint`, Prettier, 400-line size check, 13 Vitest tests, and Vite production build.
-- Server checks: syntax/lint checks and 2 `node:test` integration tests against `src/app.js` without requiring a live MongoDB connection.
+- Client checks: `oxlint`, Prettier, 400-line size check, 14 Vitest tests, and Vite production build.
+- Server checks: `oxlint src tests`, Prettier `format:check`, and 2 `node:test` integration tests against `src/app.js` without requiring a live MongoDB connection.

@@ -1,6 +1,6 @@
 # GitHub History
 
-The remote `origin` points to `https://github.com/shreya-29-m/keonjhar-wushu-website.git`.
+The remote `origin` points to `https://github.com/shreya-29-m/wushu-keonjhar.git`.
 
 - `a870f81` — initial README.
 - `1dfcf6a` — client/server scaffold.
