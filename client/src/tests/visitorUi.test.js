@@ -28,10 +28,11 @@ describe('Visitor UI fixes', () => {
     expect(inactiveHtml).toContain('hover:text-light-primary');
   });
 
-  it('renders ContactSection with accessible consent checkbox above Send button', () => {
+  it('renders ContactSection with accessible consent checkbox above Send button and View Map trigger', () => {
     const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ContactSection)));
     expect(html).toContain('id="contact-consent"');
     expect(html).toContain('I agree to be contacted by Keonjhar District Wushu Association regarding my inquiry.');
+    expect(html).toContain('View Map');
   });
 
   it('renders YouTube iframe when videoUrl is valid and clean fallback preview when empty in AlbumModal', () => {
