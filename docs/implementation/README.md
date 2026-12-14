@@ -2,7 +2,7 @@
 
 > **Hierarchy:** `Milestones → Tasks → Subtasks → Sub-subtasks`
 > **Convention:** `M<milestone>-T<task>` · Subtask: `M<milestone>-T<task>.<subtask>` · Sub-subtask: `M<milestone>-T<task>.<subtask>.<subsubtask>`
-> **Immediate Priority:** Complete **M1-T5** and **M2–M9** (all public-facing frontend pages) before **M10–M11** (Backend & CMS).
+> **Immediate Priority:** **M1–M11** are complete; proceed next to launch readiness and verified KDWA content/asset replacement (`docs/LAUNCH_READINESS.md`, `docs/IMAGE_PLACEHOLDERS.md`).
 
 ---
 
