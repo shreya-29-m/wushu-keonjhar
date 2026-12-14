@@ -19,8 +19,9 @@ Official public-facing website and future CMS platform for the **Keonjhar Distri
 - `client/src/hooks/` — Reusable React hooks (`useCarousel`).
 - `client/public/images/` — Compressed local WebP image assets.
 - `client/scripts/` — Repo quality scripts (`check-file-size.js`).
-- `server/src/` — Express backend (`index.js`, `config/db.js`, `routes/`).
+- `server/src/` — Express backend (`app.js`, `index.js`, `config/db.js`, `routes/`), plus `server/tests/`.
 - `docs/implementation/` — Milestone & task breakdown (`M1`–`M11`).
+- `docs/agent-handover/` — Current project handover & status docs (kept in sync with `main`).
 
 ## 4. Commands
 Verify against `package.json` before running:
@@ -29,8 +30,8 @@ Verify against `package.json` before running:
   - `npm run dev:server` — Start Express dev server (`http://localhost:4000`)
   - `npm run lint:client` — Run `oxlint` in `client/`
   - `npm run build:client` — Run `vite build` in `client/`
-  - `npm run check:server` — Syntax check `server/src/index.js`
-  - `npm run ci` — Run root CI checks
+  - `npm run check:server` — Run `npm --prefix server run ci`
+  - `npm run ci` — Run client and server CI checks
 - **Client (`client/`):**
   - `npm run dev` — Start Vite dev server
   - `npm run build` — Production Vite build
@@ -43,7 +44,6 @@ Verify against `package.json` before running:
 
 ## 5. Requirements & Implementation Plan
 - **Data Fields & Permissions:** `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md`.
-- **Stitch Handover Context:** `project_context_handover_memory.md`.
 - **Milestone Plan:** `docs/implementation/README.md` (`M1`–`M11`).
 
 ## 6. AI Implementation Workflow
@@ -56,7 +56,9 @@ Verify against `package.json` before running:
 
 ## 7. Git Branch & PR Workflow
 - **One branch per milestone:** Branch from an up-to-date `main` (e.g., `feature/m2-news-page`).
-- **Pull requests:** Use `.github/pull_request_template.md`, ensure CI passes, and run a fresh agent review against `AGENTS.md` before merging to `main`.
+- **One commit per task or fix:** Never mix several unrelated fixes in one commit.
+- **Fresh agent review:** Run a fresh agent review before every merge, and fix what it finds in separate commits.
+- **Pull requests:** Use `.github/pull_request_template.md`, ensure CI passes, and verify before merging to `main`.
 - **Never** push directly to `main` or merge without passing CI.
 
 ## 8. Coding & Architecture Rules
@@ -65,14 +67,14 @@ Verify against `package.json` before running:
 - **Services-only data access:** Components call `client/src/services/*` only; only `services/` may import from `data/`.
 - **Reusable components:** Repeated markup (headings, links, cards, modals) belongs in `components/common/` or feature folders and is rendered with `.map()`.
 - **Unique IDs & React keys:** Every record in `data/` must have a unique `id`. Always use `key={item.id}` — never array index `idx` for dynamic/filterable lists.
-- **Images:** No external image links (e.g., `googleusercontent.com`). Store compressed WebP images in `client/public/images/<section>/` (< 200 KB; hero < 150 KB), resolve paths via `mediaService.getImageUrl()`, and render through `SiteImage` (`loading="lazy"`, `decoding="async"`, `priority` for hero).
+- **Images & logos:** No external image links (e.g., `googleusercontent.com`). Store compressed WebP images in `client/public/images/<section>/` (< 200 KB; hero < 150 KB), resolve paths via `mediaService.getImageUrl()`, and render through `SiteImage` (`loading="lazy"`, `decoding="async"`, `priority` for hero). Never display a logo or symbol of an organisation that hasn't given permission, even as a placeholder.
 - **Contact form demo mode:** Never show a "received" success message unless the server confirmed persistence. In static/demo mode, display `"Demo mode: this message is not sent anywhere yet."`
 - **Accessibility & reduced motion:** Respect `prefers-reduced-motion` in CSS and `useCarousel.js`. Provide a pause control for auto-moving tickers. Use native `<dialog>` (`showModal()`) for shared `Modal` focus management and `Escape` handling.
 - **Permissions:** Do not invent permission codes for `Achievements`, `Members`, `Sponsors`, `FAQs`, `Contact Section`, or `Admin Inbox` without user confirmation.
-- **Server conventions (M10+):** Split `src/app.js` and `src/index.js`, mount `cors({ origin: process.env.CLIENT_URL })`, set `express.json({ limit: '100kb' })`, and use uppercase `PORT`, `MONGODB_URI`, `CLIENT_URL` in `.env.example`.
+- **Server conventions (M10+):** Split `src/app.js` and `src/index.js`, mount `cors({ origin: process.env.CLIENT_URL })`, set `express.json({ limit: '100kb' })`, and use uppercase `PORT`, `MONGODB_URI`, `CLIENT_URL` in `.env.example`. The server must run the same checks as the client: lint, format check, and tests in `npm run ci`.
 
 ## 9. Definition of Done
 A task is complete only when:
-- `npm run ci` passes in `client/` (and root `npm run ci` passes).
+- `npm run ci` passes in `client/` and `server/` (and root `npm run ci` passes).
 - Changes are verified on mobile and desktop viewports, in both light and dark mode.
-- Task status is updated in `docs/implementation/`.
+- Handover and milestone files are updated in the same pull request as the code they describe (`docs/implementation/`, `docs/agent-handover/`).

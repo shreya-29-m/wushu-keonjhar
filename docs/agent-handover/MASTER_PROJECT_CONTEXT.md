@@ -1,19 +1,19 @@
 # Master Project Context
 
-## Transfer snapshot
+## Transfer Snapshot
 
-- Date: 2026-12-13 (Asia/Calcutta)
-- Repository: `https://github.com/shreya-29-m/wushu-keonjhar.git`
-- Branch: `feature/landing-page-base`
-- HEAD: `15e39a7`
-- Product: public Keonjhar District Wushu Association website.
+- Repository: `shreya-29-m/keonjhar-wushu-website`
+- Last merged `main` commit: `5c4a773` (PR #1)
+- Product: public Keonjhar District Wushu Association (KDWA) website and planned MERN CMS.
 
-The checked-out implementation is a React 19/Vite 8 single-page landing site in `client/`, with an Express 5/Mongoose 9 scaffold in `server/`. It is not the standalone multi-screen HTML system described in the older handover memory; that description is historical and does not match the current checkout.
+The current implementation is a React 19 + Vite 8 + Tailwind CSS v3 + `react-router-dom` multi-page application in `client/` (Home page plus 8 lazy-loaded visitor pages and `NotFoundPage`), backed by an Express 5 + Mongoose 9 API foundation in `server/`. Legacy Stitch HTML notes are archived at `docs/archive/project_context_handover_memory.md` and do not describe the current React app.
 
-## Current capability
+## Current Capability
 
-The client renders a responsive home page composed from section components, local data modules, Tailwind tokens, dark-mode persistence, a responsive navbar, ticker, share action, filters, FAQ interaction, carousel behavior, and contact form feedback. The server currently exposes only `/api/health` and requires `MONGODB_URI` before it starts.
+- Frontend reads all entity content through `client/src/services/*` over `client/src/data/*`, renders images with `SiteImage` (`client/public/images/<section>/*.webp`), respects `prefers-reduced-motion`, includes an announcement ticker Pause button, uses native `<dialog>` `Modal`, enforces honest Contact demo mode, and validates YouTube links for `youtube-nocookie.com` embeds.
+- Server splits `src/app.js` (CORS + 100 KB JSON limit + `/api/health`) and `src/index.js`, with automated `/api/health` + middleware tests in `server/tests/health.test.js`.
 
-## Ground-truth verification
+## Verification Baseline
 
-`npm run build` and `npm run lint` pass in `client/`. No client test suite exists. No server test suite exists. A live server/database check was not performed because credentials and a running MongoDB instance are not present in the repository.
+- Client checks: `oxlint`, Prettier, 400-line size check, 13 Vitest tests, and Vite production build.
+- Server checks: syntax/lint checks and 2 `node:test` integration tests against `src/app.js` without requiring a live MongoDB connection.

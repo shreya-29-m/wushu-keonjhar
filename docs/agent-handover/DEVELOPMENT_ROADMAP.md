@@ -1,9 +1,6 @@
 # Development Roadmap
 
-1. Complete M2-T1 News page structure and data model now that M1-T5 routing and breadcrumb chrome are in place.
-2. Build the independent public subpages M2–M9 using existing data and shared shell conventions.
-3. Harden server startup and complete M10: middleware, schemas, public reads, contact writes, and seed data.
-4. Integrate the client with the API only after stable public routes exist.
-5. Implement authentication, protected CRUD, and admin UI in M11.
-
-Acceptance for each milestone: build/lint pass, meaningful interaction is tested, status docs are updated, and no unrelated files change.
+1. **Completed (`M1`–`M9`):** Home page, `React.lazy` routing, `PageLayout`, `SubpageBreadcrumb`, all 8 visitor subpages (`/news`, `/events`, `/dojos`, `/gallery`, `/achievements`, `/members`, `/faqs`, `/contact`), and `NotFoundPage`.
+2. **Current Polish (`fix/second-repo-review`):** Complete second-review items (Item A: handover/docs sync, Item C: server `oxlint` & Prettier, Item D: remove `ComingSoonPage.jsx` & validate email in `contactService.js`, Item E: remove IOC/World Games/IOA Olympic rings), then confirm CI & `main` branch protection on GitHub (Item F).
+3. **Backend Phase (`M10-T1`–`M10-T5`):** Finalize `M10` database schemas, public `GET` APIs, idempotent seed script, and rate-limited `POST /api/contact`.
+4. **Integration & CMS (`M10-T6` → `M11`):** Connect client `services/` to live backend endpoints, then build admin authentication, role/permission enforcement, and CMS dashboard UI (once remaining open decisions in `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` are confirmed).

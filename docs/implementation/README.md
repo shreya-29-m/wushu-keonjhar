@@ -8,7 +8,7 @@
 
 ## Project Overview
 - **Frontend (`client/`, `localhost:5173`):** React 19 + Vite 8 + Tailwind CSS v3. Home page (`M1-T1`–`M1-T4`), client routing (`M1-T5`), and all eight visitor subpages (`M2`–`M9`) are implemented with `React.lazy`, `PageLayout`, and `NotFoundPage`.
-- **Backend (`server/`, `localhost:4000`):** Express 5 + Mongoose 9 + `dotenv` + `cors` + `bcryptjs` installed; MongoDB connection and `GET /api/health` are working. Models, CORS middleware wiring, public APIs, and CMS (`M10`–`M11`) are pending.
+- **Backend (`server/`, `localhost:4000`):** Express 5 + Mongoose 9 + `dotenv` + `cors` + `bcryptjs` installed; `src/app.js` and `src/index.js` split, `cors({ origin: process.env.CLIENT_URL })` and `express.json({ limit: '100kb' })` mounted, MongoDB connection helper ready, and `GET /api/health` + middleware tests passing in `server/tests/health.test.js`. Models, public APIs, and CMS (`M10`–`M11`) are pending.
 - **Specification:** `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` + Stitch 8-screen prototype.
 
 ---
@@ -104,10 +104,9 @@
 ---
 
 ## Implementation Order & Parallelism
-1. **Next Step (`M1-T5`):** Add `react-router-dom` and `SubpageBreadcrumb`.
-2. **Parallel Frontend Phase (`M2`–`M9`):** Once `M1-T5` is `Completed`, all 8 subpage milestones (`M2` through `M9`) are **independent of each other** and can be implemented in any order or in parallel.
-3. **Backend Phase (`M10-T1`–`M10-T5`):** Independent of `M2`–`M9`; `M10-T2`, `M10-T3`, and `M10-T5` can run in parallel after `M10-T1`.
-4. **Integration & CMS (`M10-T6` → `M11`):** Connect public pages to live APIs, then build Admin Auth, CRUD, and Dashboard UI.
+1. **Completed (`M1`–`M9`):** Client routing (`react-router-dom`), `PageLayout`, `SubpageBreadcrumb`, and all 8 visitor subpages (`M2` through `M9`) plus `NotFoundPage` are built and verified.
+2. **Backend Phase (`M10-T1`–`M10-T5`):** `M10-T2`, `M10-T3`, and `M10-T5` can run in parallel once `M10-T1` error-handling/hardening checks are confirmed.
+3. **Integration & CMS (`M10-T6` → `M11`):** Connect public pages to live APIs, then build Admin Auth, CRUD, and Dashboard UI.
 
 ---
 
