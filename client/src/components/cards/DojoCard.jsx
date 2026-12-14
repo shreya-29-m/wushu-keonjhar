@@ -31,8 +31,18 @@ export default function DojoCard({ card, dojo, variant = 'preview', onViewMap })
                 className="stroke-light-outline-variant dark:stroke-dark-outline-variant"
                 strokeWidth="2"
               />
-              <circle cx="140" cy="48" r="10" className="fill-light-primary/20 dark:fill-dark-primary/25" />
-              <circle cx="140" cy="48" r="4.5" className="fill-light-primary dark:fill-dark-primary" />
+              <circle
+                cx={Math.round((parseFloat(dojo.mapPinPos?.left || '50') / 100) * 280)}
+                cy={Math.round((parseFloat(dojo.mapPinPos?.top || '50') / 100) * 96)}
+                r="10"
+                className="fill-light-primary/20 dark:fill-dark-primary/25"
+              />
+              <circle
+                cx={Math.round((parseFloat(dojo.mapPinPos?.left || '50') / 100) * 280)}
+                cy={Math.round((parseFloat(dojo.mapPinPos?.top || '50') / 100) * 96)}
+                r="4.5"
+                className="fill-light-primary dark:fill-dark-primary"
+              />
             </svg>
             <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-sm border border-light-outline-variant/60 whitespace-nowrap">
               {dojo.shortMapLabel}

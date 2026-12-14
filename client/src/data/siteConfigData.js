@@ -5,10 +5,12 @@ export const BRANDING = {
   associationShortName: 'Keonjhar Wushu',
   associationSubtitle: 'District Association',
   associationFullName: 'Keonjhar District Wushu Association',
-  associationLogo: '',
+  associationLogo: IMAGES.emblem,
 };
 
 const OFFICE_ADDRESS_LINES = ['Keonjhar Indoor Stadium, Mining Road', 'Keonjhar, Odisha 758001'];
+const OFFICE_EMAIL = 'contact@keonjharwushu.org';
+const OFFICE_PHONE = '+91 6766 254 810';
 
 export const FOOTER_DATA = {
   id: 'kdwa-footer',
@@ -16,8 +18,8 @@ export const FOOTER_DATA = {
     'Dedicated to grassroots martial arts development, certified coaching, and fair play across Keonjhar District.',
   officeAddressLines: OFFICE_ADDRESS_LINES,
   officeAddress: OFFICE_ADDRESS_LINES.join(', '),
-  officialEmail: 'contact@keonjharwushu.org',
-  officialPhone: '+91 6766 254 810',
+  officialEmail: OFFICE_EMAIL,
+  officialPhone: OFFICE_PHONE,
   quickLinksTitle: 'Quick Links',
   contactOfficeTitle: 'Contact Office',
   copyrightLine: '© 2026 Keonjhar District Wushu Association. Affiliated to Odisha State Wushu Association.',
@@ -33,6 +35,8 @@ export const CONTACT_SECTION_CONFIG = {
   id: 'kdwa-contact-office',
   officeTitle: 'District Headquarters',
   officeAddressLines: OFFICE_ADDRESS_LINES,
+  officialEmail: OFFICE_EMAIL,
+  officialPhone: OFFICE_PHONE,
   officeHours: 'Mon–Sat · 06:00–10:00 & 16:30–19:30',
   mapPinLabel: 'Mining Road · Keonjhar',
   mapAriaLabel: 'Keonjhar Indoor Stadium location map',

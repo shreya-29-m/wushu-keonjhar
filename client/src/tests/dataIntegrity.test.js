@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ABOUT_ASSOCIATION, ABOUT_WUSHU, TESTIMONIALS } from '../data/aboutData';
 import { ACHIEVEMENTS, MILESTONE_COUNTERS } from '../data/achievementsData';
@@ -6,11 +8,14 @@ import { EVENT_AGE_CATEGORIES, EVENT_TYPES, EVENTS } from '../data/eventsData';
 import { FAQS, INQUIRY_TOPICS } from '../data/faqsAndContactData';
 import { GALLERY_ALBUMS, VIDEO_HIGHLIGHTS } from '../data/galleryData';
 import { ACTIVE_ATHLETES_COUNTER, HERO_BANNER } from '../data/heroData';
+import { IMAGES } from '../data/mediaUrls';
 import { MEMBERS } from '../data/membersData';
 import { FOOTER_QUICK_LINKS, MORE_NAV_LINKS, NAV_LINKS } from '../data/navigationData';
 import { NEWS_CATEGORIES, NEWS_DATE_FILTERS, NEWS_ITEMS } from '../data/newsData';
-import { ANNOUNCEMENTS, FOOTER_DATA } from '../data/siteConfigData';
+import { ANNOUNCEMENTS, BRANDING, CONTACT_SECTION_CONFIG, FOOTER_DATA } from '../data/siteConfigData';
 import { SPONSORS } from '../data/sponsorsData';
+
+const PUBLIC_IMAGES_DIR = path.resolve(process.cwd(), 'public', 'images');
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -102,5 +107,21 @@ describe('KDWA static data integrity', () => {
     expect(NEWS_CATEGORIES.length).toBeGreaterThan(0);
     const topicValues = INQUIRY_TOPICS.map((t) => t.value);
     expect(topicValues).toContain('get-dojo-featured');
+    expect(BRANDING.associationLogo).toBeTruthy();
+    expect(CONTACT_SECTION_CONFIG.officialEmail).toBe(FOOTER_DATA.officialEmail);
+    expect(CONTACT_SECTION_CONFIG.officialPhone).toBe(FOOTER_DATA.officialPhone);
+    for (const ann of ANNOUNCEMENTS) {
+      expect(ann.href).toMatch(/^\/(#\w+|\w+)/);
+    }
+  });
+
+  it('verifies every local image and sponsor SVG asset exists on disk', () => {
+    for (const relPath of Object.values(IMAGES)) {
+      expect(fs.existsSync(path.join(PUBLIC_IMAGES_DIR, relPath))).toBe(true);
+    }
+    for (const sponsor of SPONSORS) {
+      const stripped = sponsor.organizationLogo.replace(/^\/images\//, '');
+      expect(fs.existsSync(path.join(PUBLIC_IMAGES_DIR, stripped))).toBe(true);
+    }
   });
 });

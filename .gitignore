@@ -3,3 +3,6 @@ dist/
 .env
 .env.local
 .DS_Store
+docs/requirements/screenshots/
+docs/requirements/*.docx
+docs/requirements/*.pdf

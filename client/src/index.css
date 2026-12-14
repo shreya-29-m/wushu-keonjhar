@@ -6,6 +6,11 @@
   color-scheme: light dark;
 }
 
+section[id],
+div[id] {
+  scroll-margin-top: 7.5rem;
+}
+
 .dark {
   color-scheme: dark;
 }

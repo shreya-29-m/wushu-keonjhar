@@ -20,20 +20,48 @@ function getInitialDark() {
   return document.documentElement.classList.contains('dark');
 }
 
+function scrollToElementId(targetId) {
+  if (!targetId) return false;
+  const target = document.getElementById(targetId);
+  if (!target) return false;
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  return true;
+}
+
 function ScrollManager() {
   const { pathname, hash } = useLocation();
 
   useEffect(() => {
-    if (hash) {
-      const target = document.getElementById(hash.slice(1));
-      if (target) {
-        const reduced =
-          typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
-        return;
+    if (!hash) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return undefined;
+    }
+
+    const targetId = hash.slice(1);
+    if (scrollToElementId(targetId)) return undefined;
+
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (scrollToElementId(targetId) || attempts >= 15) {
+        window.clearInterval(timer);
+      }
+    }, 40);
+    return () => window.clearInterval(timer);
+  }, [pathname, hash]);
+
+  useEffect(() => {
+    function handleSameHashClick(e) {
+      const anchor = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      if (!anchor) return;
+      const url = new URL(anchor.href, window.location.origin);
+      if (url.origin === window.location.origin && url.pathname === pathname && url.hash && url.hash === hash) {
+        scrollToElementId(url.hash.slice(1));
       }
     }
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    document.addEventListener('click', handleSameHashClick);
+    return () => document.removeEventListener('click', handleSameHashClick);
   }, [pathname, hash]);
 
   return null;
