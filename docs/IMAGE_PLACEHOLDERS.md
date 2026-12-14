@@ -22,14 +22,13 @@ All images below are **temporary AI-generated placeholders** stored locally in `
 
 ## 2. Supported By / Governing Body Logos (`client/public/images/sponsors/`)
 
-The following SVG emblems are **UI placeholders** carried over from the prototype design:
-- `wai.svg` (Wushu Association of India)
-- `ioc.svg` (International Olympic Committee — **Note:** Olympic rings are a protected symbol)
-- `world-games.svg` (The World Games)
-- `ioa.svg` (Indian Olympic Association)
-- `myas.svg` (Ministry of Youth Affairs & Sports)
-- `sai.svg` (Sports Authority of India)
-- `oswa.svg` (Odisha State Wushu Association)
-- `koa.svg` (Keonjhar Olympic Association)
+The following remaining SVG emblems are **unconfirmed UI placeholders** carried over from the prototype design and **must not be presented as confirmed KDWA sponsors or supporters** in production without written permission:
+- `wai.svg` (Wushu Association of India — unconfirmed placeholder)
+- `myas.svg` (Ministry of Youth Affairs & Sports — unconfirmed placeholder)
+- `sai.svg` (Sports Authority of India — unconfirmed placeholder)
+- `oswa.svg` (Odisha State Wushu Association — unconfirmed placeholder)
+- `koa.svg` (Keonjhar Olympic Association — unconfirmed placeholder)
 
-**Action required before launch:** Remove any organization that has not granted formal affiliation/sponsorship permission to KDWA, and replace retained marks with official approved logo files.
+*(Unconfirmed IOC (`ioc.svg`), IOA (`ioa.svg`), and The World Games (`world-games.svg`) entries and Olympic-ring artwork have been removed.)*
+
+**Action required before launch:** Remove any remaining organization that has not granted formal affiliation or sponsorship permission to KDWA, do not invent replacement sponsors, and replace approved marks with official logo files.

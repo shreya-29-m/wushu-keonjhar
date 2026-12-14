@@ -1,26 +1,10 @@
+// Unconfirmed UI placeholders carried over from prototype design.
+// Do NOT present these organizations as confirmed KDWA sponsors/supporters in production without written permission.
 export const SPONSORS = [
   {
     id: 'sponsor-wai',
     organizationName: 'Wushu Assoc. of India',
     organizationLogo: '/images/sponsors/wai.svg',
-    showOnWebsite: true,
-  },
-  {
-    id: 'sponsor-ioc',
-    organizationName: 'Intl. Olympic Committee',
-    organizationLogo: '/images/sponsors/ioc.svg',
-    showOnWebsite: true,
-  },
-  {
-    id: 'sponsor-world-games',
-    organizationName: 'The World Games',
-    organizationLogo: '/images/sponsors/world-games.svg',
-    showOnWebsite: true,
-  },
-  {
-    id: 'sponsor-ioa',
-    organizationName: 'Team India · IOA',
-    organizationLogo: '/images/sponsors/ioa.svg',
     showOnWebsite: true,
   },
   {
