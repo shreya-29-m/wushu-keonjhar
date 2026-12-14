@@ -1,18 +1,24 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { createRequireAuth, sanitizeAdminUser, signAuthToken } from '../middleware/auth.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
 import AdminUser from '../models/AdminUser.js';
 
 export function createAuthRouter({
   findUserByEmail = (email) => AdminUser.findOne({ email: email.toLowerCase() }).lean(),
   findUserById = (id) => AdminUser.findOne({ id }).lean(),
   updatePasswordHash = (id, passwordHash) => AdminUser.updateOne({ id }, { $set: { passwordHash } }),
+  loginRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: 'Too many login attempts. Please wait 15 minutes.',
+  }),
   jwtSecret,
 } = {}) {
   const router = Router();
   const requireAuth = createRequireAuth({ findUserById, jwtSecret });
 
-  router.post('/login', async (req, res, next) => {
+  router.post('/login', loginRateLimiter, async (req, res, next) => {
     try {
       const email = String(req.body?.email || '')
         .trim()

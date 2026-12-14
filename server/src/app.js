@@ -12,6 +12,7 @@ import { createPublicRouter } from './routes/public.js';
 
 export function createApp({ publicService, contactDeps, authDeps, adminDeps = {} } = {}) {
   const app = express();
+  app.set('trust proxy', 1);
   const requireAuth = createRequireAuth(authDeps);
 
   app.use(cors({ origin: process.env.CLIENT_URL }));
