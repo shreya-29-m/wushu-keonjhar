@@ -1001,7 +1001,7 @@ For Users, Hide/Show means turning a person's account Off or On. A user turned O
 ### Answers to Section 8 Questions
 
 1. **Can an admin create another admin, or can only the platform admin do that? Why?**  
-   Only the Platform Admin should create full Association Admin accounts, while Association Admins (if given users.create) should only add limited custom-role helpers who stay below their own permission level. Keeping full admin creation with the Platform Admin stops accidental admin sprawl and keeps top access tightly controlled. (We will lock the exact users.create rule together in the meeting ?.)
+   Only the Platform Admin should create full Association Admin accounts, while Association Admins (if given users.create) should only add limited custom-role helpers who stay below their own permission level. Keeping full admin creation with the Platform Admin stops accidental admin sprawl and keeps top access tightly controlled.
 
 2. **Can a person give a role a permission they don't have themselves? What could go wrong if they can?**  
    No. A user must never be allowed to grant a permission they do not already hold. If they could, someone with only roles.edit could create a new role with users.create or messages.delete, give that role to themselves, and gain full control they were never meant to have.
