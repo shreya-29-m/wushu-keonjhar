@@ -11,8 +11,9 @@ import {
 } from '../src/seed/baselineContentData.js';
 import { BASELINE_DOJOS, BASELINE_MEMBERS } from '../src/seed/baselineDojosMembersData.js';
 import { BASELINE_GALLERY_ALBUMS, BASELINE_GALLERY_MEDIA } from '../src/seed/baselineGalleryData.js';
-import { seedDatabase } from '../src/seed/seedData.js';
+import { ensureBaselineData, migrateSiteConfigDefaults, seedDatabase } from '../src/seed/seedData.js';
 import { createPublicDataService } from '../src/services/publicDataService.js';
+import SiteConfig from '../src/models/SiteConfig.js';
 
 function startPublicTestServer() {
   const hiddenNews = {
@@ -84,6 +85,45 @@ test('seedDatabase upserts baseline records idempotently without duplicating on 
   assert.equal(models.NewsItemModel.store.size, BASELINE_NEWS.length);
 });
 
+test('ensureBaselineData initializes missing SiteConfig and empty collections without overwriting existing CMS data', async () => {
+  const createScopedModel = (keyField = 'id', initial = []) => {
+    const store = new Map(initial.map((item) => [item[keyField], item]));
+    return {
+      store,
+      countDocuments: async () => store.size,
+      async updateOne(filter, update) {
+        const key = filter[keyField];
+        if (store.has(key)) return { upsertedCount: 0 };
+        store.set(key, update.$setOnInsert);
+        return { upsertedCount: 1 };
+      },
+    };
+  };
+
+  const models = {
+    SiteConfigModel: createScopedModel('singletonKey'),
+    TestimonialModel: createScopedModel(),
+    NewsItemModel: createScopedModel('id', [{ id: 'custom-news-1', headline: 'Admin Edited News' }]),
+    EventItemModel: createScopedModel(),
+    FaqItemModel: createScopedModel(),
+    DojoModel: createScopedModel(),
+    GalleryAlbumModel: createScopedModel(),
+    GalleryMediaModel: createScopedModel(),
+    AchievementModel: createScopedModel(),
+    MemberModel: createScopedModel(),
+    SponsorModel: createScopedModel(),
+  };
+
+  const summary = await ensureBaselineData(models);
+  assert.equal(models.SiteConfigModel.store.size, 1);
+  // Empty collection (Events) receives baseline items
+  assert.equal(summary.events, BASELINE_EVENTS.length);
+  // Existing collection (News) is left completely untouched
+  assert.equal(summary.news, 0);
+  assert.equal(models.NewsItemModel.store.size, 1);
+  assert.equal(models.NewsItemModel.store.get('custom-news-1').headline, 'Admin Edited News');
+});
+
 test('GET /api/public/home returns SiteConfig, derived stats, hierarchy, and highlights', async () => {
   const { server, baseUrl } = await startPublicTestServer();
   try {
@@ -100,6 +140,9 @@ test('GET /api/public/home returns SiteConfig, derived stats, hierarchy, and hig
     assert.equal(data.leadership.root.id, 'member-debashis-mohanty');
     assert.equal(data.sponsors.visible, true);
     assert.equal(data.sponsors.sponsors.length, 5);
+    assert.ok(data.videoHighlights.length > 0);
+    assert.ok(data.videoHighlights[0].meta);
+    assert.ok(data.videoHighlights[0].desc);
   } finally {
     server.close();
   }
@@ -122,7 +165,7 @@ test('GET /api/public collection endpoints return filtered 200 OK JSON payloads'
     const dojosRes = await fetch(`${baseUrl}/api/public/dojos?onlyDojosPage=true`);
     assert.equal(dojosRes.status, 200);
     const dojos = await dojosRes.json();
-    assert.equal(dojos.length, 3);
+    assert.equal(dojos.length, 4);
 
     const galleryRes = await fetch(`${baseUrl}/api/public/gallery?mediaType=video`);
     assert.equal(galleryRes.status, 200);
@@ -140,6 +183,7 @@ test('GET /api/public collection endpoints return filtered 200 OK JSON payloads'
     assert.equal(memRes.status, 200);
     const members = await memRes.json();
     assert.equal(members.items.length, 3);
+    assert.equal(members.hierarchy.config.heading, BASELINE_SITE_CONFIG.leadershipSection.heading);
 
     const faqRes = await fetch(`${baseUrl}/api/public/faqs?topic=Admissions`);
     assert.equal(faqRes.status, 200);
@@ -153,4 +197,79 @@ test('GET /api/public collection endpoints return filtered 200 OK JSON payloads'
   } finally {
     server.close();
   }
+});
+
+test('migrateSiteConfigDefaults backfills undefined About fields without overwriting customized or empty arrays', async () => {
+  const legacyDoc = {
+    singletonKey: 'default',
+    navbar: { primaryLinks: [], moreLinks: [] },
+    aboutWushu: { sectionHeading: 'Custom Wushu Heading' },
+    aboutAssociation: {
+      sectionHeading: 'Custom Assoc Heading',
+      affiliatedLinks: [],
+    },
+  };
+
+  let capturedPatch = null;
+  const fakeSiteConfigModel = {
+    async findOne() {
+      return legacyDoc;
+    },
+    async updateOne(_filter, update) {
+      capturedPatch = update.$set;
+      return { modifiedCount: 1 };
+    },
+  };
+
+  const count = await migrateSiteConfigDefaults(fakeSiteConfigModel);
+  assert.equal(count, 6);
+  assert.equal(capturedPatch['aboutWushu.detailSections'].length, 4);
+  assert.equal(capturedPatch['aboutAssociation.detailSections'].length, 4);
+  assert.equal(capturedPatch.inquiryTopics.length, 6);
+  assert.equal(capturedPatch['navbar.aboutDropdownLinks'].length, 2);
+  assert.equal(capturedPatch['navbar.moreButtonLabel'], 'More');
+  assert.equal(capturedPatch.leadershipSection.ctaTo, '/members');
+  assert.equal(capturedPatch['aboutAssociation.affiliatedLinks'], undefined);
+
+  const schemaDoc = new SiteConfig({
+    branding: { associationShortName: 'KDWA', associationSubtitle: 'Assoc', associationFullName: 'Full' },
+    footer: { shortIntro: 'Intro', copyrightLine: 'Copy' },
+    heroBanner: {
+      mainHeadline: 'H',
+      shortIntro: 'I',
+      backgroundPhoto: 'p.webp',
+      firstButtonText: 'B1',
+      firstButtonDestination: '/events',
+      secondButtonText: 'B2',
+      secondButtonDestination: '/dojos',
+    },
+    activeAthletesCounter: { activeAthletesCount: 10 },
+    aboutWushu: {
+      sectionHeading: 'AW',
+      simpleExplanation: 'Exp',
+      sidePhoto: 'a.webp',
+      style1Title: 'S1',
+      style1Explanation: 'E1',
+      style2Title: 'S2',
+      style2Explanation: 'E2',
+    },
+    aboutAssociation: {
+      establishedTag: '2008',
+      sectionHeading: 'AA',
+      associationIntro: 'Intro',
+      sidePhoto: 'b.webp',
+      affiliatedLinks: [],
+    },
+    contactOffice: {
+      officeTitle: 'HQ',
+      officeAddressLines: ['Line 1'],
+      officialEmail: 'a@b.com',
+      officialPhone: '123',
+      officeHours: '9-5',
+    },
+  });
+  const plain = schemaDoc.toObject();
+  assert.equal(plain.aboutWushu.detailSections, undefined);
+  assert.equal(plain.aboutAssociation.detailSections, undefined);
+  assert.deepEqual(plain.aboutAssociation.affiliatedLinks, []);
 });

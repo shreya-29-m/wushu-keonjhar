@@ -33,11 +33,19 @@ export default function HeroSection() {
         <p className="font-body text-body-lg text-light-on-primary/90 max-w-2xl text-pretty">{banner.shortIntro}</p>
 
         <div className="flex flex-wrap items-center justify-center gap-gutter-md pt-gutter-xs">
-          <Button variant="light" href="#events" className="gap-gutter-sm px-gutter-xl py-gutter-md text-label-lg">
+          <Button
+            variant="light"
+            to={banner.firstButtonDestination || '/events'}
+            className="gap-gutter-sm px-gutter-xl py-gutter-md text-label-lg"
+          >
             <span>{banner.firstButtonText}</span>
           </Button>
 
-          <Button variant="dark" href="#dojos" className="gap-gutter-sm px-gutter-xl py-gutter-md text-label-lg">
+          <Button
+            variant="dark"
+            to={banner.secondButtonDestination || '/dojos'}
+            className="gap-gutter-sm px-gutter-xl py-gutter-md text-label-lg"
+          >
             <span>{banner.secondButtonText}</span>
           </Button>
         </div>

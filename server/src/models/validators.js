@@ -19,6 +19,44 @@ export function isValidOptionalTime(value) {
   return !value || TIME_24H_RE.test(value);
 }
 
+export function isValidHttpUrl(value) {
+  if (!value || typeof value !== 'string') return false;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+const ALLOWED_INTERNAL_ACTION_PATHS = new Set([
+  '/',
+  '/about',
+  '/news',
+  '/events',
+  '/dojos',
+  '/gallery',
+  '/achievements',
+  '/members',
+  '/faqs',
+  '/contact',
+]);
+
+export function isValidActionDestination(value) {
+  if (value === undefined || value === null) return true;
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  if (/[\s\\]/.test(trimmed) || trimmed.startsWith('//')) {
+    return false;
+  }
+  if (trimmed.startsWith('/')) {
+    const basePath = trimmed.split(/[?#]/)[0] || '/';
+    return ALLOWED_INTERNAL_ACTION_PATHS.has(basePath);
+  }
+  return isValidHttpUrl(trimmed);
+}
+
 export function isValidOptionalYouTubeUrl(value) {
   if (!value) return true;
   if (typeof value !== 'string') return false;

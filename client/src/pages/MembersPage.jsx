@@ -21,8 +21,6 @@ export default function MembersPage() {
     <div className="bg-wushu-members min-h-[70vh]">
       <SubpageBreadcrumb pageName="Members" icon="groups" subtitle="Leadership & Certified Coaches" />
 
-      <LeadershipSection />
-
       <section className="py-section">
         <div className="max-w-7xl mx-auto px-gutter-lg md:px-page-margin">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md mb-gutter-xl">
@@ -71,6 +69,8 @@ export default function MembersPage() {
           )}
         </div>
       </section>
+
+      <LeadershipSection showCta={false} />
 
       <SponsorsSection />
     </div>

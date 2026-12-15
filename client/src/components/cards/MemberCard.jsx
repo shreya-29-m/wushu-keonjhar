@@ -21,7 +21,7 @@ export default function MemberCard({ member, variant = 'directory' }) {
         <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-light-primary dark:border-dark-primary">
           <SiteImage
             src={member.profilePhoto}
-            alt={`${member.fullName}, ${member.officialTitle}`}
+            alt={member.profilePhotoAlt || `${member.fullName}, ${member.officialTitle}`}
             className="w-full h-full object-cover object-top"
           />
         </div>
@@ -42,7 +42,7 @@ export default function MemberCard({ member, variant = 'directory' }) {
         <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-light-primary dark:border-dark-primary">
           <SiteImage
             src={member.profilePhoto}
-            alt={`${member.fullName}, ${member.officialTitle}`}
+            alt={member.profilePhotoAlt || `${member.fullName}, ${member.officialTitle}`}
             className="w-full h-full object-cover object-top"
           />
         </div>
@@ -60,7 +60,11 @@ export default function MemberCard({ member, variant = 'directory' }) {
   return (
     <article className="flex flex-col items-center text-center p-gutter-xl rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-sm">
       <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-light-primary dark:border-dark-primary">
-        <SiteImage src={member.profilePhoto} alt={member.fullName} className="w-full h-full object-cover object-top" />
+        <SiteImage
+          src={member.profilePhoto}
+          alt={member.profilePhotoAlt || member.fullName}
+          className="w-full h-full object-cover object-top"
+        />
       </div>
       <span className="px-gutter-sm py-0.5 rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-primary dark:text-dark-primary font-label text-label-sm uppercase">
         {member.roleCategory}

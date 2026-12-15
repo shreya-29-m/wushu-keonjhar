@@ -61,6 +61,28 @@ function startAdminTestServer() {
       },
     ],
     [
+      'about-viewer',
+      {
+        id: 'about-viewer',
+        name: 'About Viewer',
+        email: 'about-view@keonjharwushu.org',
+        role: 'district_admin',
+        permissions: ['about.view'],
+        isActive: true,
+      },
+    ],
+    [
+      'about-editor',
+      {
+        id: 'about-editor',
+        name: 'About Editor',
+        email: 'about-edit@keonjharwushu.org',
+        role: 'district_admin',
+        permissions: ['about.view', 'about.edit'],
+        isActive: true,
+      },
+    ],
+    [
       'platform-owner',
       {
         id: 'platform-owner',
@@ -126,12 +148,21 @@ function startAdminTestServer() {
 
   const editorToken = signAuthToken(users.get('district-news-editor'), { jwtSecret: TEST_SECRET });
   const ownerToken = signAuthToken(users.get('platform-owner'), { jwtSecret: TEST_SECRET });
+  const aboutViewerToken = signAuthToken(users.get('about-viewer'), { jwtSecret: TEST_SECRET });
+  const aboutEditorToken = signAuthToken(users.get('about-editor'), { jwtSecret: TEST_SECRET });
 
   return new Promise((resolve) => {
     const server = http.createServer(app);
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address();
-      resolve({ server, baseUrl: `http://127.0.0.1:${port}`, editorToken, ownerToken });
+      resolve({
+        server,
+        baseUrl: `http://127.0.0.1:${port}`,
+        editorToken,
+        ownerToken,
+        aboutViewerToken,
+        aboutEditorToken,
+      });
     });
   });
 }
@@ -256,6 +287,179 @@ test('SiteConfig restricts platformSettings to platform_admin and messages allow
     });
     assert.equal(ownerDelete.status, 200);
     assert.equal((await ownerDelete.json()).deleted, true);
+  } finally {
+    server.close();
+  }
+});
+
+test('SiteConfig supports editable About blocks and affiliated links with URL validation', async () => {
+  const { server, baseUrl, editorToken, ownerToken, aboutViewerToken, aboutEditorToken } = await startAdminTestServer();
+  try {
+    const invalidLinkRes = await fetch(`${baseUrl}/api/admin/site-config/aboutAssociation`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
+      body: JSON.stringify({
+        affiliatedLinks: [{ id: 'aff-bad', name: 'Bad Org', role: 'Role', url: 'javascript:alert(1)' }],
+      }),
+    });
+    assert.equal(invalidLinkRes.status, 400);
+
+    const updatedAssocRes = await fetch(`${baseUrl}/api/admin/site-config/aboutAssociation`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
+      body: JSON.stringify({
+        detailSections: [
+          {
+            id: 'about-custom-1',
+            subtitle: 'Updated',
+            title: 'Reordered Association Block',
+            body: ['First paragraph.', ''],
+            points: ['Bullet one'],
+          },
+        ],
+        affiliatedLinks: [],
+      }),
+    });
+    assert.equal(updatedAssocRes.status, 200);
+    const saved = await updatedAssocRes.json();
+    assert.equal(saved.aboutAssociation.detailSections.length, 1);
+    assert.deepEqual(saved.aboutAssociation.detailSections[0].body, ['First paragraph.']);
+    assert.deepEqual(saved.aboutAssociation.affiliatedLinks, []);
+
+    const removeProtectedRes = await fetch(`${baseUrl}/api/admin/site-config/inquiryTopics`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
+      body: JSON.stringify({ topics: [{ id: 'topic-general', value: 'general', label: 'General' }] }),
+    });
+    assert.equal(removeProtectedRes.status, 400);
+
+    const saveTopicsRes = await fetch(`${baseUrl}/api/admin/site-config/inquiryTopics`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
+      body: JSON.stringify({
+        topics: [
+          { id: 'topic-dojo-featured', value: 'get-dojo-featured', label: 'Feature Your Dojo' },
+          { id: 'topic-events', value: 'event-info', label: 'Event Registration' },
+        ],
+      }),
+    });
+    assert.equal(saveTopicsRes.status, 200);
+    const savedTopics = await saveTopicsRes.json();
+    assert.equal(savedTopics.inquiryTopics.length, 2);
+    assert.equal(savedTopics.inquiryTopics[0].label, 'Feature Your Dojo');
+
+    const badNewsDestRes = await fetch(`${baseUrl}/api/admin/news`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${editorToken}` },
+      body: JSON.stringify({
+        headline: 'Bad Action Destination',
+        publishDate: '2026-12-15',
+        category: 'General',
+        whereToShow: 'News Page Only',
+        shortSummary: 'Summary.',
+        actionButtonText: 'Open',
+        actionButtonDestination: 'javascript:alert(1)',
+      }),
+    });
+    assert.equal(badNewsDestRes.status, 400);
+
+    const externalNewsDestRes = await fetch(`${baseUrl}/api/admin/news`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${editorToken}` },
+      body: JSON.stringify({
+        headline: 'IWUF Circular',
+        publishDate: '2026-12-15',
+        category: 'General',
+        whereToShow: 'News Page Only',
+        shortSummary: 'Official rules circular.',
+        actionButtonText: 'Read IWUF Rules',
+        actionButtonDestination: 'https://www.iwuf.org/',
+      }),
+    });
+    assert.equal(externalNewsDestRes.status, 201);
+
+    const deniedLeadershipRes = await fetch(`${baseUrl}/api/admin/site-config/leadershipSection`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${editorToken}` },
+      body: JSON.stringify({ heading: 'Unauthorized Change' }),
+    });
+    assert.equal(deniedLeadershipRes.status, 403);
+
+    const navbarUpdateRes = await fetch(`${baseUrl}/api/admin/site-config/navbar`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
+      body: JSON.stringify({
+        moreButtonLabel: 'Explore',
+        aboutDropdownLinks: [
+          { id: 'nav-about-association', label: 'Our Association', to: '/hacked' },
+          { id: 'nav-about-wushu', label: 'About Wushu Sport', to: '/hacked-2' },
+        ],
+      }),
+    });
+    assert.equal(navbarUpdateRes.status, 200);
+    const savedNav = (await navbarUpdateRes.json()).navbar;
+    assert.equal(savedNav.moreButtonLabel, 'Explore');
+    assert.equal(savedNav.aboutDropdownLinks[0].label, 'Our Association');
+    assert.equal(savedNav.aboutDropdownLinks[0].to, '/about#about-association');
+    assert.equal(savedNav.aboutDropdownLinks[1].to, '/about#about-wushu');
+
+    // Dedicated About Page SiteConfig sections enforce about.view and about.edit
+    const noAboutGetRes = await fetch(`${baseUrl}/api/admin/site-config`, {
+      headers: { Authorization: `Bearer ${editorToken}` },
+    });
+    assert.equal(noAboutGetRes.status, 200);
+    const noAboutCfg = await noAboutGetRes.json();
+    assert.equal(noAboutCfg.aboutAssociation, undefined);
+    assert.equal(noAboutCfg.aboutWushu, undefined);
+
+    const noAboutPutRes = await fetch(`${baseUrl}/api/admin/site-config/aboutAssociation`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${editorToken}` },
+      body: JSON.stringify({ sectionHeading: 'Unauthorized About Edit' }),
+    });
+    assert.equal(noAboutPutRes.status, 403);
+
+    const viewerGetRes = await fetch(`${baseUrl}/api/admin/site-config`, {
+      headers: { Authorization: `Bearer ${aboutViewerToken}` },
+    });
+    assert.equal(viewerGetRes.status, 200);
+    const viewerCfg = await viewerGetRes.json();
+    assert.ok(viewerCfg.aboutAssociation);
+    assert.ok(viewerCfg.aboutWushu);
+
+    const viewerPutAssocRes = await fetch(`${baseUrl}/api/admin/site-config/aboutAssociation`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aboutViewerToken}` },
+      body: JSON.stringify({ sectionHeading: 'View-Only Blocked' }),
+    });
+    assert.equal(viewerPutAssocRes.status, 403);
+
+    const viewerPutWushuRes = await fetch(`${baseUrl}/api/admin/site-config/aboutWushu`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aboutViewerToken}` },
+      body: JSON.stringify({ sectionHeading: 'View-Only Blocked' }),
+    });
+    assert.equal(viewerPutWushuRes.status, 403);
+
+    const editAssocRes = await fetch(`${baseUrl}/api/admin/site-config/aboutAssociation`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aboutEditorToken}` },
+      body: JSON.stringify({ sectionHeading: 'Updated KDWA Association Heading' }),
+    });
+    assert.equal(editAssocRes.status, 200);
+    const savedAssoc = (await editAssocRes.json()).aboutAssociation;
+    assert.equal(savedAssoc.sectionHeading, 'Updated KDWA Association Heading');
+    assert.ok(Array.isArray(savedAssoc.detailSections) && savedAssoc.detailSections.length > 0);
+
+    const editWushuRes = await fetch(`${baseUrl}/api/admin/site-config/aboutWushu`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aboutEditorToken}` },
+      body: JSON.stringify({ sectionHeading: 'Updated About Wushu Heading' }),
+    });
+    assert.equal(editWushuRes.status, 200);
+    const savedWushu = (await editWushuRes.json()).aboutWushu;
+    assert.equal(savedWushu.sectionHeading, 'Updated About Wushu Heading');
+    assert.ok(Array.isArray(savedWushu.detailSections) && savedWushu.detailSections.length > 0);
   } finally {
     server.close();
   }

@@ -1,5 +1,5 @@
-import 'dotenv/config';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import Achievement from '../models/Achievement.js';
@@ -13,10 +13,79 @@ import NewsItem from '../models/NewsItem.js';
 import SiteConfig from '../models/SiteConfig.js';
 import Sponsor from '../models/Sponsor.js';
 import Testimonial from '../models/Testimonial.js';
+import { inferMediaProvider, normalizeAlbumIds } from '../utils/galleryHelpers.js';
 import { BASELINE_FAQS, BASELINE_SITE_CONFIG, BASELINE_TESTIMONIALS } from './baselineConfigData.js';
 import { BASELINE_ACHIEVEMENTS, BASELINE_EVENTS, BASELINE_NEWS, BASELINE_SPONSORS } from './baselineContentData.js';
 import { BASELINE_DOJOS, BASELINE_MEMBERS } from './baselineDojosMembersData.js';
 import { BASELINE_GALLERY_ALBUMS, BASELINE_GALLERY_MEDIA } from './baselineGalleryData.js';
+
+export async function migrateGalleryMediaRecords(GalleryMediaModel = GalleryMedia) {
+  if (typeof GalleryMediaModel?.find !== 'function' || typeof GalleryMediaModel?.updateOne !== 'function') {
+    return 0;
+  }
+  const records = await GalleryMediaModel.find({
+    $or: [{ albumIds: { $exists: false } }, { albumIds: { $size: 0 } }, { mediaProvider: { $exists: false } }],
+  }).lean();
+
+  let migrated = 0;
+  for (const doc of records) {
+    const albumIds = normalizeAlbumIds(doc.albumIds, doc.albumId);
+    const mediaProvider = inferMediaProvider(doc);
+    await GalleryMediaModel.updateOne(
+      { _id: doc._id },
+      {
+        $set: {
+          albumIds,
+          albumId: albumIds[0] || doc.albumId || '',
+          mediaProvider,
+        },
+      },
+    );
+    migrated += 1;
+  }
+  return migrated;
+}
+
+export async function migrateSiteConfigDefaults(SiteConfigModel = SiteConfig) {
+  if (typeof SiteConfigModel?.findOne !== 'function' || typeof SiteConfigModel?.updateOne !== 'function') {
+    return 0;
+  }
+  const query = SiteConfigModel.findOne({ singletonKey: BASELINE_SITE_CONFIG.singletonKey });
+  const existing = typeof query?.lean === 'function' ? await query.lean() : await query;
+  if (!existing) {
+    return 0;
+  }
+
+  const patch = {};
+  if (existing.aboutWushu && existing.aboutWushu.detailSections === undefined) {
+    patch['aboutWushu.detailSections'] = BASELINE_SITE_CONFIG.aboutWushu.detailSections;
+  }
+  if (existing.aboutAssociation && existing.aboutAssociation.detailSections === undefined) {
+    patch['aboutAssociation.detailSections'] = BASELINE_SITE_CONFIG.aboutAssociation.detailSections;
+  }
+  if (existing.aboutAssociation && existing.aboutAssociation.affiliatedLinks === undefined) {
+    patch['aboutAssociation.affiliatedLinks'] = BASELINE_SITE_CONFIG.aboutAssociation.affiliatedLinks;
+  }
+  if (existing.inquiryTopics === undefined) {
+    patch.inquiryTopics = BASELINE_SITE_CONFIG.inquiryTopics;
+  }
+  if (existing.navbar && existing.navbar.aboutDropdownLinks === undefined) {
+    patch['navbar.aboutDropdownLinks'] = BASELINE_SITE_CONFIG.navbar.aboutDropdownLinks;
+  }
+  if (existing.navbar && existing.navbar.moreButtonLabel === undefined) {
+    patch['navbar.moreButtonLabel'] = BASELINE_SITE_CONFIG.navbar.moreButtonLabel;
+  }
+  if (existing.leadershipSection === undefined) {
+    patch.leadershipSection = BASELINE_SITE_CONFIG.leadershipSection;
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return 0;
+  }
+
+  await SiteConfigModel.updateOne({ singletonKey: BASELINE_SITE_CONFIG.singletonKey }, { $set: patch });
+  return Object.keys(patch).length;
+}
 
 async function upsertCollectionById(Model, items) {
   let upserted = 0;
@@ -29,7 +98,17 @@ async function upsertCollectionById(Model, items) {
   return upserted;
 }
 
-export async function seedDatabase(models = {}) {
+async function upsertIfCollectionEmpty(Model, items) {
+  if (typeof Model?.countDocuments === 'function') {
+    const existingCount = await Model.countDocuments({});
+    if (existingCount > 0) {
+      return 0;
+    }
+  }
+  return upsertCollectionById(Model, items);
+}
+
+function getCollectionDefs(models = {}) {
   const {
     SiteConfigModel = SiteConfig,
     TestimonialModel = Testimonial,
@@ -44,40 +123,58 @@ export async function seedDatabase(models = {}) {
     SponsorModel = Sponsor,
   } = models;
 
+  return {
+    SiteConfigModel,
+    GalleryMediaModel,
+    entries: [
+      ['testimonials', TestimonialModel, BASELINE_TESTIMONIALS],
+      ['news', NewsItemModel, BASELINE_NEWS],
+      ['events', EventItemModel, BASELINE_EVENTS],
+      ['faqs', FaqItemModel, BASELINE_FAQS],
+      ['dojos', DojoModel, BASELINE_DOJOS],
+      ['albums', GalleryAlbumModel, BASELINE_GALLERY_ALBUMS],
+      ['media', GalleryMediaModel, BASELINE_GALLERY_MEDIA],
+      ['achievements', AchievementModel, BASELINE_ACHIEVEMENTS],
+      ['members', MemberModel, BASELINE_MEMBERS],
+      ['sponsors', SponsorModel, BASELINE_SPONSORS],
+    ],
+  };
+}
+
+export async function seedDatabase(models = {}) {
+  const { SiteConfigModel, GalleryMediaModel, entries } = getCollectionDefs(models);
+
   await SiteConfigModel.updateOne(
     { singletonKey: BASELINE_SITE_CONFIG.singletonKey },
     { $setOnInsert: BASELINE_SITE_CONFIG },
     { upsert: true },
   );
 
-  const [testimonials, news, events, faqs, dojos, albums, media, achievements, members, sponsors] = await Promise.all([
-    upsertCollectionById(TestimonialModel, BASELINE_TESTIMONIALS),
-    upsertCollectionById(NewsItemModel, BASELINE_NEWS),
-    upsertCollectionById(EventItemModel, BASELINE_EVENTS),
-    upsertCollectionById(FaqItemModel, BASELINE_FAQS),
-    upsertCollectionById(DojoModel, BASELINE_DOJOS),
-    upsertCollectionById(GalleryAlbumModel, BASELINE_GALLERY_ALBUMS),
-    upsertCollectionById(GalleryMediaModel, BASELINE_GALLERY_MEDIA),
-    upsertCollectionById(AchievementModel, BASELINE_ACHIEVEMENTS),
-    upsertCollectionById(MemberModel, BASELINE_MEMBERS),
-    upsertCollectionById(SponsorModel, BASELINE_SPONSORS),
-  ]);
+  const counts = await Promise.all(entries.map(([, Model, items]) => upsertCollectionById(Model, items)));
+  const summary = Object.fromEntries(entries.map(([key], idx) => [key, counts[idx]]));
+  summary.migratedSiteConfigPaths = await migrateSiteConfigDefaults(SiteConfigModel);
+  summary.migratedGalleryMedia = await migrateGalleryMediaRecords(GalleryMediaModel);
+  return summary;
+}
 
-  return {
-    testimonials,
-    news,
-    events,
-    faqs,
-    dojos,
-    albums,
-    media,
-    achievements,
-    members,
-    sponsors,
-  };
+export async function ensureBaselineData(models = {}) {
+  const { SiteConfigModel, GalleryMediaModel, entries } = getCollectionDefs(models);
+
+  await SiteConfigModel.updateOne(
+    { singletonKey: BASELINE_SITE_CONFIG.singletonKey },
+    { $setOnInsert: BASELINE_SITE_CONFIG },
+    { upsert: true },
+  );
+
+  const counts = await Promise.all(entries.map(([, Model, items]) => upsertIfCollectionEmpty(Model, items)));
+  const summary = Object.fromEntries(entries.map(([key], idx) => [key, counts[idx]]));
+  summary.migratedSiteConfigPaths = await migrateSiteConfigDefaults(SiteConfigModel);
+  summary.migratedGalleryMedia = await migrateGalleryMediaRecords(GalleryMediaModel);
+  return summary;
 }
 
 async function runCli() {
+  dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true });
   await connectDB(process.env.MONGODB_URI);
   try {
     const summary = await seedDatabase();

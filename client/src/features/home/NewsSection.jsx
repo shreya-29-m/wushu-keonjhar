@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import Button from '../../components/common/Button';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { getNews, getNewsFilters } from '../../services/newsService';
+import { getLatestNews, getNews, getNewsFilters } from '../../services/newsService';
 import NewsCard from '../../components/cards/NewsCard';
 import EmptyState from '../../components/common/EmptyState';
 import SectionHeading from '../../components/common/SectionHeading';
@@ -11,9 +11,10 @@ export default function NewsSection() {
   const [activeNewsCat, setActiveNewsCat] = useState('all');
 
   const { data: filters } = useAsyncData(getNewsFilters, { categories: [] });
+  const hasActiveFilter = Boolean(newsQuery.trim()) || activeNewsCat !== 'all';
   const loadNews = useCallback(
-    () => getNews({ query: newsQuery, category: activeNewsCat }),
-    [newsQuery, activeNewsCat],
+    () => (hasActiveFilter ? getNews({ query: newsQuery, category: activeNewsCat }) : getLatestNews()),
+    [hasActiveFilter, newsQuery, activeNewsCat],
   );
   const { data: filteredNews, loading } = useAsyncData(loadNews, []);
 
@@ -83,12 +84,9 @@ export default function NewsSection() {
           <EmptyState
             icon="newspaper"
             title="No matching news bulletins found"
-            description="Try another search keyword or reset the category filter."
+            description="Browse all district news bulletins on the dedicated News page."
             resetLabel="Show All News"
-            onReset={() => {
-              setNewsQuery('');
-              setActiveNewsCat('all');
-            }}
+            resetTo="/news"
           />
         )}
 

@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import EventCard from '../components/cards/EventCard';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
@@ -7,9 +8,29 @@ import useAsyncData from '../hooks/useAsyncData';
 import { getEventFilters, getEvents } from '../services/eventService';
 
 export default function EventsPage() {
+  const [searchParams] = useSearchParams();
+  const eventParam = searchParams.get('event') || '';
   const [query, setQuery] = useState('');
   const [activeKind, setActiveKind] = useState('all');
   const [activeAge, setActiveAge] = useState('all');
+  const [overrides, setOverrides] = useState({});
+
+  const expandedIds = useMemo(() => {
+    const ids = new Set(
+      Object.entries(overrides)
+        .filter(([, isOpen]) => isOpen)
+        .map(([id]) => id),
+    );
+    if (eventParam && overrides[eventParam] !== false) {
+      ids.add(eventParam);
+    }
+    return Array.from(ids);
+  }, [eventParam, overrides]);
+
+  function handleToggleEvent(eventId) {
+    const currentlyOpen = expandedIds.includes(eventId);
+    setOverrides((prev) => ({ ...prev, [eventId]: !currentlyOpen }));
+  }
 
   const loadFilters = useCallback(() => getEventFilters(), []);
   const { data: filters } = useAsyncData(loadFilters, { eventTypes: [], ageCategories: [] });
@@ -111,7 +132,13 @@ export default function EventsPage() {
             ) : (
               <div className="flex flex-col gap-gutter-md">
                 {filtered.map((ev) => (
-                  <EventCard key={ev.id} event={ev} variant="horizontal" />
+                  <EventCard
+                    key={ev.id}
+                    event={ev}
+                    variant="horizontal"
+                    isExpanded={expandedIds.includes(ev.id)}
+                    onToggle={handleToggleEvent}
+                  />
                 ))}
               </div>
             )}

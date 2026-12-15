@@ -17,13 +17,14 @@ export default function EventsSection() {
 
   const currentMonth = calendarMonths[calIdx] || null;
 
-  const activeCalendarEvent = useMemo(() => {
-    if (!currentMonth) return null;
-    if (selectedDay && currentMonth.events[selectedDay]) {
-      return currentMonth.events[selectedDay];
-    }
-    const firstKey = Object.keys(currentMonth.events)[0];
-    return firstKey ? currentMonth.events[firstKey] : null;
+  const activeCalendarEvents = useMemo(() => {
+    if (!currentMonth) return [];
+    const slot =
+      selectedDay !== null
+        ? currentMonth.events[selectedDay]
+        : currentMonth.events[Object.keys(currentMonth.events)[0]];
+    if (!slot) return [];
+    return Array.isArray(slot) ? slot : [slot];
   }, [currentMonth, selectedDay]);
 
   return (
@@ -91,17 +92,25 @@ export default function EventsSection() {
                   ))}
                   {Array.from({ length: currentMonth.days }).map((_, idx) => {
                     const dayNum = idx + 1;
-                    const hasEvent = Boolean(currentMonth.events[dayNum]);
+                    const slot = currentMonth.events[dayNum];
+                    const dayEvents = Array.isArray(slot) ? slot : slot ? [slot] : [];
+                    const hasEvent = dayEvents.length > 0;
+                    const isSelected = selectedDay === dayNum;
                     return (
                       <button
                         key={`${currentMonth.monthKey}-${dayNum}`}
                         type="button"
-                        onClick={() => hasEvent && setSelectedDay(dayNum)}
-                        className={
+                        aria-label={
+                          hasEvent
+                            ? `${dayNum} ${currentMonth.label} (${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'})`
+                            : `${dayNum} ${currentMonth.label}`
+                        }
+                        onClick={() => setSelectedDay(dayNum)}
+                        className={`${
                           hasEvent
                             ? 'py-1 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm'
                             : 'py-1 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container'
-                        }
+                        } ${isSelected ? 'ring-2 ring-light-secondary dark:ring-dark-secondary' : ''}`}
                       >
                         {dayNum}
                       </button>
@@ -110,18 +119,34 @@ export default function EventsSection() {
                 </div>
               </div>
 
-              {activeCalendarEvent && (
-                <div className="mt-auto rounded bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md border border-light-outline-variant/60 dark:border-dark-outline-variant text-center">
-                  <span className="font-label text-label-sm uppercase tracking-wider text-light-secondary dark:text-dark-secondary">
-                    {activeCalendarEvent.meta}
-                  </span>
-                  <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
-                    {activeCalendarEvent.title}
-                  </p>
-                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {activeCalendarEvent.loc}
-                  </p>
+              {activeCalendarEvents.length > 0 ? (
+                <div className="mt-auto flex flex-col gap-gutter-xs max-h-48 overflow-y-auto">
+                  {activeCalendarEvents.map((calEvent) => (
+                    <Link
+                      key={calEvent.id}
+                      to={calEvent.eventId ? `/events?event=${encodeURIComponent(calEvent.eventId)}` : '/events'}
+                      className="block rounded bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md border border-light-outline-variant/60 dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary text-center transition-colors"
+                    >
+                      <span className="font-label text-label-sm uppercase tracking-wider text-light-secondary dark:text-dark-secondary">
+                        {calEvent.meta}
+                      </span>
+                      <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
+                        {calEvent.title}
+                      </p>
+                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {calEvent.loc}
+                      </p>
+                    </Link>
+                  ))}
                 </div>
+              ) : (
+                selectedDay !== null && (
+                  <div className="mt-auto rounded bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-md border border-light-outline-variant/60 dark:border-dark-outline-variant text-center">
+                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      No events scheduled for this date.
+                    </p>
+                  </div>
+                )
               )}
             </aside>
           )}

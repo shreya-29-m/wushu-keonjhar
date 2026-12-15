@@ -1,27 +1,40 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { getAnnouncements, getBranding, getNavigationLinks } from '../../services/siteConfigService';
-import { formatIsoShortRange } from '../../utils/dateUtils';
+import { useBranding } from '../../hooks/useBranding';
+import { getNews } from '../../services/newsService';
+import { getAnnouncements, getNavigationLinks } from '../../services/siteConfigService';
 import NavLink from '../common/NavLink';
 import SiteImage from '../common/SiteImage';
+import NewsArticleModal from '../news/NewsArticleModal';
+import AnnouncementTicker from './AnnouncementTicker';
 
 export default function Navbar({ isDark, onToggleTheme, onShare }) {
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [tickerPaused, setTickerPaused] = useState(() =>
-    typeof window !== 'undefined' ? Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) : false,
-  );
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
+  const aboutWrapRef = useRef(null);
   const moreWrapRef = useRef(null);
   const { pathname, hash } = useLocation();
 
-  const { data: branding } = useAsyncData(getBranding, {
+  const branding = useBranding({
     associationShortName: 'Keonjhar Wushu',
     associationSubtitle: 'District Association',
     associationLogo: 'home/kdwa-emblem.svg',
   });
-  const { data: navLinks } = useAsyncData(getNavigationLinks, { primary: [], more: [] });
+  const { data: navLinks } = useAsyncData(getNavigationLinks, {
+    primary: [],
+    more: [],
+    aboutDropdown: [],
+    moreButtonLabel: 'More',
+  });
+  const aboutDropdown = navLinks.aboutDropdown || [];
+  const moreButtonLabel = navLinks.moreButtonLabel || 'More';
+  const aboutPrimaryLabel = navLinks.primary.find((l) => l.id === 'nav-about')?.label || 'About';
   const { data: announcements } = useAsyncData(getAnnouncements, []);
+  const loadNews = useCallback(() => getNews(), []);
+  const { data: newsItems } = useAsyncData(loadNews, []);
 
   const isMoreActive = pathname === '/achievements' || pathname === '/faqs' || pathname === '/contact';
 
@@ -30,9 +43,15 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
       if (moreWrapRef.current && !moreWrapRef.current.contains(e.target)) {
         setMoreOpen(false);
       }
+      if (aboutWrapRef.current && !aboutWrapRef.current.contains(e.target)) {
+        setAboutOpen(false);
+      }
     }
     function handleKeyDown(e) {
-      if (e.key === 'Escape') setMoreOpen(false);
+      if (e.key === 'Escape') {
+        setMoreOpen(false);
+        setAboutOpen(false);
+      }
     }
     document.addEventListener('click', handleOutsideClick);
     document.addEventListener('keydown', handleKeyDown);
@@ -44,8 +63,27 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
 
   function isLinkActive(to) {
     if (to === '/') return pathname === '/' && hash !== '#about';
+    if (to === '/#about') return pathname === '/about' || (pathname === '/' && hash === '#about');
     if (to.startsWith('/#')) return pathname === '/' && hash === to.slice(1);
     return pathname === to;
+  }
+
+  function handleOpenAnnouncement(item) {
+    const matched = newsItems.find((n) => n.id === item.newsId);
+    if (matched) {
+      setSelectedAnnouncement(matched);
+      return;
+    }
+    setSelectedAnnouncement({
+      id: item.id,
+      headline: item.text,
+      publishDate: item.startDate,
+      category: 'Announcement',
+      whereToShow: 'KDWA Announcements',
+      shortSummary: item.text,
+      fullContent: item.text,
+      coverPhoto: '',
+    });
   }
 
   return (
@@ -89,11 +127,51 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
 
             {/* Locked Single-Row Desktop Navigation */}
             <nav aria-label="Primary" className="hidden xl:flex items-center justify-center gap-gutter-md">
-              {navLinks.primary.map((link) => (
-                <NavLink key={link.id} to={link.to} active={isLinkActive(link.to)} variant="desktop">
-                  {link.label}
-                </NavLink>
-              ))}
+              {navLinks.primary.map((link) =>
+                link.id === 'nav-about' ? (
+                  <div
+                    key={link.id}
+                    ref={aboutWrapRef}
+                    onMouseEnter={() => setAboutOpen(true)}
+                    onMouseLeave={() => setAboutOpen(false)}
+                    className="relative"
+                  >
+                    <NavLink
+                      to={link.to}
+                      active={isLinkActive(link.to)}
+                      variant="desktop"
+                      onFocus={() => setAboutOpen(true)}
+                      onClick={() => setAboutOpen(false)}
+                    >
+                      {link.label}
+                    </NavLink>
+                    {aboutOpen && (
+                      <div id="nav-about-menu" className="absolute left-0 top-full pt-2 w-56 z-50 text-left">
+                        <div className="rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1">
+                          {aboutDropdown.map((item) => (
+                            <NavLink
+                              key={item.id}
+                              to={item.to}
+                              active={
+                                pathname === '/about' &&
+                                (item.to.endsWith('#about-wushu') ? hash === '#about-wushu' : hash !== '#about-wushu')
+                              }
+                              variant="dropdown"
+                              onClick={() => setAboutOpen(false)}
+                            >
+                              {item.label}
+                            </NavLink>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <NavLink key={link.id} to={link.to} active={isLinkActive(link.to)} variant="desktop">
+                    {link.label}
+                  </NavLink>
+                ),
+              )}
 
               {/* More Dropdown: Achievements, FAQs, Contact */}
               <div ref={moreWrapRef} className="relative">
@@ -111,7 +189,7 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
                       : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary'
                   }`}
                 >
-                  <span>More</span>
+                  <span>{moreButtonLabel}</span>
                   <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                     expand_more
                   </span>
@@ -153,12 +231,13 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
               <button
                 type="button"
                 onClick={onShare}
-                className="btn-3d-surface inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
+                aria-label="Share page"
+                className="btn-3d-surface inline-flex items-center justify-center gap-gutter-sm px-2.5 sm:px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
               >
                 <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                   share
                 </span>
-                <span>Share</span>
+                <span className="hidden sm:inline">Share</span>
               </button>
 
               <button
@@ -196,9 +275,32 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
                   </NavLink>
                 ))}
               </div>
+              {aboutDropdown.length > 0 && (
+                <details className="mt-gutter-sm pt-gutter-sm border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 text-center">
+                  <summary className="py-gutter-xs font-label text-label-md text-light-primary dark:text-dark-primary cursor-pointer list-none">
+                    {aboutPrimaryLabel} ({aboutDropdown.map((item) => item.label).join(' · ')})
+                  </summary>
+                  <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+                    {aboutDropdown.map((item) => (
+                      <NavLink
+                        key={item.id}
+                        to={item.to}
+                        active={
+                          pathname === '/about' &&
+                          (item.to.endsWith('#about-wushu') ? hash === '#about-wushu' : hash !== '#about-wushu')
+                        }
+                        variant="mobile"
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        {item.label}
+                      </NavLink>
+                    ))}
+                  </div>
+                </details>
+              )}
               <details className="mt-gutter-sm pt-gutter-sm border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 text-center">
                 <summary className="py-gutter-xs font-label text-label-md text-light-primary dark:text-dark-primary cursor-pointer list-none">
-                  More (Achievements · FAQs · Contact)
+                  {moreButtonLabel} ({navLinks.more.map((item) => item.label).join(' · ')})
                 </summary>
                 <div className="grid grid-cols-3 gap-gutter-sm pt-gutter-xs">
                   {navLinks.more.map((item) => (
@@ -219,68 +321,9 @@ export default function Navbar({ isDark, onToggleTheme, onShare }) {
         </div>
       </header>
 
-      {/* Front Announcements Running Ticker */}
-      <div
-        id="announcement-ticker"
-        aria-label="Announcements Ticker"
-        className={`news-ticker-wrap ${tickerPaused ? 'news-ticker-paused' : ''} w-full bg-gradient-to-r from-pine-overlay via-light-primary-container to-pine-overlay dark:from-dark-surface-container-lowest dark:via-pine-overlay dark:to-dark-surface-container-lowest text-light-on-primary border-b border-light-on-primary/15 dark:border-dark-outline-variant overflow-hidden`}
-      >
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin flex items-center gap-gutter-md py-gutter-xs">
-          <Link
-            to="/news"
-            className="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-sm bg-light-inverse-primary text-pine-overlay font-label text-label-sm uppercase tracking-wider"
-          >
-            <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-              campaign
-            </span>
-            <span>Announcements</span>
-          </Link>
-          <div className="flex-1 overflow-hidden">
-            <div className="animate-news-ticker items-center">
-              {[false, true].map((isDup) => (
-                <div
-                  key={isDup ? 'dup-track' : 'main-track'}
-                  className="shrink-0 flex items-center gap-gutter-xl pr-gutter-xl"
-                >
-                  {announcements.map((item) => (
-                    <span
-                      key={`${isDup ? 'dup' : 'main'}-${item.id}`}
-                      className="inline-flex items-center gap-gutter-xl"
-                    >
-                      <Link
-                        to={item.href || '/#news'}
-                        aria-hidden={isDup || undefined}
-                        tabIndex={isDup ? -1 : undefined}
-                        className="inline-flex items-center gap-gutter-sm font-body text-body-sm text-light-on-primary hover:text-light-inverse-primary underline-offset-4 hover:underline transition-colors duration-state-change whitespace-nowrap"
-                      >
-                        <span className="font-label text-label-sm text-light-inverse-primary uppercase">
-                          {formatIsoShortRange(item.startDate, item.endDate)}
-                        </span>
-                        <span>{item.text}</span>
-                      </Link>
-                      <span className="text-light-inverse-primary/60" aria-hidden="true">
-                        •
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setTickerPaused((prev) => !prev)}
-            aria-pressed={tickerPaused}
-            aria-label={tickerPaused ? 'Resume announcements ticker' : 'Pause announcements ticker'}
-            className="shrink-0 inline-flex items-center gap-1 px-gutter-sm py-1 rounded-sm border border-light-on-primary/35 bg-pine-overlay/60 text-light-on-primary hover:bg-pine-overlay font-label text-label-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-light-inverse-primary"
-          >
-            <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-              {tickerPaused ? 'play_arrow' : 'pause'}
-            </span>
-            <span className="hidden sm:inline">{tickerPaused ? 'Play' : 'Pause'}</span>
-          </button>
-        </div>
-      </div>
+      <AnnouncementTicker announcements={announcements} onSelectAnnouncement={handleOpenAnnouncement} />
+
+      <NewsArticleModal article={selectedAnnouncement} onClose={() => setSelectedAnnouncement(null)} />
     </>
   );
 }

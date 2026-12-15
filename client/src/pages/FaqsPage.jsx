@@ -117,7 +117,7 @@ export default function FaqsPage() {
 
           {/* Bottom CTA */}
           <div className="flex justify-center mt-gutter-xl">
-            <Button variant="primary" to="/#contact" className="gap-gutter-sm px-gutter-xl py-gutter-md text-label-lg">
+            <Button variant="primary" to="/contact" className="gap-gutter-sm px-gutter-xl py-gutter-md text-label-lg">
               <span>Still have questions? Contact Us</span>
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                 arrow_forward

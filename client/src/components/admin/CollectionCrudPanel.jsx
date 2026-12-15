@@ -8,7 +8,7 @@ import {
 } from '../../services/adminService';
 import Button from '../common/Button';
 import AdminFieldInput from './AdminFieldInput';
-import { buildInitialFormState, hasPermission } from './adminSchemas';
+import { buildCollectionPayload, buildInitialFormState, hasPermission, readCollectionFormValues } from './adminSchemas';
 
 export default function CollectionCrudPanel({ collection, user }) {
   const [items, setItems] = useState([]);
@@ -16,6 +16,8 @@ export default function CollectionCrudPanel({ collection, user }) {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [editingId, setEditingId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState('');
   const [formData, setFormData] = useState(() => buildInitialFormState(collection.fields));
 
   const permPrefix =
@@ -57,13 +59,7 @@ export default function CollectionCrudPanel({ collection, user }) {
 
   function handleStartEdit(item) {
     setEditingId(item.id);
-    const populated = buildInitialFormState(collection.fields);
-    for (const field of collection.fields) {
-      if (item[field.name] !== undefined) {
-        populated[field.name] = item[field.name];
-      }
-    }
-    setFormData(populated);
+    setFormData(readCollectionFormValues(collection.fields, item));
     setStatus('');
   }
 
@@ -72,11 +68,12 @@ export default function CollectionCrudPanel({ collection, user }) {
     setError('');
     setStatus('');
     try {
+      const payload = buildCollectionPayload(collection.fields, formData);
       if (editingId) {
-        await updateAdminItem(collection.key, editingId, formData);
+        await updateAdminItem(collection.key, editingId, payload);
         setStatus(`Updated "${formData[collection.titleField] || editingId}".`);
       } else {
-        await createAdminItem(collection.key, formData);
+        await createAdminItem(collection.key, payload);
         setStatus(`Created "${formData[collection.titleField] || 'entry'}".`);
       }
       setEditingId(null);
@@ -101,6 +98,7 @@ export default function CollectionCrudPanel({ collection, user }) {
     setError('');
     try {
       await deleteAdminItem(collection.key, item.id);
+      setConfirmDeleteId('');
       setStatus(`Deleted "${item[collection.titleField] || item.id}".`);
       await refreshItems();
     } catch (err) {
@@ -108,12 +106,34 @@ export default function CollectionCrudPanel({ collection, user }) {
     }
   }
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visibleItems = normalizedQuery
+    ? items.filter(
+        (item) =>
+          String(item[collection.titleField] || '')
+            .toLowerCase()
+            .includes(normalizedQuery) ||
+          String(item[collection.subtitleField] || '')
+            .toLowerCase()
+            .includes(normalizedQuery),
+      )
+    : items;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-gutter-lg">
       <div className="lg:col-span-3 space-y-gutter-sm">
-        <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-          {collection.label} ({items.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+            {collection.label} ({visibleItems.length})
+          </h2>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={`Search ${collection.label.toLowerCase()}...`}
+            className="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-3 py-1 font-body text-body-sm"
+          />
+        </div>
         {error && (
           <p role="alert" className="font-body text-body-sm text-red-600 dark:text-red-400">
             {error}
@@ -128,13 +148,13 @@ export default function CollectionCrudPanel({ collection, user }) {
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Loading {collection.label.toLowerCase()}...
           </p>
-        ) : items.length === 0 ? (
+        ) : visibleItems.length === 0 ? (
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             No records found.
           </p>
         ) : (
           <ul className="space-y-gutter-sm">
-            {items.map((item) => {
+            {visibleItems.map((item) => {
               const itemPerm =
                 collection.key === 'gallery-media' && item.mediaType === 'video' ? 'videos' : collection.permPrefix;
               const allowEdit = hasPermission(user, `${itemPerm}.edit`);
@@ -172,15 +192,33 @@ export default function CollectionCrudPanel({ collection, user }) {
                         {item.isVisible === false ? 'Show' : 'Hide'}
                       </Button>
                     )}
-                    {allowDelete && (
-                      <Button
-                        variant="surface"
-                        onClick={() => handleDelete(item)}
-                        className="px-3 py-1 text-label-sm text-red-600 dark:text-red-400"
-                      >
-                        Delete
-                      </Button>
-                    )}
+                    {allowDelete &&
+                      (confirmDeleteId === item.id ? (
+                        <div className="flex gap-1">
+                          <Button
+                            variant="surface"
+                            onClick={() => handleDelete(item)}
+                            className="px-3 py-1 text-label-sm text-red-600 dark:text-red-400"
+                          >
+                            Confirm Delete
+                          </Button>
+                          <Button
+                            variant="surface"
+                            onClick={() => setConfirmDeleteId('')}
+                            className="px-2 py-1 text-label-sm"
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="surface"
+                          onClick={() => setConfirmDeleteId(item.id)}
+                          className="px-3 py-1 text-label-sm text-red-600 dark:text-red-400"
+                        >
+                          Delete
+                        </Button>
+                      ))}
                   </div>
                 </li>
               );

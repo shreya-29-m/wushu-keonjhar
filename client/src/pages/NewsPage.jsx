@@ -1,14 +1,40 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import NewsCard from '../components/cards/NewsCard';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
 import SubpageBreadcrumb from '../components/layout/SubpageBreadcrumb';
+import NewsArticleModal from '../components/news/NewsArticleModal';
 import useAsyncData from '../hooks/useAsyncData';
 import { getLatestNews, getNews, getNewsFilters } from '../services/newsService';
 
 export default function NewsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [activeMonth, setActiveMonth] = useState('all');
+  const articleParam = searchParams.get('article') || '';
+
+  const loadAllNews = useCallback(() => getNews(), []);
+  const { data: allNews } = useAsyncData(loadAllNews, []);
+
+  const selectedArticle = useMemo(() => {
+    if (!articleParam) return null;
+    return allNews.find((item) => item.id === articleParam) || null;
+  }, [allNews, articleParam]);
+
+  function handleOpenArticle(article) {
+    const next = new URLSearchParams(searchParams);
+    next.set('article', article.id);
+    setSearchParams(next, { replace: true });
+  }
+
+  function handleCloseArticle() {
+    if (searchParams.has('article')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('article');
+      setSearchParams(next, { replace: true });
+    }
+  }
 
   const loadFilters = useCallback(() => getNewsFilters(), []);
   const { data: filters } = useAsyncData(loadFilters, { categories: [], dateFilters: [] });
@@ -110,7 +136,7 @@ export default function NewsPage() {
             ) : (
               <div className="flex flex-col gap-gutter-md">
                 {dateNews.map((item) => (
-                  <NewsCard key={item.id} item={item} variant="date-row" />
+                  <NewsCard key={item.id} item={item} variant="date-row" onSelect={handleOpenArticle} />
                 ))}
               </div>
             )}
@@ -129,7 +155,7 @@ export default function NewsPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
               {latestNews.map((item) => (
-                <NewsCard key={item.id} item={item} variant="grid" />
+                <NewsCard key={item.id} item={item} variant="grid" onSelect={handleOpenArticle} />
               ))}
             </div>
           </div>
@@ -147,6 +173,8 @@ export default function NewsPage() {
           )}
         </div>
       </section>
+
+      <NewsArticleModal article={selectedArticle} onClose={handleCloseArticle} />
     </div>
   );
 }

@@ -18,6 +18,7 @@ const memberSchema = new Schema(
     assignedDojo: { type: String, default: null },
     shortBio: { type: String, required: true, trim: true, maxlength: 500 },
     profilePhoto: { type: String, required: true, trim: true },
+    profilePhotoAlt: { type: String, default: '', trim: true, maxlength: 160 },
     isCertifiedCoach: { type: Boolean, default: false },
     isVisible: { type: Boolean, default: true },
   },

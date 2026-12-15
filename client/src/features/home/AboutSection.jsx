@@ -31,7 +31,7 @@ export default function AboutSection() {
               <div className="aspect-[4/3] w-full overflow-hidden">
                 <SiteImage
                   src={aboutWushu.sidePhoto}
-                  alt={aboutWushu.sidePhotoAlt}
+                  alt={aboutWushu.sidePhotoAlt || aboutWushu.sectionHeading}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -124,6 +124,13 @@ export default function AboutSection() {
                 );
               })}
             </div>
+
+            <Button variant="surface" to="/about" className="gap-gutter-sm px-gutter-lg py-gutter-sm text-label-lg">
+              <span>Know More</span>
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                arrow_forward
+              </span>
+            </Button>
           </div>
 
           <div className="lg:col-span-6">
@@ -131,7 +138,7 @@ export default function AboutSection() {
               <div className="aspect-[4/3] w-full overflow-hidden">
                 <SiteImage
                   src={aboutAssociation.sidePhoto}
-                  alt={aboutAssociation.sidePhotoAlt}
+                  alt={aboutAssociation.sidePhotoAlt || aboutAssociation.sectionHeading}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -171,7 +178,7 @@ export default function AboutSection() {
                   {item.testimonial}
                 </p>
                 <footer className="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary">
-                  {item.personDisplayName} · {item.roleDisplay}
+                  {item.personDisplayName} · {item.roleDisplay || item.role}
                 </footer>
               </blockquote>
             ))}

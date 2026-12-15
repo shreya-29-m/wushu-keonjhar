@@ -96,7 +96,7 @@ export default function AchievementsPage() {
                   <div className="aspect-[4/3] w-full overflow-hidden bg-light-surface-container dark:bg-dark-surface-container">
                     <SiteImage
                       src={item.athletePhoto}
-                      alt={item.athleteAlt}
+                      alt={item.athleteAlt || item.athleteName}
                       className="w-full h-full object-cover object-top"
                     />
                   </div>

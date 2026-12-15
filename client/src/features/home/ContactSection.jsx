@@ -1,18 +1,27 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { getInquiryTopics, submitInquiry } from '../../services/contactService';
 import { getContactOffice } from '../../services/siteConfigService';
 import Button from '../../components/common/Button';
 import SiteImage from '../../components/common/SiteImage';
+import DojoFeaturedForm from '../../components/contact/DojoFeaturedForm';
 import HeadquartersCard from './HeadquartersCard';
 
 export default function ContactSection() {
+  const [searchParams] = useSearchParams();
+  const dojoParam = searchParams.get('dojo') || '';
+  const topicParam = searchParams.get('topic') || '';
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [topic, setTopic] = useState('');
-  const [message, setMessage] = useState('');
+  const [topicDraft, setTopicDraft] = useState(null);
+  const [messageDraft, setMessageDraft] = useState(null);
   const [consent, setConsent] = useState(false);
+
+  const topic = topicDraft ?? (topicParam || (dojoParam ? 'admission-camp' : ''));
+  const message = messageDraft ?? (dojoParam ? `Inquiry regarding ${dojoParam}: ` : '');
   const [mapModalOpen, setMapModalOpen] = useState(false);
   const [errors, setErrors] = useState({});
   const [contactStatus, setContactStatus] = useState('');
@@ -84,8 +93,8 @@ export default function ContactSection() {
       setName('');
       setEmail('');
       setPhone('');
-      setTopic('');
-      setMessage('');
+      setTopicDraft('');
+      setMessageDraft('');
       setConsent(false);
     }
   }
@@ -125,148 +134,190 @@ export default function ContactSection() {
               {office.formTitle}
             </h3>
 
-            <div className="w-full">
-              <input
-                type="text"
-                required
-                maxLength={80}
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setErrors((prev) => ({ ...prev, name: '' }));
-                }}
-                placeholder="Full Name *"
-                aria-label="Full Name"
-                aria-invalid={!!errors.name}
-                className={inputClass}
-              />
-              {errors.name && <p className={errorClass}>{errors.name}</p>}
-            </div>
-
-            <div className="w-full">
-              <input
-                type="email"
-                required
-                maxLength={120}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setErrors((prev) => ({ ...prev, email: '' }));
-                }}
-                placeholder="Email Address *"
-                aria-label="Email Address"
-                aria-invalid={!!errors.email}
-                className={inputClass}
-              />
-              {errors.email && <p className={errorClass}>{errors.email}</p>}
-            </div>
-
-            <div className="w-full">
-              <input
-                type="tel"
-                inputMode="tel"
-                maxLength={15}
-                value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  setErrors((prev) => ({ ...prev, phone: '' }));
-                }}
-                placeholder="Phone Number (+91, optional)"
-                aria-label="Phone Number"
-                aria-invalid={!!errors.phone}
-                className={inputClass}
-              />
-              {errors.phone && <p className={errorClass}>{errors.phone}</p>}
-            </div>
-
-            <p className="w-full text-left font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {office.contactHint}
-            </p>
-
-            <div className="w-full">
-              <select
-                required
-                value={topic}
-                onChange={(e) => {
-                  setTopic(e.target.value);
-                  setErrors((prev) => ({ ...prev, topic: '' }));
-                }}
-                aria-label="Select Inquiry Topic"
-                aria-invalid={!!errors.topic}
-                className={`${inputClass} pl-gutter-md pr-10`}
-              >
-                <option value="">Select Inquiry Topic *</option>
-                {topics.map((item) => (
-                  <option key={item.id} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-              {errors.topic && <p className={errorClass}>{errors.topic}</p>}
-            </div>
-
-            <div className="w-full">
-              <textarea
-                rows={3}
-                required
-                minLength={10}
-                maxLength={1000}
-                value={message}
-                onChange={(e) => {
-                  setMessage(e.target.value);
-                  setErrors((prev) => ({ ...prev, message: '' }));
-                }}
-                placeholder="Your inquiry (10–1000 characters) *"
-                aria-label="Your inquiry"
-                aria-invalid={!!errors.message}
-                className={inputClass}
-              />
-              {errors.message && <p className={errorClass}>{errors.message}</p>}
-              <p className="text-right font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {message.length}/1000
+            {dojoParam && (
+              <p className="w-full rounded-sm bg-light-surface-container dark:bg-dark-surface-container px-gutter-md py-gutter-xs font-label text-label-md text-light-primary dark:text-dark-primary border border-light-outline-variant dark:border-dark-outline-variant">
+                Pre-filled inquiry for: {dojoParam}
               </p>
-            </div>
+            )}
 
-            <div className="w-full text-left">
-              <label
-                htmlFor="contact-consent"
-                className="flex items-start gap-2.5 cursor-pointer font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-              >
-                <input
-                  id="contact-consent"
-                  type="checkbox"
-                  required
-                  checked={consent}
-                  onChange={(e) => {
-                    setConsent(e.target.checked);
-                    setErrors((prev) => ({ ...prev, consent: '' }));
-                  }}
-                  aria-invalid={!!errors.consent}
-                  className="mt-0.5 h-4 w-4 rounded border-light-outline-variant dark:border-dark-outline-variant text-light-primary focus:ring-light-primary shrink-0"
+            {topic === 'get-dojo-featured' ? (
+              <>
+                <div className="w-full">
+                  <select
+                    required
+                    value={topic}
+                    onChange={(e) => {
+                      setTopicDraft(e.target.value);
+                      setErrors((prev) => ({ ...prev, topic: '' }));
+                    }}
+                    aria-label="Select Inquiry Topic"
+                    aria-invalid={!!errors.topic}
+                    className={`${inputClass} pl-gutter-md pr-10`}
+                  >
+                    <option value="">Select Inquiry Topic *</option>
+                    {topics.map((item) => (
+                      <option key={item.id} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <DojoFeaturedForm
+                  initialName={name}
+                  initialEmail={email}
+                  inputClass={inputClass}
+                  errorClass={errorClass}
                 />
-                <span>I agree to be contacted by Keonjhar District Wushu Association regarding my inquiry. *</span>
-              </label>
-              {errors.consent && <p className={errorClass}>{errors.consent}</p>}
-            </div>
+              </>
+            ) : (
+              <>
+                <div className="w-full">
+                  <input
+                    type="text"
+                    required
+                    maxLength={80}
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setErrors((prev) => ({ ...prev, name: '' }));
+                    }}
+                    placeholder="Full Name *"
+                    aria-label="Full Name"
+                    aria-invalid={!!errors.name}
+                    className={inputClass}
+                  />
+                  {errors.name && <p className={errorClass}>{errors.name}</p>}
+                </div>
 
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={submitting}
-              className="px-gutter-lg py-gutter-sm text-label-lg"
-            >
-              <span>{submitting ? 'Sending...' : office.submitButtonText}</span>
-            </Button>
+                <div className="w-full">
+                  <input
+                    type="email"
+                    required
+                    maxLength={120}
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setErrors((prev) => ({ ...prev, email: '' }));
+                    }}
+                    placeholder="Email Address *"
+                    aria-label="Email Address"
+                    aria-invalid={!!errors.email}
+                    className={inputClass}
+                  />
+                  {errors.email && <p className={errorClass}>{errors.email}</p>}
+                </div>
 
-            {contactStatus && (
-              <p
-                role="status"
-                className={
-                  contactIsError ? errorClass : 'font-body text-body-sm text-light-secondary dark:text-dark-secondary'
-                }
-              >
-                {contactStatus}
-              </p>
+                <div className="w-full">
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    maxLength={15}
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      setErrors((prev) => ({ ...prev, phone: '' }));
+                    }}
+                    placeholder="Phone Number (+91, optional)"
+                    aria-label="Phone Number"
+                    aria-invalid={!!errors.phone}
+                    className={inputClass}
+                  />
+                  {errors.phone && <p className={errorClass}>{errors.phone}</p>}
+                </div>
+
+                <p className="w-full text-left font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {office.contactHint}
+                </p>
+
+                <div className="w-full">
+                  <select
+                    required
+                    value={topic}
+                    onChange={(e) => {
+                      setTopicDraft(e.target.value);
+                      setErrors((prev) => ({ ...prev, topic: '' }));
+                    }}
+                    aria-label="Select Inquiry Topic"
+                    aria-invalid={!!errors.topic}
+                    className={`${inputClass} pl-gutter-md pr-10`}
+                  >
+                    <option value="">Select Inquiry Topic *</option>
+                    {topics.map((item) => (
+                      <option key={item.id} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.topic && <p className={errorClass}>{errors.topic}</p>}
+                </div>
+
+                <div className="w-full">
+                  <textarea
+                    rows={3}
+                    required
+                    minLength={10}
+                    maxLength={1000}
+                    value={message}
+                    onChange={(e) => {
+                      setMessageDraft(e.target.value);
+                      setErrors((prev) => ({ ...prev, message: '' }));
+                    }}
+                    placeholder="Your inquiry (10–1000 characters) *"
+                    aria-label="Your inquiry"
+                    aria-invalid={!!errors.message}
+                    className={inputClass}
+                  />
+                  {errors.message && <p className={errorClass}>{errors.message}</p>}
+                  <p className="text-right font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {message.length}/1000
+                  </p>
+                </div>
+
+                <div className="w-full text-left">
+                  <label
+                    htmlFor="contact-consent"
+                    className="flex items-start gap-2.5 cursor-pointer font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                  >
+                    <input
+                      id="contact-consent"
+                      type="checkbox"
+                      required
+                      checked={consent}
+                      onChange={(e) => {
+                        setConsent(e.target.checked);
+                        setErrors((prev) => ({ ...prev, consent: '' }));
+                      }}
+                      aria-invalid={!!errors.consent}
+                      className="mt-0.5 h-4 w-4 rounded border-light-outline-variant dark:border-dark-outline-variant text-light-primary focus:ring-light-primary shrink-0"
+                    />
+                    <span>I agree to be contacted by Keonjhar District Wushu Association regarding my inquiry. *</span>
+                  </label>
+                  {errors.consent && <p className={errorClass}>{errors.consent}</p>}
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={submitting}
+                  className="px-gutter-lg py-gutter-sm text-label-lg"
+                >
+                  <span>{submitting ? 'Sending...' : office.submitButtonText}</span>
+                </Button>
+
+                {contactStatus && (
+                  <p
+                    role="status"
+                    className={
+                      contactIsError
+                        ? errorClass
+                        : 'font-body text-body-sm text-light-secondary dark:text-dark-secondary'
+                    }
+                  >
+                    {contactStatus}
+                  </p>
+                )}
+              </>
             )}
           </form>
         </div>

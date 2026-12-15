@@ -1,15 +1,23 @@
-import { LEADERSHIP_SECTION_CONFIG, MEMBER_ROLES, MEMBERS } from '../data/membersData';
+import { LEADERSHIP_SECTION_CONFIG, MEMBERS } from '../data/membersData';
 import { fetchWithFallback } from '../lib/api';
+import { collectOrderedUnique } from '../utils/filterUtils';
 
-export async function getMemberRoles() {
-  return MEMBER_ROLES;
+const PREFERRED_MEMBER_ROLES = ['Executive Board', 'Head Coaches', 'Referees & Judges'];
+
+export async function getMemberRoles(options = {}) {
+  const members = await getMembers({}, options);
+  return ['All Members', ...collectOrderedUnique(members, (m) => m?.roleCategory, PREFERRED_MEMBER_ROLES)];
 }
 
-export async function getMembers({ roleCategory = 'All Members' } = {}) {
+export async function getMembers({ roleCategory = 'All Members' } = {}, options = {}) {
   const qs = roleCategory !== 'All Members' ? `?roleCategory=${encodeURIComponent(roleCategory)}` : '';
-  const payload = await fetchWithFallback(`/public/members${qs}`, () => ({
-    items: roleCategory === 'All Members' ? MEMBERS : MEMBERS.filter((m) => m.roleCategory === roleCategory),
-  }));
+  const payload = await fetchWithFallback(
+    `/public/members${qs}`,
+    () => ({
+      items: roleCategory === 'All Members' ? MEMBERS : MEMBERS.filter((m) => m.roleCategory === roleCategory),
+    }),
+    options,
+  );
   return payload?.items || [];
 }
 
@@ -34,12 +42,21 @@ function buildLocalHierarchy() {
   };
 }
 
-export async function getLeadershipHierarchy() {
-  const payload = await fetchWithFallback('/public/members', () => ({ hierarchy: buildLocalHierarchy() }));
+export async function getLeadershipHierarchy(options = {}) {
+  const payload = await fetchWithFallback('/public/members', () => ({ hierarchy: buildLocalHierarchy() }), options);
   if (payload?.hierarchy) {
+    const serverConfig =
+      payload.hierarchy.config && typeof payload.hierarchy.config === 'object' ? payload.hierarchy.config : {};
     return {
-      config: LEADERSHIP_SECTION_CONFIG,
       ...payload.hierarchy,
+      config: {
+        ...LEADERSHIP_SECTION_CONFIG,
+        heading: serverConfig.heading || LEADERSHIP_SECTION_CONFIG.heading,
+        subtitle: serverConfig.subtitle ?? LEADERSHIP_SECTION_CONFIG.subtitle,
+        backgroundPhoto: serverConfig.backgroundPhoto || LEADERSHIP_SECTION_CONFIG.backgroundPhoto,
+        ctaText: serverConfig.ctaText || LEADERSHIP_SECTION_CONFIG.ctaText,
+        ctaTo: LEADERSHIP_SECTION_CONFIG.ctaTo,
+      },
     };
   }
   return buildLocalHierarchy();

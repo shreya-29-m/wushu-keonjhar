@@ -36,7 +36,7 @@ export default function AchievementsSection() {
               <div className="aspect-[4/3] w-full overflow-hidden bg-light-surface-container dark:bg-dark-surface-container">
                 <SiteImage
                   src={item.athletePhoto}
-                  alt={item.athleteAlt}
+                  alt={item.athleteAlt || item.athleteName}
                   className="w-full h-full object-cover object-top"
                 />
               </div>
@@ -85,6 +85,16 @@ export default function AchievementsSection() {
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               chevron_right
+            </span>
+          </Button>
+          <Button
+            variant="surface"
+            to="/achievements"
+            className="gap-gutter-sm px-gutter-lg py-gutter-sm text-label-lg"
+          >
+            <span>Explore Achievements</span>
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+              arrow_forward
             </span>
           </Button>
         </div>

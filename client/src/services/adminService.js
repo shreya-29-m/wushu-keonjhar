@@ -116,3 +116,113 @@ export async function deleteAdminMessage(id, options = {}) {
     ...authOptions(options),
   });
 }
+
+export async function listAdminDojoRequests(options = {}) {
+  return apiRequest('/admin/dojo-requests', authOptions(options));
+}
+
+export async function updateAdminDojoRequest(id, payload, options = {}) {
+  return apiRequest(`/admin/dojo-requests/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: payload,
+    ...authOptions(options),
+  });
+}
+
+export async function reviewAdminDojoRequest(id, { status, adminNotes = '' }, options = {}) {
+  return apiRequest(`/admin/dojo-requests/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: { status, adminNotes },
+    ...authOptions(options),
+  });
+}
+
+export async function publishAdminDojoRequest(id, options = {}) {
+  return apiRequest(`/admin/dojo-requests/${encodeURIComponent(id)}/publish`, {
+    method: 'POST',
+    ...authOptions(options),
+  });
+}
+
+export async function deleteAdminDojoRequest(id, options = {}) {
+  return apiRequest(`/admin/dojo-requests/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    ...authOptions(options),
+  });
+}
+
+export async function recoverPlatformAdminPassword({ email, recoveryKey, newPassword }, options = {}) {
+  return apiRequest('/auth/platform-recovery', {
+    method: 'POST',
+    body: { email, recoveryKey, newPassword },
+    ...options,
+  });
+}
+
+export async function listAdminUsers(options = {}) {
+  return apiRequest('/admin/users', authOptions(options));
+}
+
+export async function createAdminUser(payload, options = {}) {
+  return apiRequest('/admin/users', { method: 'POST', body: payload, ...authOptions(options) });
+}
+
+export async function updateAdminUser(id, payload, options = {}) {
+  return apiRequest(`/admin/users/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: payload,
+    ...authOptions(options),
+  });
+}
+
+export async function toggleAdminUserActive(id, isActive, options = {}) {
+  return apiRequest(`/admin/users/${encodeURIComponent(id)}/visibility`, {
+    method: 'PATCH',
+    body: { isActive },
+    ...authOptions(options),
+  });
+}
+
+export async function adminResetUserPassword(id, newPassword, options = {}) {
+  return apiRequest(`/admin/users/${encodeURIComponent(id)}/reset-password`, {
+    method: 'POST',
+    body: { newPassword },
+    ...authOptions(options),
+  });
+}
+
+export async function deleteAdminUser(id, options = {}) {
+  return apiRequest(`/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE', ...authOptions(options) });
+}
+
+export async function listAdminRoles(options = {}) {
+  return apiRequest('/admin/roles', authOptions(options));
+}
+
+export async function createAdminRole(payload, options = {}) {
+  return apiRequest('/admin/roles', { method: 'POST', body: payload, ...authOptions(options) });
+}
+
+export async function updateAdminRole(id, payload, options = {}) {
+  return apiRequest(`/admin/roles/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: payload,
+    ...authOptions(options),
+  });
+}
+
+export async function deleteAdminRole(id, options = {}) {
+  return apiRequest(`/admin/roles/${encodeURIComponent(id)}`, { method: 'DELETE', ...authOptions(options) });
+}
+
+export async function getCloudinaryStatus(options = {}) {
+  return apiRequest('/admin/media/cloudinary-status', authOptions(options));
+}
+
+export async function uploadAdminPhoto({ dataUrl, fileName, purpose = 'gallery', folder = '' }, options = {}) {
+  return apiRequest('/admin/media/upload-photo', {
+    method: 'POST',
+    body: { dataUrl, fileName, purpose, folder },
+    ...authOptions(options),
+  });
+}

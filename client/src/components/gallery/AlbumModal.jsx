@@ -82,7 +82,7 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
               <>
                 <SiteImage
                   src={activeItem.mediaUrl}
-                  alt={activeItem.title}
+                  alt={activeItem.altText || activeItem.title}
                   priority
                   className="w-full h-full object-cover"
                 />

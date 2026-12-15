@@ -26,7 +26,7 @@ Every item in the left menu of the admin panel opens one screen listed in the ta
 
 | Admin screen | Changes which visitor page | Type | Word |
 |---|---|---|---|
-| Branding | Top-left association title on every page and the association heading in the Footer | One | branding |
+| Branding | Top-left association logo, association title on every page, Footer emblem/heading, and Admin Login emblem | One | branding |
 | Navbar | Top menu bar, More dropdown menu, mobile menu, and Footer Quick Links on every page | Navbar | navbar |
 | Footer | Bottom Footer short intro and copyright line on every page | One | footer |
 | Hero Banner | Top Hero section on the Home page | One | hero |
@@ -45,7 +45,7 @@ Every item in the left menu of the admin panel opens one screen listed in the ta
 | FAQs | FAQs page and the FAQ preview accordion on the Home page | Many | faqs |
 | Contact Details | Contact page, the Contact section on the Home page, and the Footer contact details | One | contact |
 | Contact Messages | Visitor inquiry form on the Contact page and the Home page | Sent by visitors | messages |
-| Site Settings | Association logo, overall look, Supported By strip toggle, and Home card counts | Settings | settings |
+| Site Settings | Supported By strip toggle, Sponsors Strip heading, and Home card counts | Settings | settings |
 | Users | Admin panel only (not shown on the visitor website) (?) | Account | users |
 | Roles | Admin panel only (not shown on the visitor website) (?) | Account | roles |
 | My Account | Admin panel only — login, logout, and change own password (not shown on the visitor website) | Account | — (self-service) |
@@ -69,7 +69,7 @@ Every item in the left menu of the admin panel opens one screen listed in the ta
   - **Navigation helpers and filter buttons:** Page breadcrumbs (like Home / News), search boxes, filter buttons (All Dates, All Events, All Ages, All Topics), quick-jump buttons, and the bottom "Still have questions? Contact Us" button on the FAQs page stay fixed in code because they are page navigation controls.
   - **Contact form questions and topic list:** The inquiry form labels and topic choices (Get Your Dojo Featured, Dojo Admission & Introductory Session, District Championship & Sanda Camp, Coaching & Officiating Certification, Sponsorship & School Outreach, General Inquiry) stay fixed in code so incoming inquiries stay consistent and clearly grouped.
   - **Browser tools and fallback screens:** The light/dark theme button, Share button and "Page link ready to share" notice, Announcements bar Pause/Play button, loading message while pages open, the Keonjhar district map outline shape (pin positions marked ?), and the "Page Not Found" screen stay fixed in code because they are built-in website controls.
-  - **Static wrapper labels:** Fixed section titles like "Quick Links", "Contact Office", "Supported By:", and "Association Leadership Tree" stay fixed in code unless the team asks to make them editable (?).
+  - **Static wrapper labels:** Fixed section titles like "Quick Links", "Contact Office", and "Association Leadership Tree" stay fixed in code unless the team asks to make them editable (?). (Note: "Supported By:" heading above the Sponsors strip is editable under Site Settings.)
 
 ---
 
@@ -83,7 +83,7 @@ Every item in the left menu of the admin panel opens one screen listed in the ta
 Branding, branding.
 
 #### 2. What the visitor sees
-The association name and subtitle next to the emblem in the top bar on every page, and the full association name at the start of the Footer. (The emblem image itself is changed only by the Platform Admin under Site Settings.)
+The association emblem, short name, and subtitle in the top bar on every page, plus the matching emblem and full association name in the Footer and on the Admin Login page. Updating the Association Logo in Branding updates every place that displays the emblem at once.
 
 ![Branding](screenshots/branding.png)
 
@@ -91,9 +91,11 @@ The association name and subtitle next to the emblem in the top bar on every pag
 One.
 
 #### 4. Fields
-- Association Short Name: short text, required, max 40 characters. Example: "Keonjhar Wushu".
-- Association Subtitle: short text, required, max 50 characters. Example: "District Association".
-- Association Full Name: short text, required, max 100 characters. Example: "Keonjhar District Wushu Association".
+- Association Logo: image, required, 1 image. Example: Keonjhar District Wushu Association circular crest.
+- Association Logo Alt Text: short text, optional, max 160 characters. Example: "Keonjhar District Wushu Association official crest".
+- Association Short Name: short text, required, max 60 characters. Example: "Keonjhar Wushu".
+- Association Subtitle: short text, required, max 60 characters. Example: "District Association".
+- Association Full Name: short text, required, max 120 characters. Example: "Keonjhar District Wushu Association".
 
 #### 5. The list screen
 Not needed.
@@ -102,11 +104,11 @@ Not needed.
 Not needed.
 
 #### 7. Uploads
-None. (The Association Logo image is uploaded only in Site Settings by the Platform Admin.)
+- Association Logo: stored on Cloudinary (PNG, SVG, WebP, or JPG, max 2 MB).
 
 #### 8. Checks when saving
-- All three fields are required and cannot be blank.
-- If a name goes past its limit, the form stops saving and shows "Must be 40 characters or fewer", "Must be 50 characters or fewer", or "Must be 100 characters or fewer".
+- Association Short Name, Association Subtitle, and Association Full Name cannot be blank.
+- If a name goes past its limit, the form stops saving and shows "Must be 60 characters or fewer" or "Must be 120 characters or fewer".
 
 #### 9. Hide/Show and Delete
 Not needed.
@@ -176,8 +178,8 @@ The bottom footer shown on every page. The Footer reads the office address, offi
 One.
 
 #### 4. Fields
-- Short Intro: long text, required, max 240 characters. Example: "Dedicated to grassroots martial arts development, certified coaching, and fair play across Keonjhar District."
-- Copyright Line: short text, required, max 160 characters. Example: "© 2026 Keonjhar District Wushu Association. Affiliated to Odisha State Wushu Association."
+- Short Intro: long text, required, max 400 characters. Example: "Dedicated to grassroots martial arts development, certified coaching, and fair play across Keonjhar District."
+- Copyright Line: short text, required, max 200 characters. Example: "© 2026 Keonjhar District Wushu Association. Affiliated to Odisha State Wushu Association."
 
 #### 5. The list screen
 Not needed.
@@ -190,7 +192,7 @@ None.
 
 #### 8. Checks when saving
 - Short Intro and Copyright Line cannot be empty.
-- Going over the character limit shows "Short Intro max 240 characters" or "Copyright Line max 160 characters".
+- Going over the character limit shows "Short Intro max 400 characters" or "Copyright Line max 200 characters".
 
 #### 9. Hide/Show and Delete
 Not needed.
@@ -214,8 +216,8 @@ The large top banner on the Home page showing the background photo, main headlin
 One.
 
 #### 4. Fields
-- Main Headline: short text, required, max 100 characters. Example: "Discipline, Heritage & Martial Excellence".
-- Short Intro: long text, required, max 280 characters. Example: "Nurturing champions across Keonjhar District through traditional Taolu forms and competitive Sanda sparring. Affiliated with the Odisha State Wushu Association since 2008."
+- Main Headline: short text, required, max 160 characters. Example: "Discipline, Heritage & Martial Excellence".
+- Short Intro: long text, required, max 500 characters. Example: "Nurturing champions across Keonjhar District through traditional Taolu forms and competitive Sanda sparring. Affiliated with the Odisha State Wushu Association since 2008."
 - Background Photo: image, required, 1 image. Example: group of Keonjhar athletes performing Wushu forms.
 - Background Photo Alt Text: short text, required, max 150 characters. Example: "Keonjhar Wushu athletes performing synchronized Taolu forms".
 - First Button Text: short text, required, max 30 characters. Example: "Explore Events".
@@ -233,8 +235,8 @@ Not needed.
 - Background Photo: stored on Cloudinary. Allowed file types: JPG, PNG, WebP. Maximum file size: 5 MB (1 image). Requires Background Photo Alt Text for visitors using screen readers.
 
 #### 8. Checks when saving
-- All required text, photo, alt text, and button destination fields must be filled in.
-- A headline over 100 characters shows "Main Headline cannot exceed 100 characters".
+- All required text, photo, and button destination fields must be filled in.
+- A headline over 160 characters shows "Main Headline cannot exceed 160 characters".
 
 #### 9. Hide/Show and Delete
 Not needed.
@@ -395,21 +397,21 @@ The News page (both Date-Wise News and the top-3 Latest News cards), plus Latest
 Many.
 
 #### 4. Fields
-- Headline: short text, required, max 120 characters. Example: "Winter Camp Concludes".
+- Headline: short text, required, max 160 characters. Example: "Winter Camp Concludes".
 - Publish Date: date, required. Example: 2026-12-04.
-- Category: pick from another list (Facility, Training, Selection, Admissions, Announcement), required. Example: "Training".
+- Category: pick from another list (Facility, Training, Selection, Admissions, Championship, General), required. Example: "Training".
 - Where to Show (?): pick from another list (Live Update + News Page, Live Update Only, News Page Only), required (?). Example: "Live Update + News Page".
-- Short Summary: long text, required, max 400 characters. Example: "Over 140 junior athletes completed the seven-day morning intensive in Keonjhar Indoor Stadium."
-- Cover Photo: image, required, 1 image. Example: athletes practicing Wushu stances at winter camp.
-- Cover Photo Alt Text: short text, required, max 150 characters. Example: "Winter Taolu conditioning camp".
-- Action Button Text: short text, optional, max 30 characters. Example: "View Photos".
+- Short Summary: long text, required when shown on News Page (optional for Live Update Only), max 600 characters. Example: "Over 140 junior athletes completed the seven-day morning intensive in Keonjhar Indoor Stadium."
+- Cover Photo: image, optional (recommended when shown on News Page; not required for Live Update Only), 1 image. Example: athletes practicing Wushu stances at winter camp.
+- Cover Photo Alt Text: short text, optional (recommended whenever a Cover Photo is set), max 150 characters. Example: "Winter Taolu conditioning camp".
+- Action Button Text: short text, optional, max 50 characters. Example: "View Photos".
 - Action Button Destination: pick from another list (Dojos Page, Events Page, Gallery Page, Achievements Page, Contact Section), optional. Example: "Gallery Page".
 
 #### 5. The list screen
 Columns: Headline, Publish Date, Category, Where to Show, and Shown or Hidden. Search by Headline or summary. Filter by Category and Publish Month. 20 items on one page.
 
 #### 6. Order
-Newest Publish Date first. Admins can change order by changing the Publish Date.
+Newest Publish Date first. Admins can change order by changing the Publish Date. On the Announcements bar, only the newest 5 visible live updates appear so old announcements do not accumulate forever.
 
 #### 7. Uploads
 - Cover Photo: stored on Cloudinary. Allowed file types: JPG, PNG, WebP. Maximum file size: 5 MB (1 image). Requires Cover Photo Alt Text.
@@ -458,7 +460,7 @@ Many.
 Columns: Event Title, Event Type, Age Category, Start Date, Venue / Location, and Shown or Hidden. Search by title or venue. Filter by Event Type and Age Category. 20 items on one page.
 
 #### 6. Order
-Soonest Start Date first. Admins change order by changing Start Date.
+Soonest Start Date first. Admins change order by changing Start Date. The Home Upcoming Schedule displays ongoing or future events (end date or start date on or after today), falling back to recent events only if no upcoming dates are scheduled yet, while all visible events stay searchable on the Events page.
 
 #### 7. Uploads
 - Event Photo: stored on Cloudinary. Allowed file types: JPG, PNG, WebP. Maximum file size: 5 MB (1 image). Requires Event Photo Alt Text.
@@ -503,14 +505,15 @@ Many.
 - Dojo Photo Alt Text: short text, required, max 150 characters. Example: "Kalinga Nagar Central Dojo interior with mats and weapon racks".
 - Full Address: long text, required, max 250 characters. Example: "Keonjhar Indoor Stadium, Mining Road, Keonjhar 758001".
 - Nearby Landmark: short text, optional, max 100 characters. Example: "Opposite District Sports Office".
-- Short Map Label: short text, required, max 50 characters. Example: "Mining Road · Keonjhar".
+- Short Map Label: short text, required, max 80 characters. Example: "Mining Road · Keonjhar".
+- Display Order: number, optional, minimum 1 (headquarters uses 1 so it stays first). Example: 1.
 - Open question (?): whether map pin coordinates on the illustrated Home District Map stay fixed per town or become editable fields here.
 
 #### 5. The list screen
 Columns: Dojo Name, Town / Area, Head Coach, Training Styles, and Shown or Hidden. Search by name, coach, or address. Filter by Town / Area and Training Style. 20 items on one page.
 
 #### 6. Order
-Ordered in fixed directory order (district headquarters first, then other town centers).
+Ordered by Display Order (smallest number first, so district headquarters stays first, then other town centers alphabetically).
 
 #### 7. Uploads
 - Dojo Photo: stored on Cloudinary. Allowed file types: JPG, PNG, WebP. Maximum file size: 5 MB (1 image). Requires Dojo Photo Alt Text.
@@ -549,7 +552,7 @@ Many.
 Columns: Cover thumbnail, Album Name, computed Photos and Videos counts, and Shown or Hidden. Search by Album Name. 20 items on one page. No extra filters needed.
 
 #### 6. Order
-Newest albums first, or in the order created.
+Ordered in the order created (oldest album first across the 4-card strip).
 
 #### 7. Uploads
 - Album Cover Photo: stored on Cloudinary. Allowed file types: JPG, PNG, WebP. Maximum file size: 5 MB (1 image). Requires Album Cover Alt Text.
@@ -580,15 +583,15 @@ Photo cards in the Gallery page grid (when viewing All Media or Photos) and insi
 Many.
 
 #### 4. Fields
-- Album: pick from another list (Gallery Albums), required. Example: "District Championships".
-- Title: short text, required, max 100 characters. Example: "Opening Ceremony March-Past".
+- Assigned Albums: pick one or more albums from Gallery Albums, required. An uploaded photo can belong to multiple albums without duplicating the file in Cloudinary. Example: "District Championships, State Squad & Podiums".
+- Title: short text, required, max 160 characters. Example: "Opening Ceremony March-Past".
 - Capture Date: date, required. Example: 2026-02-14.
-- Short Caption: short text, optional, max 150 characters. Example: "17th District Championship · Keonjhar".
+- Short Caption: short text, optional, max 200 characters. Example: "17th District Championship · Keonjhar".
 - Photo: image, required, 1 image. Example: championship opening ceremony march-past photo.
-- Photo Alt Text: short text, required, max 150 characters. Example: "Wushu athletes performing synchronized form during opening ceremony".
+- Photo Alt Text: short text, optional, max 160 characters. Example: "Wushu athletes performing synchronized form during opening ceremony".
 
 #### 5. The list screen
-Columns: Thumbnail, Title, Album, Capture Date, and Shown or Hidden. Search by Title or Short Caption. Filter by Album. 24 items on one page.
+Columns: Thumbnail, Title, Assigned Albums, Capture Date, and Shown or Hidden. Search by Title or Short Caption. Filter by Album. 24 items on one page.
 
 #### 6. Order
 Newest Capture Date first. Admins change order by changing the Capture Date.
@@ -733,9 +736,11 @@ Top executive head first, followed by department leads and remaining directory m
 #### 8. Checks when saving
 - Required fields cannot be blank.
 - A member cannot select themselves under Reports To; doing so refuses saving and shows "A member cannot report to themselves."
+- Any Reporting loop (such as A reporting to B and B reporting back to A) is blocked with "Hierarchy loop detected: Reports To cannot form a cycle."
+- Only one Executive Board head can have Reports To empty so the Leadership Tree keeps a single top executive root.
 
 #### 9. Hide/Show and Delete
-New members start shown right away. Delete asks "Delete member '[Full Name]'? People reporting to this person and any dojo listing them as Head Coach will be unlinked." If deleted, subordinate members have Reports To cleared, and any linked dojo prompts the admin to pick a new Head Coach. If empty, the directory shows no cards.
+New members start shown right away. If the member is currently listed as Head Coach of a dojo, Delete is blocked with "This person is Head Coach of [Dojo Name]. Pick a new Head Coach first." Otherwise Delete asks "Delete member '[Full Name]'? Any subordinate members reporting to them will be unlinked." and clears Reports To on subordinate members cleanly. If empty, the directory shows no cards.
 
 #### 10. Permissions
 members.view, members.create, members.edit, members.hide, members.delete.
@@ -798,6 +803,7 @@ Many.
 - Question: short text, required, max 150 characters. Example: "What age groups can join Wushu training in Keonjhar?"
 - Answer: long text, required, max 1000 characters. Example: "Sub-junior athletes can start from age 6, with structured Junior (12–17) and Senior (18+) batches across both Taolu forms and Sanda sparring."
 - Open by Default: yes or no, optional. Example: Yes.
+- Display Order: number, optional, minimum 1. Example: 1.
 
 #### 5. The list screen
 Columns: Question, Topic, Open by Default (Yes / No), and Shown or Hidden. Search by Question or Answer text. Filter by Topic. 20 items on one page.
@@ -897,30 +903,27 @@ To stop one person from sending 100 messages in a minute, the server re-checks e
 
 ### 1. Admin accounts
 - **First Platform Admin account:** Created once directly on the server when setting up the site. There is no public sign-up page.
-- **Creating an admin account:** From the Users screen in the admin panel, the Platform Admin fills in Full Name, Email, Assigned Role(s), and an initial temporary password (shared securely with the new admin outside the website; or email setup link — ? in Part G).
+- **Creating an admin account:** From the Users screen in the admin panel, an admin with users.create fills in Full Name, Email, Assigned Role, and an initial temporary password (shared securely with the new admin outside the website).
 - **Editing, turning off, deleting, and password resets:**
-  - The Platform Admin can edit any other user's name, email, and assigned roles.
-  - Turning a user off disables their login right away without deleting their record.
-  - Unused non-Platform-Admin accounts can be deleted after a confirmation prompt.
-  - When another admin forgets their password, the Platform Admin sets a new temporary password for them from the Users screen so they can log back in and change it.
+  - Authorized admins with users.edit can edit lower-privilege non-Platform-Admin users' name, email, and assigned roles (never themselves, never anyone holding permissions they do not hold, and never Platform Admin).
+  - Turning a user off (users.hide) disables their login right away without deleting their record.
+  - Unused non-Platform-Admin accounts can be deleted (users.delete) after a confirmation prompt, subject to the same hierarchy rule.
+  - When a managed user forgets their password, an authorized manager (with users.edit) or the Platform Admin can issue a temporary password using the Reset Password button on that managed user's row. If the Platform Admin forgets their password, recovery runs through the dedicated server-side Platform Admin recovery process using the server-only recovery key.
 
 ### 2. Site settings (Settings, word: settings — Platform Admin only)
 Only the Platform Admin can see or change these global settings:
 
 | Setting | What it is | What it changes on the visitor website |
 |---|---|---|
-| Association Logo | Image | Changes the emblem shown next to the title in the top bar across every page |
 | Show Supported By / Sponsors Strip | Yes / No switch | Turns the entire Supported By logos strip on or off across the Home page and Members page |
 | Sponsors Strip Heading | Short text | Changes the heading text above the Supported By strip (default: "Supported By:") |
-| Theme and Colors | Theme setting | Controls the emerald and amber color palette and light/dark appearance |
-| Typography / Fonts | Font setting | Controls the website fonts across headings, body text, and numbers |
-| Layout & Spacing | Layout setting | Controls page section spacing and alignment rules |
 | Home Card Counts | 4 numbers | Controls how many items appear in Home previews (Latest News, Upcoming Events, Video Highlights, FAQs Preview) |
 
 ### 3. What only the Platform Admin can do
+- Marked by a separate server-controlled Platform Admin flag on the account (never a custom role name that admins can create or pick).
 - Holds every permission across the entire admin panel automatically.
-- Only person who can open and edit Site Settings (settings).
-- Only person whose account is fully protected: nobody else can edit, turn off, delete, or change the password of the Platform Admin account.
+- Only person who can open and edit Site Settings (settings) and perform Platform Admin server recovery.
+- Only person whose account is fully protected: nobody else can edit, turn off, delete, or reset the password of the Platform Admin account.
 
 ---
 
@@ -965,10 +968,10 @@ Shows every role in a table with:
 | Site Settings (settings) | Platform Admin only | Platform Admin only | Platform Admin only | — | — |
 
 ### 3. Users list screen
-Shows every admin panel user with: Full Name, Email, Assigned Role(s), Account Status (On or Off), and action buttons (Edit, Turn On/Off, Reset Password for Platform Admin, Delete).
+Shows every admin panel user with: Full Name, Email, Assigned Role(s), Account Status (Active or Disabled), and action buttons (Edit, Turn On/Off, Reset Password for managed non-Platform-Admin accounts, Delete).
 
 ### 4. Create or edit a user screen
-Fields: Full Name (required, max 80 characters), Email (required, unique), Initial Password (required when creating; optional reset when editing), and Assigned Role(s) picker (at least one role required).
+Fields: Full Name (required, max 80 characters), Email (required, unique), Initial Password (required when creating; hidden when editing because password resets use Reset Password), and Assigned Role / Permissions picker.
 
 ### 5. Turning a user off (users.hide)
 For Users, Hide/Show means turning a person's account Off or On. A user turned Off cannot log in and loses access immediately, while their account record stays saved cleanly without deleting anything.
@@ -978,20 +981,21 @@ For Users, Hide/Show means turning a person's account Off or On. A user turned O
 - **roles** (roles.view, roles.create, roles.edit, roles.delete ?): needed to view roles, create new custom roles, update permission checkboxes, and remove old unused roles. Roles do not need roles.hide because roles are either in use or deleted, never shown/hidden on the visitor site.
 
 ### 7. Safety limits
-1. **Protecting the Platform Admin account:** Edit, Turn Off, and Delete controls for the Platform Admin account never appear for other users, and the server also blocks any request from a non-Platform-Admin trying to change, disable, delete, or reset the Platform Admin account.
-2. **Hiding menus plus blocking direct web addresses:**
+1. **Protecting the Platform Admin account and server-only flag:** Platform Admin is a separate server-controlled account flag, never a custom role anyone can create or pick. Edit, Turn Off, Reset Password, and Delete controls for the Platform Admin account never appear for other users, and the server blocks any request from a non-Platform-Admin trying to change, disable, delete, or reset the Platform Admin account or create a Platform Admin role.
+2. **Blocking self-editing and tampering with stronger users:** A user can never change their own roles/permissions, disable their own account, or delete/reset themselves from the Users screen, and cannot edit, reset, disable, or delete any account that holds permissions they do not personally hold.
+3. **Hiding menus plus blocking direct web addresses:**
    - The left menu hides every screen a person does not have .view for, and hides any button (Create, Edit, Hide/Show, Delete) they do not have permission to press.
    - If someone types a restricted admin web address straight into the browser or sends a direct request to the server, the page shows Access Denied and the server rejects the request because permissions are checked again on every server call.
-3. **No giving away extra powers (?):** Nobody can assign a role or user permissions that they do not have themselves (see Part G Question 2).
+4. **No giving away extra powers:** Nobody can assign a role or user permissions that they do not have themselves.
 
 ---
 
 ## Part F. My account
 
-- **Login:** Email Address and Password fields. After repeated wrong passwords in a row (for example, 5 failed tries ?), login pauses temporarily for 15 minutes and always shows a general "Invalid email or password" message so nobody can guess valid emails.
-- **Logout and expiry:** Pressing Sign Out logs the user out right away and clears their session. If they forget to log out, their login expires automatically after 8 hours, sending them back to the login screen.
-- **Change my own password:** Every logged-in user can open Change Password from their account header and enter Current Password, New Password (minimum 8 characters ?), and Confirm New Password.
-- **Forgot password:** If a user forgets their password, they contact the Platform Admin, who sets a new temporary password from the Users screen so they can log in and change it right away (automated email reset link marked ? if wanted later).
+- **Login:** Email Address and Password fields. The server limits login requests to 10 attempts per 15 minutes per internet address (so one caller cannot brute-force passwords without locking out valid admins by email). The server checks the password before checking whether an account is disabled and shows a general "Invalid email or password" error when credentials fail so nobody can discover valid emails.
+- **Logout and expiry:** Pressing Sign Out logs the user out right away and clears their session. If they forget to log out, their login expires automatically after 8 hours, sending them back to the login screen. Disabled accounts are blocked immediately on the next API request because every request checks the account's active status.
+- **Change my own password:** Every logged-in user can open Change Password from their account header and enter Current Password, New Password (minimum 8 characters), and Confirm New Password.
+- **Forgot password:** Managed staff contact an authorized admin (with users.edit) or the Platform Admin to issue a temporary password via Reset Password. The Platform Admin recovers access through the server-side Platform Admin recovery endpoint using the environment-configured recovery key.
 - **After login:** Each person sees only the screens in the menu where they have .view, and inside each screen they see only the buttons for actions their role allows.
 
 ---
@@ -1001,7 +1005,7 @@ For Users, Hide/Show means turning a person's account Off or On. A user turned O
 ### Answers to Section 8 Questions
 
 1. **Can an admin create another admin, or can only the platform admin do that? Why?**  
-   Only the Platform Admin should create full Association Admin accounts, while Association Admins (if given users.create) should only add limited custom-role helpers who stay below their own permission level. Keeping full admin creation with the Platform Admin stops accidental admin sprawl and keeps top access tightly controlled. (We will lock the exact users.create rule together in the meeting ?.)
+   Any authorized account holding users.create can create helper accounts, but only up to the permissions they already hold ("nobody can give a permission they don't have"), and nobody can ever create or assign the Platform Admin flag from the dashboard. Keeping Platform Admin server-assigned and enforcing the subset permission rule prevents accidental admin sprawl while letting senior admins onboard helpers within their own scope.
 
 2. **Can a person give a role a permission they don't have themselves? What could go wrong if they can?**  
    No. A user must never be allowed to grant a permission they do not already hold. If they could, someone with only roles.edit could create a new role with users.create or messages.delete, give that role to themselves, and gain full control they were never meant to have.
