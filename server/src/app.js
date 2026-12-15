@@ -3,27 +3,39 @@ import express from 'express';
 import { createRequireAuth } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { createAdminContentRouter } from './routes/adminContent.js';
+import { createAdminDojoRequestsRouter } from './routes/adminDojoRequests.js';
+import { createAdminGalleryMediaRouter } from './routes/adminGalleryMedia.js';
 import { createAdminMessagesRouter } from './routes/adminMessages.js';
 import { createAdminSiteConfigRouter } from './routes/adminSiteConfig.js';
+import { createAdminUsersRolesRouter } from './routes/adminUsersRoles.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createContactRouter } from './routes/contact.js';
+import { createDojoRequestsRouter } from './routes/dojoRequests.js';
 import healthRouter from './routes/health.js';
 import { createPublicRouter } from './routes/public.js';
 
-export function createApp({ publicService, contactDeps, authDeps, adminDeps = {} } = {}) {
+export function createApp({ publicService, contactDeps, dojoRequestDeps, authDeps, adminDeps = {} } = {}) {
   const app = express();
   app.set('trust proxy', 1);
   const requireAuth = createRequireAuth(authDeps);
 
   app.use(cors({ origin: process.env.CLIENT_URL }));
+  app.use('/api/admin/media/upload-photo', express.json({ limit: '7mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/health', healthRouter);
   app.use('/api/public', createPublicRouter(publicService));
   app.use('/api/contact', createContactRouter(contactDeps));
+  app.use('/api/dojo-requests', createDojoRequestsRouter(dojoRequestDeps));
   app.use('/api/auth', createAuthRouter(authDeps));
   app.use('/api/admin', createAdminSiteConfigRouter({ requireAuth, configStore: adminDeps.configStore }));
   app.use('/api/admin', createAdminMessagesRouter({ requireAuth, messagesStore: adminDeps.messagesStore }));
-  app.use('/api/admin', createAdminContentRouter({ requireAuth, stores: adminDeps.stores }));
+  app.use('/api/admin', createAdminDojoRequestsRouter({ requireAuth, dojoRequestStore: adminDeps.dojoRequestStore }));
+  app.use('/api/admin', createAdminUsersRolesRouter({ requireAuth, userRoleStore: adminDeps.userRoleStore }));
+  app.use('/api/admin', createAdminGalleryMediaRouter({ requireAuth, cloudinaryDeps: adminDeps.cloudinaryDeps }));
+  app.use(
+    '/api/admin',
+    createAdminContentRouter({ requireAuth, stores: adminDeps.stores, cloudinaryDeps: adminDeps.cloudinaryDeps }),
+  );
 
   app.use(notFound);
   app.use(errorHandler);

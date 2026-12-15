@@ -1,7 +1,12 @@
+import {
+  BASELINE_ABOUT_ASSOCIATION_SECTIONS,
+  BASELINE_ABOUT_WUSHU_SECTIONS,
+  BASELINE_AFFILIATED_LINKS,
+} from './baselineAboutData.js';
+
 export const BASELINE_SITE_CONFIG = {
   singletonKey: 'default',
   platformSettings: {
-    associationLogo: '',
     sponsorsStripVisibility: {
       showSupportedBySponsorsStrip: true,
       heading: 'Supported By:',
@@ -14,6 +19,7 @@ export const BASELINE_SITE_CONFIG = {
     },
   },
   branding: {
+    associationLogo: 'home/kdwa-emblem.svg',
     associationShortName: 'Keonjhar Wushu',
     associationSubtitle: 'District Association',
     associationFullName: 'Keonjhar District Wushu Association',
@@ -33,6 +39,23 @@ export const BASELINE_SITE_CONFIG = {
       { id: 'nav-faqs', label: 'FAQs', to: '/faqs', showInFooter: false },
       { id: 'nav-contact', label: 'Contact', to: '/contact', showInFooter: false },
     ],
+    aboutDropdownLinks: [
+      {
+        id: 'nav-about-association',
+        label: 'About the Association',
+        to: '/about#about-association',
+        showInPrimary: true,
+        showInFooter: false,
+      },
+      {
+        id: 'nav-about-wushu',
+        label: 'About Wushu',
+        to: '/about#about-wushu',
+        showInPrimary: true,
+        showInFooter: false,
+      },
+    ],
+    moreButtonLabel: 'More',
   },
   footer: {
     shortIntro:
@@ -69,6 +92,7 @@ export const BASELINE_SITE_CONFIG = {
     style2Title: '2. Padded Sparring (Sanda)',
     style2Explanation:
       'Point-based friendly sparring with full protective gear (headguard, gloves, chest pad) that teaches reflexes and self-defense.',
+    detailSections: BASELINE_ABOUT_WUSHU_SECTIONS,
   },
   aboutAssociation: {
     establishedTag: 'Est. 2008 · Keonjhar, Odisha',
@@ -79,6 +103,8 @@ export const BASELINE_SITE_CONFIG = {
     sidePhotoAlt: 'Athletes practicing synchronized Wushu Taolu stances inside Kalinga Nagar Central Dojo',
     photoCaptionTitle: 'Taolu & Sanda Excellence',
     photoCaption: 'Keonjhar Central Dojo',
+    detailSections: BASELINE_ABOUT_ASSOCIATION_SECTIONS,
+    affiliatedLinks: BASELINE_AFFILIATED_LINKS,
     pvmItems: [
       {
         id: 'pvm-purpose',

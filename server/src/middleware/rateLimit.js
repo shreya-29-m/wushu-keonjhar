@@ -25,3 +25,43 @@ export function createRateLimiter({
     return next();
   };
 }
+
+export function createFailedAttemptTracker({
+  windowMs = 15 * 60 * 1000,
+  max = 10,
+  message = 'Too many login attempts. Please wait 15 minutes.',
+} = {}) {
+  const failures = new Map();
+
+  function getKey(req) {
+    return req.ip || req.socket?.remoteAddress || 'unknown';
+  }
+
+  return {
+    middleware(req, res, next) {
+      const key = getKey(req);
+      const now = Date.now();
+      const rec = failures.get(key);
+      if (rec && now <= rec.resetAt && rec.count >= max) {
+        return res.status(429).json({ error: message });
+      }
+      if (rec && now > rec.resetAt) {
+        failures.delete(key);
+      }
+      return next();
+    },
+    recordFailure(req) {
+      const key = getKey(req);
+      const now = Date.now();
+      const rec = failures.get(key);
+      if (!rec || now > rec.resetAt) {
+        failures.set(key, { count: 1, resetAt: now + windowMs });
+        return;
+      }
+      rec.count += 1;
+    },
+    reset(req) {
+      failures.delete(getKey(req));
+    },
+  };
+}

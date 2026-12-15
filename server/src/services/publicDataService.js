@@ -9,20 +9,22 @@ import NewsItem from '../models/NewsItem.js';
 import SiteConfig from '../models/SiteConfig.js';
 import Sponsor from '../models/Sponsor.js';
 import Testimonial from '../models/Testimonial.js';
+import { normalizeAlbumIds } from '../utils/galleryHelpers.js';
+import { applyMissingSiteConfigDefaults } from '../utils/siteConfigHelpers.js';
 
 function createDefaultRepos() {
   return {
     getSiteConfig: () => SiteConfig.findOne({ singletonKey: 'default' }).lean(),
-    getTestimonials: () => Testimonial.find({ isVisible: true }).sort({ displayOrder: 1 }).lean(),
+    getTestimonials: () => Testimonial.find({ isVisible: true }).sort({ displayOrder: 1, createdAt: 1 }).lean(),
     getNews: () => NewsItem.find({ isVisible: true }).sort({ publishDate: -1 }).lean(),
     getEvents: () => EventItem.find({ isVisible: true }).sort({ startDate: 1 }).lean(),
-    getDojos: () => Dojo.find({ isVisible: true }).lean(),
-    getAlbums: () => GalleryAlbum.find({ isVisible: true }).lean(),
-    getMedia: () => GalleryMedia.find({ isVisible: true }).lean(),
-    getAchievements: () => Achievement.find({ isVisible: true }).lean(),
-    getMembers: () => Member.find({ isVisible: true }).lean(),
-    getSponsors: () => Sponsor.find({ isVisible: true }).lean(),
-    getFaqs: () => FaqItem.find({ isVisible: true }).sort({ displayOrder: 1 }).lean(),
+    getDojos: () => Dojo.find({ isVisible: true }).sort({ displayOrder: 1, dojoName: 1 }).lean(),
+    getAlbums: () => GalleryAlbum.find({ isVisible: true }).sort({ createdAt: 1, albumName: 1 }).lean(),
+    getMedia: () => GalleryMedia.find({ isVisible: true }).sort({ captureDate: -1 }).lean(),
+    getAchievements: () => Achievement.find({ isVisible: true }).sort({ createdAt: -1 }).lean(),
+    getMembers: () => Member.find({ isVisible: true }).sort({ roleCategory: 1, fullName: 1 }).lean(),
+    getSponsors: () => Sponsor.find({ isVisible: true }).sort({ createdAt: 1, organizationName: 1 }).lean(),
+    getFaqs: () => FaqItem.find({ isVisible: true }).sort({ openByDefault: -1, displayOrder: 1 }).lean(),
   };
 }
 
@@ -54,7 +56,13 @@ function deriveMedalSummary(achievements) {
 
 function enrichAlbums(albums, media) {
   return albums.map((album) => {
-    const items = media.filter((m) => m.albumId === album.id);
+    const items = media
+      .filter((m) => normalizeAlbumIds(m.albumIds, m.albumId).includes(album.id))
+      .map((m) => ({
+        ...m,
+        albumIds: normalizeAlbumIds(m.albumIds, m.albumId),
+        albumId: m.albumId || album.id,
+      }));
     const photosCount = items.filter((m) => m.mediaType === 'photo').length;
     const videosCount = items.filter((m) => m.mediaType === 'video').length;
     return {
@@ -68,15 +76,41 @@ function enrichAlbums(albums, media) {
 }
 
 function deriveAnnouncements(newsItems) {
-  return newsItems
+  return [...newsItems]
     .filter((item) => item.whereToShow === 'Live Update + News Page' || item.whereToShow === 'Live Update Only')
+    .sort((a, b) => String(b.publishDate || '').localeCompare(String(a.publishDate || '')))
+    .slice(0, 5)
     .map((item) => ({
       id: `ann-${item.id}`,
+      newsId: item.id,
       startDate: item.publishDate,
       endDate: item.publishDate,
       text: item.headline,
-      href: '/#news',
+      href: `/news?article=${encodeURIComponent(item.id)}`,
     }));
+}
+
+const TIER_SORT_ORDER = { International: 0, National: 1, State: 2 };
+
+function normalizeAchievement(item) {
+  return {
+    ...item,
+    medalLine: item.medalLine?.trim() || `${item.medalWon} Medal · ${item.eventChampionshipName}`,
+    athleteAlt: item.athleteAlt?.trim() || item.athleteName,
+  };
+}
+
+function sortAchievementsByTier(list) {
+  return [...list]
+    .sort((a, b) => {
+      const rankA = TIER_SORT_ORDER[a.competitionLevel] ?? 9;
+      const rankB = TIER_SORT_ORDER[b.competitionLevel] ?? 9;
+      if (rankA !== rankB) return rankA - rankB;
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return timeB - timeA;
+    })
+    .map(normalizeAchievement);
 }
 
 export function createPublicDataService(customRepos = {}) {
@@ -84,19 +118,29 @@ export function createPublicDataService(customRepos = {}) {
 
   return {
     async getHomeData() {
-      const [config, testimonials, news, events, dojos, media, achievements, members, sponsors, faqs] =
+      const [config, rawTestimonials, news, events, dojos, rawAlbums, media, achievements, members, sponsors, faqs] =
         await Promise.all([
           repos.getSiteConfig(),
           repos.getTestimonials(),
           repos.getNews(),
           repos.getEvents(),
           repos.getDojos(),
+          repos.getAlbums(),
           repos.getMedia(),
           repos.getAchievements(),
           repos.getMembers(),
           repos.getSponsors(),
           repos.getFaqs(),
         ]);
+
+      const testimonials = [...rawTestimonials]
+        .sort((a, b) => (a.displayOrder ?? 1) - (b.displayOrder ?? 1))
+        .map((t) => ({
+          ...t,
+          roleDisplay: t.roleDisplay?.trim() || t.role,
+        }));
+      const enrichedAlbums = enrichAlbums(rawAlbums, media);
+      const visibleAlbumIds = new Set(enrichedAlbums.map((a) => a.id));
 
       const countsConfig = config?.platformSettings?.homeCardCounts || {};
       const totalCoaches = members.filter((m) => m.isCertifiedCoach).length;
@@ -127,26 +171,48 @@ export function createPublicDataService(customRepos = {}) {
         heading: 'Supported By:',
       };
 
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const activeOrFutureEvents = events.filter((e) => (e.endDate || e.startDate || '') >= todayIso);
+      const homeEventsSource = activeOrFutureEvents.length > 0 ? activeOrFutureEvents : events;
+
+      const normalizedConfig = applyMissingSiteConfigDefaults(config);
+
       return {
-        siteConfig: config,
+        siteConfig: normalizedConfig,
         counts: { totalCoaches, totalDojos, totalMedals, medalCounts: medalSummary },
         stats,
         testimonials,
         announcements: deriveAnnouncements(news),
         latestNews: news.filter((n) => n.whereToShow !== 'Live Update Only').slice(0, countsConfig.latestNews || 4),
-        upcomingEvents: events.slice(0, countsConfig.upcomingEvents || 4),
+        upcomingEvents: homeEventsSource.slice(0, countsConfig.upcomingEvents || 4),
+        galleryPreviewAlbums: enrichedAlbums.slice(0, 2).map((album) => ({
+          id: album.id,
+          albumName: album.albumName,
+          albumCoverPhoto: album.albumCoverPhoto,
+          albumCoverAlt: album.albumCoverAlt || album.albumName,
+          counts: album.counts,
+          photosCount: album.photosCount,
+          videosCount: album.videosCount,
+        })),
         videoHighlights: media
-          .filter((m) => m.mediaType === 'video')
+          .filter(
+            (m) =>
+              m.mediaType === 'video' && normalizeAlbumIds(m.albumIds, m.albumId).some((id) => visibleAlbumIds.has(id)),
+          )
           .slice(0, countsConfig.videoHighlights || 3)
           .map((v) => ({
             ...v,
             image: v.image || v.mediaUrl || '',
-            alt: v.alt || v.title || '',
+            alt: v.altText || v.alt || v.title || '',
             shortTitle: v.shortTitle || v.title || '',
+            category: v.category || '',
+            duration: v.duration || '',
+            meta: v.meta || v.shortCaption || [v.category, v.duration].filter(Boolean).join(' · '),
+            desc: v.desc || v.shortCaption || '',
           })),
-        medalists: achievements,
+        medalists: sortAchievementsByTier(achievements),
         leadership: {
-          config: config?.leadershipSection || {},
+          config: normalizedConfig?.leadershipSection || {},
           ...buildHierarchy(members),
         },
         sponsors: {
@@ -192,32 +258,58 @@ export function createPublicDataService(customRepos = {}) {
     },
 
     async getDojos({ onlyDojosPage = false } = {}) {
-      const dojos = await repos.getDojos();
+      const dojos = (await repos.getDojos()).map((d) => ({
+        ...d,
+        dojoAlt: d.dojoAlt?.trim() || d.fullName || d.dojoName,
+        summarySchedule:
+          d.summarySchedule?.trim() || (Array.isArray(d.trainingStyles) ? d.trainingStyles.join(' & ') : ''),
+        pinLabel: d.pinLabel?.trim() || d.townArea || d.dojoName,
+        mapPinPos: {
+          left: d.mapPinPos?.left || '50%',
+          top: d.mapPinPos?.top || '50%',
+        },
+        showOnDojosPage: d.showOnDojosPage !== false,
+      }));
       return onlyDojosPage ? dojos.filter((d) => d.showOnDojosPage) : dojos;
     },
 
     async getGallery({ albumId = 'all', mediaType = 'all' } = {}) {
       const [rawAlbums, rawMedia] = await Promise.all([repos.getAlbums(), repos.getMedia()]);
       const albums = enrichAlbums(rawAlbums, rawMedia);
-      const media = albums
-        .flatMap((album) =>
-          album.items.map((item, idx) => ({
-            ...item,
-            albumId: album.id,
-            albumTitle: album.albumName,
-            itemIndex: idx,
-          })),
-        )
-        .filter((card) => {
-          const okAlbum = albumId === 'all' || card.albumId === albumId;
+      const flattened = albums.flatMap((album) =>
+        album.items.map((item, idx) => ({
+          ...item,
+          albumId: album.id,
+          albumTitle: album.albumName,
+          itemIndex: idx,
+        })),
+      );
+
+      let media;
+      if (albumId !== 'all') {
+        media = flattened.filter((card) => {
+          const okAlbum = card.albumId === albumId;
           const okMedia = mediaType === 'all' || card.mediaType === mediaType;
           return okAlbum && okMedia;
         });
+      } else {
+        const deduped = new Map();
+        for (const card of flattened) {
+          if (mediaType !== 'all' && card.mediaType !== mediaType) continue;
+          const existing = deduped.get(card.id);
+          if (!existing) {
+            deduped.set(card.id, { ...card });
+          } else if (!existing.albumTitle.includes(card.albumTitle)) {
+            existing.albumTitle = `${existing.albumTitle} · ${card.albumTitle}`;
+          }
+        }
+        media = Array.from(deduped.values());
+      }
       return { albums, media };
     },
 
     async getAchievements({ tier = 'all', ageCategory = 'all' } = {}) {
-      const all = await repos.getAchievements();
+      const all = sortAchievementsByTier(await repos.getAchievements());
       const items = all.filter((item) => {
         const okTier = tier === 'all' || item.competitionLevel === tier;
         const okAge = ageCategory === 'all' || item.ageCategory === ageCategory;
@@ -227,9 +319,16 @@ export function createPublicDataService(customRepos = {}) {
     },
 
     async getMembers({ roleCategory = 'All Members' } = {}) {
-      const all = await repos.getMembers();
+      const [all, rawConfig] = await Promise.all([repos.getMembers(), repos.getSiteConfig()]);
+      const config = applyMissingSiteConfigDefaults(rawConfig);
       const items = roleCategory === 'All Members' ? all : all.filter((m) => m.roleCategory === roleCategory);
-      return { items, hierarchy: buildHierarchy(all) };
+      return {
+        items,
+        hierarchy: {
+          config: config?.leadershipSection || {},
+          ...buildHierarchy(all),
+        },
+      };
     },
 
     async getFaqs({ topic = 'All Topics', query = '' } = {}) {

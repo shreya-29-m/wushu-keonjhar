@@ -9,17 +9,21 @@ import Member from '../models/Member.js';
 import NewsItem from '../models/NewsItem.js';
 import Sponsor from '../models/Sponsor.js';
 import Testimonial from '../models/Testimonial.js';
+import { isValidActionDestination } from '../models/validators.js';
+import { destroyCloudinaryAsset } from '../services/cloudinaryService.js';
+import { runAfterDeleteCleanup, runBeforeDeleteIntegrity, validateMemberHierarchy } from '../utils/adminIntegrity.js';
+import { inferMediaProvider, normalizeAlbumIds } from '../utils/galleryHelpers.js';
 
 export const COLLECTION_DEFS = {
   news: { Model: NewsItem, permPrefix: 'news', sort: { publishDate: -1 } },
   events: { Model: EventItem, permPrefix: 'events', sort: { startDate: 1 } },
-  dojos: { Model: Dojo, permPrefix: 'dojos', sort: { dojoName: 1 } },
-  'gallery-albums': { Model: GalleryAlbum, permPrefix: 'gallery', sort: { albumName: 1 } },
+  dojos: { Model: Dojo, permPrefix: 'dojos', sort: { displayOrder: 1, dojoName: 1 } },
+  'gallery-albums': { Model: GalleryAlbum, permPrefix: 'gallery', sort: { createdAt: 1, albumName: 1 } },
   'gallery-media': { Model: GalleryMedia, permPrefix: 'photos', sort: { captureDate: -1 } },
-  achievements: { Model: Achievement, permPrefix: 'achievements', sort: { athleteName: 1 } },
-  members: { Model: Member, permPrefix: 'members', sort: { fullName: 1 } },
-  sponsors: { Model: Sponsor, permPrefix: 'sponsors', sort: { organizationName: 1 } },
-  faqs: { Model: FaqItem, permPrefix: 'faqs', sort: { displayOrder: 1 } },
+  achievements: { Model: Achievement, permPrefix: 'achievements', sort: { createdAt: -1, athleteName: 1 } },
+  members: { Model: Member, permPrefix: 'members', sort: { roleCategory: 1, fullName: 1 } },
+  sponsors: { Model: Sponsor, permPrefix: 'sponsors', sort: { createdAt: 1, organizationName: 1 } },
+  faqs: { Model: FaqItem, permPrefix: 'faqs', sort: { openByDefault: -1, displayOrder: 1 } },
   testimonials: { Model: Testimonial, permPrefix: 'testimonials', sort: { displayOrder: 1 } },
 };
 
@@ -73,8 +77,23 @@ function resolveMediaPerm(collectionKey, mediaType, action) {
   return `${COLLECTION_DEFS[collectionKey].permPrefix}.${action}`;
 }
 
-export function createAdminContentRouter({ requireAuth, stores = {} } = {}) {
+function normalizeGalleryMediaPayload(payload, existing = null) {
+  const merged = { ...existing, ...payload };
+  const albumIds = normalizeAlbumIds(
+    payload.albumIds !== undefined ? payload.albumIds : merged.albumIds,
+    payload.albumIds !== undefined ? '' : merged.albumId,
+  );
+  return {
+    ...payload,
+    albumIds,
+    albumId: albumIds[0] || '',
+    mediaProvider: inferMediaProvider(merged),
+  };
+}
+
+export function createAdminContentRouter({ requireAuth, stores = {}, cloudinaryDeps = {} } = {}) {
   const router = Router();
+  const destroyAsset = cloudinaryDeps.destroyCloudinaryAsset || destroyCloudinaryAsset;
 
   function getStore(collectionKey) {
     const def = COLLECTION_DEFS[collectionKey];
@@ -122,13 +141,34 @@ export function createAdminContentRouter({ requireAuth, stores = {} } = {}) {
         return res.status(403).json({ error: `Permission denied: requires ${perm}.` });
       }
 
-      const payload = sanitizePayload(req.body, false);
+      let payload = sanitizePayload(req.body, false);
       if (!payload.id) {
         payload.id = `${collection}-${Date.now()}`;
+      }
+      if (collection === 'gallery-media') {
+        payload = normalizeGalleryMediaPayload(payload);
+        if (payload.albumIds.length === 0) {
+          return res.status(400).json({ error: 'At least one album must be assigned.' });
+        }
+      }
+      if (collection === 'members') {
+        await validateMemberHierarchy({ memberId: payload.id, payload, store });
+      }
+      if (
+        collection === 'news' &&
+        payload.actionButtonDestination !== undefined &&
+        !isValidActionDestination(payload.actionButtonDestination)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'actionButtonDestination must be an internal site route or valid http(s) URL.' });
       }
       const created = await store.create(payload);
       return res.status(201).json(created);
     } catch (err) {
+      if (err?.statusCode) {
+        return res.status(err.statusCode).json({ error: err.message });
+      }
       if (err?.name === 'ValidationError') {
         return res.status(400).json({ error: err.message });
       }
@@ -163,9 +203,31 @@ export function createAdminContentRouter({ requireAuth, stores = {} } = {}) {
         }
       }
 
-      const updated = await store.updateById(id, sanitizePayload(req.body, true));
+      let updatePayload = sanitizePayload(req.body, true);
+      if (collection === 'gallery-media') {
+        updatePayload = normalizeGalleryMediaPayload(updatePayload, existing);
+        if (updatePayload.albumIds.length === 0) {
+          return res.status(400).json({ error: 'At least one album must be assigned.' });
+        }
+      }
+      if (collection === 'members') {
+        await validateMemberHierarchy({ memberId: id, payload: { ...existing, ...updatePayload }, store });
+      }
+      if (
+        collection === 'news' &&
+        updatePayload.actionButtonDestination !== undefined &&
+        !isValidActionDestination(updatePayload.actionButtonDestination)
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'actionButtonDestination must be an internal site route or valid http(s) URL.' });
+      }
+      const updated = await store.updateById(id, updatePayload);
       return res.json(updated);
     } catch (err) {
+      if (err?.statusCode) {
+        return res.status(err.statusCode).json({ error: err.message });
+      }
       if (err?.name === 'ValidationError') {
         return res.status(400).json({ error: err.message });
       }
@@ -213,9 +275,21 @@ export function createAdminContentRouter({ requireAuth, stores = {} } = {}) {
         return res.status(403).json({ error: `Permission denied: requires ${perm}.` });
       }
 
+      await runBeforeDeleteIntegrity(collection, existing, stores);
+      if (collection === 'gallery-media' && existing.mediaProvider === 'cloudinary' && existing.cloudinaryPublicId) {
+        try {
+          await destroyAsset({ publicId: existing.cloudinaryPublicId });
+        } catch {
+          // Best-effort remote cleanup so record deletion succeeds even offline
+        }
+      }
       await store.deleteById(id);
+      await runAfterDeleteCleanup(collection, existing, stores);
       return res.json({ deleted: true, id });
     } catch (err) {
+      if (err?.statusCode) {
+        return res.status(err.statusCode).json({ error: err.message });
+      }
       return next(err);
     }
   });

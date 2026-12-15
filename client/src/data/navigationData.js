@@ -14,10 +14,17 @@ export const MORE_NAV_LINKS = [
   { id: 'nav-contact', label: 'Contact', to: '/contact', showInFooter: false },
 ];
 
+export const MORE_BUTTON_LABEL = 'More';
+
+export const ABOUT_DROPDOWN_LINKS = [
+  { id: 'nav-about-association', label: 'About the Association', to: '/about#about-association' },
+  { id: 'nav-about-wushu', label: 'About Wushu', to: '/about#about-wushu' },
+];
+
 export const FOOTER_QUICK_LINKS = [
   ...NAV_LINKS.filter((l) => l.showInFooter),
   ...MORE_NAV_LINKS.filter((l) => l.showInFooter),
 ].sort((a, b) => {
-  const order = ['About', 'News', 'Events', 'Gallery', 'Achievements', 'Dojos'];
-  return order.indexOf(a.label) - order.indexOf(b.label);
+  const order = ['nav-about', 'nav-news', 'nav-events', 'nav-gallery', 'nav-achievements', 'nav-dojos'];
+  return order.indexOf(a.id) - order.indexOf(b.id);
 });

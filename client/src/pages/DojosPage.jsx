@@ -1,24 +1,38 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import DojoCard from '../components/cards/DojoCard';
-import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
-import Modal from '../components/common/Modal';
+import DojoDetailsModal from '../components/dojos/DojoDetailsModal';
 import SubpageBreadcrumb from '../components/layout/SubpageBreadcrumb';
 import useAsyncData from '../hooks/useAsyncData';
 import { getDojos } from '../services/dojoService';
 
-function formatTimings(dojo) {
-  return dojo.morningStartTime
-    ? `${dojo.morningStartTime}–${dojo.morningEndTime} & ${dojo.eveningStartTime}–${dojo.eveningEndTime}`
-    : `${dojo.eveningStartTime}–${dojo.eveningEndTime}`;
-}
-
 export default function DojosPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const dojoParam = searchParams.get('dojo') || '';
   const [selected, setSelected] = useState('all');
-  const [mapModalDojo, setMapModalDojo] = useState(null);
 
   const loadDojos = useCallback(() => getDojos({ onlyDojosPage: true }), []);
   const { data: dojos, loading, error } = useAsyncData(loadDojos, []);
+
+  const mapModalDojo = useMemo(() => {
+    if (!dojoParam) return null;
+    return dojos.find((d) => d.id === dojoParam || d.key === dojoParam) || null;
+  }, [dojos, dojoParam]);
+
+  function handleOpenDojoModal(dojo) {
+    const next = new URLSearchParams(searchParams);
+    next.set('dojo', dojo.id);
+    setSearchParams(next, { replace: true });
+  }
+
+  function handleCloseDojoModal() {
+    if (searchParams.has('dojo')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('dojo');
+      setSearchParams(next, { replace: true });
+    }
+  }
 
   const visibleDojos = useMemo(
     () => (selected === 'all' ? dojos : dojos.filter((d) => d.key === selected)),
@@ -81,43 +95,14 @@ export default function DojosPage() {
               }
             >
               {visibleDojos.map((dojo) => (
-                <DojoCard key={dojo.id} dojo={dojo} variant="full" onViewMap={setMapModalDojo} />
+                <DojoCard key={dojo.id} dojo={dojo} variant="full" onViewMap={handleOpenDojoModal} />
               ))}
             </div>
           )}
         </div>
       </section>
 
-      <Modal
-        isOpen={Boolean(mapModalDojo)}
-        onClose={() => setMapModalDojo(null)}
-        labelledBy="dojo-map-title"
-        maxWidth="max-w-lg p-gutter-xl text-center flex flex-col items-center gap-gutter-md"
-      >
-        {mapModalDojo && (
-          <>
-            <h2
-              id="dojo-map-title"
-              className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface"
-            >
-              {mapModalDojo.dojoName}
-            </h2>
-            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {mapModalDojo.fullAddress}
-            </p>
-            <p className="font-body text-body-sm text-light-secondary dark:text-dark-secondary">
-              Landmark: {mapModalDojo.nearbyLandmark} · {formatTimings(mapModalDojo)}
-            </p>
-            <Button
-              variant="primary"
-              onClick={() => setMapModalDojo(null)}
-              className="px-gutter-lg py-gutter-sm text-label-lg"
-            >
-              Close Map
-            </Button>
-          </>
-        )}
-      </Modal>
+      <DojoDetailsModal dojo={mapModalDojo} onClose={handleCloseDojoModal} />
     </div>
   );
 }

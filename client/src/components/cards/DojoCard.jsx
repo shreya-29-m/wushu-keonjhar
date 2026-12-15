@@ -2,17 +2,23 @@ import { Link } from 'react-router-dom';
 import Button from '../common/Button';
 import SiteImage from '../common/SiteImage';
 
-export default function DojoCard({ card, dojo, variant = 'preview', onViewMap }) {
+export default function DojoCard({ card, dojo, variant = 'preview', onViewMap, onSelect }) {
   if (variant === 'full' && dojo) {
     const timings = dojo.morningStartTime
       ? `${dojo.morningStartTime}–${dojo.morningEndTime} & ${dojo.eveningStartTime}–${dojo.eveningEndTime}`
       : `${dojo.eveningStartTime}–${dojo.eveningEndTime}`;
+    const contactHref = `/contact?dojo=${encodeURIComponent(dojo.fullName || dojo.dojoName)}&topic=admission-camp`;
 
     return (
       <article className="flex flex-col rounded overflow-hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-left">
-        <div className="aspect-[4/3] w-full overflow-hidden bg-light-surface-container dark:bg-dark-surface-container">
-          <SiteImage src={dojo.dojoPhoto} alt={dojo.dojoAlt} className="w-full h-full object-cover" />
-        </div>
+        <button
+          type="button"
+          onClick={() => onViewMap && onViewMap(dojo)}
+          aria-label={`View details for ${dojo.dojoName}`}
+          className="aspect-[4/3] w-full overflow-hidden bg-light-surface-container dark:bg-dark-surface-container cursor-pointer focus:outline-none focus:ring-2 focus:ring-light-primary"
+        >
+          <SiteImage src={dojo.dojoPhoto} alt={dojo.dojoAlt || dojo.dojoName} className="w-full h-full object-cover" />
+        </button>
         <div className="p-gutter-lg flex flex-col gap-gutter-sm flex-1">
           <span className="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary">
             {dojo.townArea}
@@ -56,15 +62,11 @@ export default function DojoCard({ card, dojo, variant = 'preview', onViewMap })
               className="flex-1 gap-1 px-gutter-sm py-gutter-xs text-label-md"
             >
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                map
+                info
               </span>
-              <span>View Map</span>
+              <span>View Details</span>
             </Button>
-            <Button
-              variant="surface"
-              to="/#contact"
-              className="flex-1 px-gutter-sm py-gutter-xs text-label-md text-light-on-surface dark:text-dark-on-surface"
-            >
+            <Button variant="primary" to={contactHref} className="flex-1 px-gutter-sm py-gutter-xs text-label-md">
               Contact Dojo
             </Button>
           </div>
@@ -73,15 +75,12 @@ export default function DojoCard({ card, dojo, variant = 'preview', onViewMap })
     );
   }
 
-  return (
-    <Link
-      to={card.href}
-      className="shrink-0 w-full sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start flex flex-col rounded overflow-hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-center transition-colors duration-state-change hover:border-light-primary dark:hover:border-dark-primary"
-    >
+  const cardContent = (
+    <>
       <div className="aspect-[4/3] w-full overflow-hidden bg-light-surface-container dark:bg-dark-surface-container">
         <SiteImage
           src={card.image}
-          alt={card.alt}
+          alt={card.alt || card.title}
           className={`w-full h-full object-cover ${card.objectTop ? 'object-top' : ''}`}
         />
       </div>
@@ -100,6 +99,23 @@ export default function DojoCard({ card, dojo, variant = 'preview', onViewMap })
           {card.meta}
         </p>
       </div>
+    </>
+  );
+
+  const previewCardClass =
+    'flex flex-col rounded overflow-hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-center transition-colors duration-state-change hover:border-light-primary dark:hover:border-dark-primary w-full';
+
+  if (onSelect) {
+    return (
+      <button type="button" onClick={() => onSelect(dojo || card)} className={`${previewCardClass} cursor-pointer`}>
+        {cardContent}
+      </button>
+    );
+  }
+
+  return (
+    <Link to={card.href} className={previewCardClass}>
+      {cardContent}
     </Link>
   );
 }

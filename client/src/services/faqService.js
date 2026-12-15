@@ -1,8 +1,12 @@
-import { FAQ_TOPICS, FAQS } from '../data/faqsAndContactData';
+import { FAQS } from '../data/faqsAndContactData';
 import { fetchWithFallback } from '../lib/api';
+import { collectOrderedUnique } from '../utils/filterUtils';
 
-export async function getFaqTopics() {
-  return FAQ_TOPICS;
+const PREFERRED_FAQ_TOPICS = ['Admissions', 'Training & Gear', 'Competitions', 'Safety & Rules'];
+
+export async function getFaqTopics(options = {}) {
+  const faqs = await getFaqs({}, options);
+  return ['All Topics', ...collectOrderedUnique(faqs, (item) => item?.topic, PREFERRED_FAQ_TOPICS)];
 }
 
 export async function getHomeFaqs(limit = 7) {
@@ -12,18 +16,22 @@ export async function getHomeFaqs(limit = 7) {
   return (payload?.faqsPreview || FAQS).slice(0, limit);
 }
 
-export async function getFaqs({ query = '', topic = 'All Topics' } = {}) {
+export async function getFaqs({ query = '', topic = 'All Topics' } = {}, options = {}) {
   const params = new URLSearchParams();
   if (topic !== 'All Topics') params.set('topic', topic);
   if (query.trim()) params.set('query', query.trim());
   const qs = params.toString();
 
-  return fetchWithFallback(`/public/faqs${qs ? `?${qs}` : ''}`, () => {
-    const q = query.trim().toLowerCase();
-    return FAQS.filter((item) => {
-      const okTopic = topic === 'All Topics' || item.topic === topic;
-      const okQ = !q || item.question.toLowerCase().includes(q) || item.answer.toLowerCase().includes(q);
-      return okTopic && okQ;
-    });
-  });
+  return fetchWithFallback(
+    `/public/faqs${qs ? `?${qs}` : ''}`,
+    () => {
+      const q = query.trim().toLowerCase();
+      return FAQS.filter((item) => {
+        const okTopic = topic === 'All Topics' || item.topic === topic;
+        const okQ = !q || item.question.toLowerCase().includes(q) || item.answer.toLowerCase().includes(q);
+        return okTopic && okQ;
+      });
+    },
+    options,
+  );
 }

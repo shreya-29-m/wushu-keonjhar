@@ -5,7 +5,7 @@ import Button from '../../components/common/Button';
 import SectionHeading from '../../components/common/SectionHeading';
 import SiteImage from '../../components/common/SiteImage';
 
-export default function LeadershipSection() {
+export default function LeadershipSection({ showCta = true }) {
   const { data: hierarchy } = useAsyncData(getLeadershipHierarchy, { config: null, root: null, branches: [] });
 
   if (!hierarchy.config || !hierarchy.root) {
@@ -55,14 +55,16 @@ export default function LeadershipSection() {
           </div>
         </div>
 
-        <div className="flex justify-center mt-gutter-xl">
-          <Button variant="dark" to={config.ctaTo} className="gap-gutter-sm px-gutter-lg py-gutter-sm text-label-lg">
-            <span>{config.ctaText}</span>
-            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-              arrow_forward
-            </span>
-          </Button>
-        </div>
+        {showCta && (
+          <div className="flex justify-center mt-gutter-xl">
+            <Button variant="dark" to={config.ctaTo} className="gap-gutter-sm px-gutter-lg py-gutter-sm text-label-lg">
+              <span>{config.ctaText}</span>
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                arrow_forward
+              </span>
+            </Button>
+          </div>
+        )}
       </div>
     </section>
   );

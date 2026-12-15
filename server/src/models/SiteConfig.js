@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { isValidHttpUrl } from './validators.js';
 
 const { Schema } = mongoose;
 
@@ -32,11 +33,40 @@ const inquiryTopicSchema = new Schema(
   { _id: false },
 );
 
+const aboutContentBlockSchema = new Schema(
+  {
+    id: { type: String, required: true, trim: true },
+    subtitle: { type: String, default: '', trim: true, maxlength: 120 },
+    title: { type: String, required: true, trim: true, maxlength: 160 },
+    body: { type: [String], default: [] },
+    points: { type: [String], default: [] },
+  },
+  { _id: false },
+);
+
+const affiliatedOrgSchema = new Schema(
+  {
+    id: { type: String, required: true, trim: true },
+    name: { type: String, required: true, trim: true, maxlength: 140 },
+    role: { type: String, default: '', trim: true, maxlength: 180 },
+    url: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 400,
+      validate: {
+        validator: isValidHttpUrl,
+        message: 'Affiliated organization URL must start with https:// or http://.',
+      },
+    },
+  },
+  { _id: false },
+);
+
 const siteConfigSchema = new Schema(
   {
     singletonKey: { type: String, default: 'default', unique: true },
     platformSettings: {
-      associationLogo: { type: String, default: '', trim: true },
       sponsorsStripVisibility: {
         showSupportedBySponsorsStrip: { type: Boolean, default: true },
         heading: { type: String, default: 'Supported By:', trim: true },
@@ -49,6 +79,8 @@ const siteConfigSchema = new Schema(
       },
     },
     branding: {
+      associationLogo: { type: String, default: '', trim: true },
+      associationLogoAlt: { type: String, default: '', trim: true, maxlength: 160 },
       associationShortName: { type: String, required: true, trim: true, maxlength: 60 },
       associationSubtitle: { type: String, required: true, trim: true, maxlength: 60 },
       associationFullName: { type: String, required: true, trim: true, maxlength: 120 },
@@ -56,6 +88,8 @@ const siteConfigSchema = new Schema(
     navbar: {
       primaryLinks: { type: [navLinkSchema], default: [] },
       moreLinks: { type: [navLinkSchema], default: [] },
+      aboutDropdownLinks: { type: [navLinkSchema], default: undefined },
+      moreButtonLabel: { type: String, default: undefined, trim: true, maxlength: 30 },
     },
     footer: {
       shortIntro: { type: String, required: true, trim: true, maxlength: 400 },
@@ -87,6 +121,7 @@ const siteConfigSchema = new Schema(
       style1Explanation: { type: String, required: true, trim: true, maxlength: 500 },
       style2Title: { type: String, required: true, trim: true, maxlength: 100 },
       style2Explanation: { type: String, required: true, trim: true, maxlength: 500 },
+      detailSections: { type: [aboutContentBlockSchema], default: undefined },
     },
     aboutAssociation: {
       establishedTag: { type: String, required: true, trim: true, maxlength: 80 },
@@ -97,6 +132,8 @@ const siteConfigSchema = new Schema(
       photoCaptionTitle: { type: String, default: '', trim: true, maxlength: 100 },
       photoCaption: { type: String, default: '', trim: true, maxlength: 100 },
       pvmItems: { type: [pvmItemSchema], default: [] },
+      detailSections: { type: [aboutContentBlockSchema], default: undefined },
+      affiliatedLinks: { type: [affiliatedOrgSchema], default: undefined },
     },
     contactOffice: {
       officeTitle: { type: String, required: true, trim: true, maxlength: 100 },
@@ -125,7 +162,7 @@ const siteConfigSchema = new Schema(
       ctaText: { type: String, default: 'View Full Committee', trim: true },
       ctaTo: { type: String, default: '/members', trim: true },
     },
-    inquiryTopics: { type: [inquiryTopicSchema], default: [] },
+    inquiryTopics: { type: [inquiryTopicSchema], default: undefined },
   },
   { timestamps: true },
 );

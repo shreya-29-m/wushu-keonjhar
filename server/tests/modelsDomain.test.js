@@ -6,6 +6,7 @@ import Dojo from '../src/models/Dojo.js';
 import GalleryAlbum from '../src/models/GalleryAlbum.js';
 import GalleryMedia from '../src/models/GalleryMedia.js';
 import Member from '../src/models/Member.js';
+import NewsItem from '../src/models/NewsItem.js';
 import Sponsor from '../src/models/Sponsor.js';
 
 test('Dojo validates townArea, trainingStyles, 24h times, and ObjectId ref', async () => {
@@ -159,4 +160,48 @@ test('Sponsor validates required fields and uses isVisible without showOnWebsite
   });
   await valid.validate();
   assert.equal(valid.isVisible, true);
+});
+
+test('NewsItem allows empty coverPhoto and optional fullContent', async () => {
+  const withoutImage = new NewsItem({
+    id: 'news-text-only-2026',
+    headline: 'District Trial Schedule Update',
+    publishDate: '2026-12-15',
+    category: 'General',
+    whereToShow: 'News Page Only',
+    shortSummary: 'Athletes reporting for trials must carry district ID cards.',
+    fullContent: 'Detailed schedule posted for sub-junior, junior, and senior categories.',
+    coverPhoto: '',
+  });
+  await withoutImage.validate();
+  assert.equal(withoutImage.coverPhoto, '');
+
+  for (const validDest of ['', '/dojos', '/#contact', '/events?event=ev-1', 'https://www.iwuf.org/']) {
+    const okNews = new NewsItem({
+      id: 'news-dest-ok',
+      headline: 'Valid Link Bulletin',
+      publishDate: '2026-12-15',
+      category: 'General',
+      whereToShow: 'News Page Only',
+      shortSummary: 'Summary.',
+      actionButtonDestination: validDest,
+    });
+    await okNews.validate();
+  }
+
+  for (const badDest of ['javascript:alert(1)', 'data:text/html,hi', '//evil.com', '/admin', 'ftp://files.org']) {
+    const badNews = new NewsItem({
+      id: 'news-dest-bad',
+      headline: 'Unsafe Link Bulletin',
+      publishDate: '2026-12-15',
+      category: 'General',
+      whereToShow: 'News Page Only',
+      shortSummary: 'Summary.',
+      actionButtonDestination: badDest,
+    });
+    await assert.rejects(
+      () => badNews.validate(),
+      (err) => Boolean(err?.errors.actionButtonDestination),
+    );
+  }
 });

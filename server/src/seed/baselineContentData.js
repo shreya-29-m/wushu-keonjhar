@@ -6,6 +6,8 @@ export const BASELINE_NEWS = [
     category: 'Training',
     whereToShow: 'Live Update + News Page',
     shortSummary: 'Over 140 junior athletes completed the seven-day morning intensive in Keonjhar Indoor Stadium.',
+    fullContent:
+      'Over 140 sub-junior and junior Wushu athletes from across Keonjhar Town, Barbil, Anandapur, and Joda completed the seven-day winter conditioning intensive at Keonjhar Indoor Stadium.\n\nLed by NIS-certified district coaches, morning sessions focused on foundational Changquan stances, flexibility, safe jump-kick landings, and padded Sanda footwork ahead of the 2026–27 competitive season.',
     coverPhoto: 'news/winter-taolu-camp.webp',
     coverAlt: 'Winter Taolu conditioning camp',
     objectTop: false,
@@ -21,6 +23,8 @@ export const BASELINE_NEWS = [
     whereToShow: 'Live Update + News Page',
     shortSummary:
       'Kalinga Nagar Central Dojo receives regulation shock-absorbing Taolu mats for safer jump-kick landings.',
+    fullContent:
+      'Kalinga Nagar Central Dojo has installed regulation International Wushu Federation (IWUF) shock-absorbing Taolu carpets across its primary training floor at Keonjhar Indoor Stadium.\n\nThe cushioned surface reduces ankle and knee impact during aerial kicks and weapons routines, enabling district athletes to train under competition-standard conditions year-round.',
     coverPhoto: 'dojos/kalinga-nagar-central-dojo.webp',
     coverAlt: 'New IWUF carpets at Kalinga Nagar Dojo',
     objectTop: false,
@@ -36,6 +40,8 @@ export const BASELINE_NEWS = [
     whereToShow: 'Live Update + News Page',
     shortSummary:
       'Twenty-four athletes selected to represent Keonjhar at the Odisha State Meet across Taolu and Sanda.',
+    fullContent:
+      'Following district trials held at Mining Road Indoor Stadium, twenty-four athletes have been named to the official Keonjhar District squad for the upcoming Odisha State Wushu Championship.\n\nSelected sub-junior, junior, and senior competitors will attend weekend tactical camps across Taolu forms, traditional weapons, and weight-class Sanda bouts.',
     coverPhoto: 'news/odisha-state-squad.webp',
     coverAlt: 'Keonjhar State Squad 2026',
     objectTop: true,
@@ -50,6 +56,8 @@ export const BASELINE_NEWS = [
     category: 'Admissions',
     whereToShow: 'Live Update + News Page',
     shortSummary: 'Morning and evening beginner sessions led by NIS-certified female coaches at Joda Youth Hall.',
+    fullContent:
+      'Keonjhar District Wushu Association has opened dedicated beginner and intermediate batches for girls and young women at Joda Youth Training Hall.\n\nSessions cover core self-defense, Taolu flexibility, and non-contact agility drills with shared beginner protective gear provided for new entrants.',
     coverPhoto: 'about/wushu-practice-weapons.webp',
     coverAlt: 'Girls self-defense and Taolu intake',
     objectTop: false,
@@ -71,10 +79,16 @@ export const BASELINE_EVENTS = [
     endTime: '18:00',
     venueLocation: 'Keonjhar Indoor Stadium',
     shortDescription: 'Sub-junior, junior, and senior Taolu & Sanda bouts at Keonjhar Indoor Stadium.',
+    schedule:
+      'Day 1 (14 Feb): Weigh-ins, athlete check-in, and Sub-Junior Taolu preliminaries · Day 2 (15 Feb): Junior & Senior Taolu Finals · Day 3 (16 Feb): Sanda Finals and Medal Ceremony.',
+    guidelines:
+      'Participants must bring age-proof ID, two passport photos, and clean mouthguard/groin guard for Sanda bouts; chest guards and headguards are provided by KDWA.',
+    registrationInfo:
+      'Register through your affiliated Keonjhar dojo coach or contact the District Office 7 days before opening day.',
     eventPhoto: 'events/district-championship-arena.webp',
     eventAlt: 'Keonjhar District Wushu Championship arena',
-    buttonText: 'View Schedule',
-    buttonDestination: '/#contact',
+    buttonText: 'View Details',
+    buttonDestination: '/events',
     isVisible: true,
   },
   {
@@ -88,10 +102,15 @@ export const BASELINE_EVENTS = [
     endTime: '17:30',
     venueLocation: 'Barbil Sports Complex',
     shortDescription: 'Official district conditioning and leitai sparring camp hosted at Barbil Sports Complex.',
+    schedule:
+      'Morning (06:00–08:30): Roadwork, pad drills, and take-down mechanics · Evening (15:30–17:30): Controlled leitai sparring and scoring clinic.',
+    guidelines:
+      'Open to Junior & Senior district probables with coach endorsement; medical fitness certificate required on arrival.',
+    registrationInfo: 'Submit squad nominations through Barbil Sports Complex or District Headquarters desk.',
     eventPhoto: 'events/sanda-sparring-camp.webp',
     eventAlt: 'Two Wushu Sanda athletes sparring on raised platform',
-    buttonText: 'Camp Guidelines',
-    buttonDestination: '/#contact',
+    buttonText: 'View Details',
+    buttonDestination: '/events',
     isVisible: true,
   },
   {
@@ -104,10 +123,15 @@ export const BASELINE_EVENTS = [
     startTime: '06:30',
     endTime: '11:30',
     venueLocation: 'Kalinga Nagar Central Dojo',
-    shortDescription: 'Seven-day morning weapons and forms intensive for sub-junior and junior squads.',
+    shortDescription: 'Morning weapons and forms intensive for sub-junior and junior squads.',
+    schedule:
+      '06:30–08:00: Stance & flexibility drills · 08:30–10:15: Changquan & Nanquan compulsory forms · 10:30–11:30: Short-weapon handling & posture feedback.',
+    guidelines:
+      'Bring flat training shoes and water bottle; practice staffs and broadswords are available at the dojo rack.',
+    registrationInfo: 'Walk-in registration at Kalinga Nagar Central Dojo 30 minutes before start time.',
     eventPhoto: 'news/winter-taolu-camp.webp',
     eventAlt: 'Athletes practicing Wushu stances at spring camp',
-    buttonText: 'Register Official',
+    buttonText: 'View Details',
     buttonDestination: '/events',
     isVisible: true,
   },
@@ -122,10 +146,14 @@ export const BASELINE_EVENTS = [
     endTime: '14:00',
     venueLocation: 'Anandapur Wushu Center',
     shortDescription: 'Open-mat Taolu demonstrations and beginner admissions for sub-junior students.',
+    schedule:
+      '09:00–10:30: School team assembly & Taolu demonstration · 10:45–12:30: Guided introductory basics · 12:30–14:00: Parent Q&A and admission desk.',
+    guidelines: 'Students aged 6–16 welcome in comfortable sportswear; no prior martial arts experience required.',
+    registrationInfo: 'School sports teachers or parents may register students at Anandapur Hall or via Contact.',
     eventPhoto: 'about/wushu-practice-weapons.webp',
     eventAlt: 'Inter-school Wushu showcase at Anandapur',
-    buttonText: 'Event Details',
-    buttonDestination: '/#contact',
+    buttonText: 'View Details',
+    buttonDestination: '/events',
     isVisible: true,
   },
 ];

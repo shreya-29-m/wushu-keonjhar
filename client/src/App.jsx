@@ -1,8 +1,10 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import AdminLayout from './components/layout/AdminLayout';
 import PageLayout from './components/layout/PageLayout';
 import HomePage from './pages/HomePage';
 
+const AboutPage = lazy(() => import('./pages/AboutPage'));
 const NewsPage = lazy(() => import('./pages/NewsPage'));
 const EventsPage = lazy(() => import('./pages/EventsPage'));
 const DojosPage = lazy(() => import('./pages/DojosPage'));
@@ -138,6 +140,7 @@ export default function App() {
             }
           >
             <Route path="/" element={<HomePage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="/news" element={<NewsPage />} />
             <Route path="/events" element={<EventsPage />} />
             <Route path="/dojos" element={<DojosPage />} />
@@ -146,9 +149,11 @@ export default function App() {
             <Route path="/members" element={<MembersPage />} />
             <Route path="/faqs" element={<FaqsPage />} />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+          <Route element={<AdminLayout isDark={isDark} onToggleTheme={handleToggleTheme} />}>
             <Route path="/admin/login" element={<AdminLoginPage />} />
             <Route path="/admin" element={<AdminDashboardPage />} />
-            <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
       </Suspense>

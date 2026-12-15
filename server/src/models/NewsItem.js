@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { ISO_DATE_RE } from './validators.js';
+import { ISO_DATE_RE, isValidActionDestination } from './validators.js';
 
 const newsItemSchema = new mongoose.Schema(
   {
@@ -21,15 +21,29 @@ const newsItemSchema = new mongoose.Schema(
       enum: ['Live Update + News Page', 'Live Update Only', 'News Page Only'],
       default: 'Live Update + News Page',
     },
-    shortSummary: { type: String, required: true, trim: true, maxlength: 600 },
-    coverPhoto: { type: String, required: true, trim: true },
+    shortSummary: {
+      type: String,
+      required: function requireSummaryForNewsPage() {
+        return this.whereToShow !== 'Live Update Only';
+      },
+      default: '',
+      trim: true,
+      maxlength: 600,
+    },
+    fullContent: { type: String, default: '', trim: true, maxlength: 4000 },
+    coverPhoto: { type: String, default: '', trim: true },
     coverAlt: { type: String, default: '', trim: true },
     objectTop: { type: Boolean, default: false },
     actionButtonText: { type: String, default: '', trim: true, maxlength: 50 },
     actionButtonDestination: {
       type: String,
-      enum: ['', '/dojos', '/events', '/gallery', '/achievements', '/#contact', '/contact', '/news'],
+      trim: true,
+      maxlength: 400,
       default: '',
+      validate: {
+        validator: isValidActionDestination,
+        message: 'actionButtonDestination must be an internal site route or valid http(s) URL.',
+      },
     },
     isVisible: { type: Boolean, default: true },
   },

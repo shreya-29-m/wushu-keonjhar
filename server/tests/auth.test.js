@@ -52,6 +52,7 @@ async function startAuthTestServer() {
 
   const authDeps = {
     jwtSecret: TEST_SECRET,
+    platformRecoveryKey: 'super-secure-recovery-token-2026',
     findUserByEmail: async (email) => Array.from(users.values()).find((u) => u.email === email) || null,
     findUserById: async (id) => users.get(id) || null,
     updatePasswordHash: async (id, nextHash) => {
@@ -106,6 +107,14 @@ test('POST /api/auth/login issues JWT, rejects bad credentials or disabled accou
       body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'wrong' }),
     });
     assert.equal(badPassRes.status, 401);
+
+    const disabledWrongPassRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'disabled@keonjharwushu.org', password: 'wrong-password' }),
+    });
+    assert.equal(disabledWrongPassRes.status, 401);
+    assert.equal((await disabledWrongPassRes.json()).error, 'Invalid email or password.');
 
     const disabledRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
@@ -230,6 +239,80 @@ test('POST /api/auth/login enforces 10 attempts per 15 minutes and trusts single
       body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'WushuPass123!' }),
     });
     assert.equal(otherIpRes.status, 200);
+
+    // 9 failed attempts + 1 successful login from a fresh IP must reset failure counter
+    for (let i = 0; i < 9; i += 1) {
+      const failRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.12' },
+        body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'wrong' }),
+      });
+      assert.equal(failRes.status, 401);
+    }
+    const successResetRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.12' },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'WushuPass123!' }),
+    });
+    assert.equal(successResetRes.status, 200);
+
+    for (let i = 0; i < 3; i += 1) {
+      const postResetFail = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.12' },
+        body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'wrong' }),
+      });
+      assert.equal(postResetFail.status, 401);
+    }
+  } finally {
+    server.close();
+  }
+});
+
+test('POST /api/auth/platform-recovery enforces recovery key, target platform_admin role, and zero enumeration', async () => {
+  const { server, baseUrl } = await startAuthTestServer();
+  try {
+    const nonPlatformRes = await fetch(`${baseUrl}/api/auth/platform-recovery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'editor@keonjharwushu.org',
+        recoveryKey: 'super-secure-recovery-token-2026',
+        newPassword: 'RecoveredPass123!',
+      }),
+    });
+    assert.equal(nonPlatformRes.status, 401);
+    assert.equal((await nonPlatformRes.json()).error, 'Invalid recovery credentials.');
+
+    const wrongKeyRes = await fetch(`${baseUrl}/api/auth/platform-recovery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'platform@keonjharwushu.org',
+        recoveryKey: 'wrong-key-value-12345',
+        newPassword: 'RecoveredPass123!',
+      }),
+    });
+    assert.equal(wrongKeyRes.status, 401);
+    assert.equal((await wrongKeyRes.json()).error, 'Invalid recovery credentials.');
+
+    const okRes = await fetch(`${baseUrl}/api/auth/platform-recovery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'platform@keonjharwushu.org',
+        recoveryKey: 'super-secure-recovery-token-2026',
+        newPassword: 'RecoveredPass123!',
+      }),
+    });
+    assert.equal(okRes.status, 200);
+
+    const loginNewRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'platform@keonjharwushu.org', password: 'RecoveredPass123!' }),
+    });
+    assert.equal(loginNewRes.status, 200);
   } finally {
     server.close();
   }

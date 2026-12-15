@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
 import SiteImage from '../components/common/SiteImage';
@@ -15,7 +16,9 @@ const MEDIA_FILTERS = [
 ];
 
 export default function GalleryPage() {
-  const [activeAlbumId, setActiveAlbumId] = useState('all');
+  const [searchParams] = useSearchParams();
+  const initialAlbum = searchParams.get('album') || 'all';
+  const [activeAlbumId, setActiveAlbumId] = useState(initialAlbum);
   const [activeMedia, setActiveMedia] = useState('all');
   const [modalState, setModalState] = useState(null);
 
@@ -60,7 +63,7 @@ export default function GalleryPage() {
                 >
                   <SiteImage
                     src={album.albumCoverPhoto}
-                    alt={album.albumName}
+                    alt={album.albumCoverAlt || album.albumName}
                     className="w-16 h-16 rounded object-cover shrink-0"
                   />
                   <div>
@@ -132,14 +135,14 @@ export default function GalleryPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
               {visibleCards.map((card) => (
                 <button
-                  key={card.id}
+                  key={`${card.id}-${card.albumId || activeAlbumId}`}
                   type="button"
                   onClick={() => openModal(card.albumId, card.itemIndex)}
                   className="group relative aspect-[4/3] rounded overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-pine-overlay text-left"
                 >
                   <SiteImage
                     src={card.mediaUrl}
-                    alt={card.title}
+                    alt={card.altText || card.title}
                     className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-state-change"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-pine-overlay/90 via-pine-overlay/35 to-transparent" />

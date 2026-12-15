@@ -1,9 +1,14 @@
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { getBranding, getFooterData } from '../../services/siteConfigService';
+import { useBranding } from '../../hooks/useBranding';
+import { getFooterData } from '../../services/siteConfigService';
 import NavLink from '../common/NavLink';
+import SiteImage from '../common/SiteImage';
 
 export default function Footer() {
-  const { data: branding } = useAsyncData(getBranding, { associationFullName: 'Keonjhar District Wushu Association' });
+  const branding = useBranding({
+    associationFullName: 'Keonjhar District Wushu Association',
+    associationLogo: 'home/kdwa-emblem.svg',
+  });
   const { data: footer } = useAsyncData(getFooterData, {
     shortIntro: '',
     officeAddressLines: [],
@@ -21,6 +26,15 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-xl text-center">
           {/* Column 1: Brand */}
           <div className="flex flex-col items-center gap-gutter-sm">
+            {branding.associationLogo && (
+              <SiteImage
+                src={branding.associationLogo}
+                alt={`${branding.associationFullName} logo`}
+                width={56}
+                height={56}
+                className="h-14 w-14 rounded-full bg-light-surface-container-lowest/95 p-1 object-contain shadow-sm"
+              />
+            )}
             <h3 className="font-headline text-headline-md text-light-on-primary">{branding.associationFullName}</h3>
             <p className="font-body text-body-sm text-light-on-primary/80 max-w-xs text-pretty">{footer.shortIntro}</p>
           </div>

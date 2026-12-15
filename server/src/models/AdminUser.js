@@ -22,6 +22,7 @@ const adminUserSchema = new mongoose.Schema(
       enum: ['platform_admin', 'district_admin'],
       default: 'district_admin',
     },
+    roleId: { type: String, default: '', trim: true },
     permissions: { type: [String], default: [] },
     isActive: { type: Boolean, default: true },
   },

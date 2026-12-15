@@ -1,49 +1,76 @@
-import { ABOUT_ASSOCIATION, ABOUT_WUSHU, TESTIMONIALS } from '../data/aboutData';
+import {
+  ABOUT_ASSOCIATION,
+  ABOUT_PAGE_SECTIONS,
+  ABOUT_WUSHU,
+  ABOUT_WUSHU_SECTIONS,
+  AFFILIATED_LINKS,
+  TESTIMONIALS,
+} from '../data/aboutData';
 import { ACHIEVEMENTS } from '../data/achievementsData';
 import { DOJOS } from '../data/dojosData';
 import { ACTIVE_ATHLETES_COUNTER, HERO_BANNER } from '../data/heroData';
 import { MEMBERS } from '../data/membersData';
-import { FOOTER_QUICK_LINKS, MORE_NAV_LINKS, NAV_LINKS } from '../data/navigationData';
+import {
+  ABOUT_DROPDOWN_LINKS,
+  FOOTER_QUICK_LINKS,
+  MORE_BUTTON_LABEL,
+  MORE_NAV_LINKS,
+  NAV_LINKS,
+} from '../data/navigationData';
 import { ANNOUNCEMENTS, BRANDING, CONTACT_SECTION_CONFIG, FOOTER_DATA } from '../data/siteConfigData';
 import { fetchWithFallback } from '../lib/api';
 
-async function loadHomeOrNull() {
-  return fetchWithFallback('/public/home', () => null);
+async function loadHomeOrNull(options = {}) {
+  return fetchWithFallback('/public/home', () => null, options);
 }
 
 function buildQuickLinks(primaryLinks = [], moreLinks = []) {
-  const order = ['About', 'News', 'Events', 'Gallery', 'Achievements', 'Dojos'];
+  const order = ['nav-about', 'nav-news', 'nav-events', 'nav-gallery', 'nav-achievements', 'nav-dojos'];
   return [...primaryLinks.filter((l) => l.showInFooter), ...moreLinks.filter((l) => l.showInFooter)].sort(
-    (a, b) => order.indexOf(a.label) - order.indexOf(b.label),
+    (a, b) => order.indexOf(a.id) - order.indexOf(b.id),
   );
+}
+
+export function notifyBrandingUpdated() {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new Event('kdwa:branding-updated'));
+  }
 }
 
 export async function getBranding() {
   const home = await loadHomeOrNull();
   if (home?.siteConfig?.branding) {
+    const logo =
+      home.siteConfig.branding.associationLogo !== undefined
+        ? home.siteConfig.branding.associationLogo
+        : (home.siteConfig.platformSettings?.associationLogo ?? BRANDING.associationLogo);
     return {
       ...BRANDING,
       ...home.siteConfig.branding,
-      associationLogo: home.siteConfig.platformSettings?.associationLogo ?? BRANDING.associationLogo,
+      associationLogo: logo,
     };
   }
   return BRANDING;
 }
 
-export async function getNavigationLinks() {
-  const home = await loadHomeOrNull();
+export async function getNavigationLinks(options = {}) {
+  const home = await loadHomeOrNull(options);
   const navbar = home?.siteConfig?.navbar;
   if (navbar?.primaryLinks?.length) {
     const more = navbar.moreLinks || MORE_NAV_LINKS;
     return {
       primary: navbar.primaryLinks,
       more,
+      aboutDropdown: navbar.aboutDropdownLinks ?? ABOUT_DROPDOWN_LINKS,
+      moreButtonLabel: navbar.moreButtonLabel || MORE_BUTTON_LABEL,
       footerQuickLinks: buildQuickLinks(navbar.primaryLinks, more),
     };
   }
   return {
     primary: NAV_LINKS,
     more: MORE_NAV_LINKS,
+    aboutDropdown: ABOUT_DROPDOWN_LINKS,
+    moreButtonLabel: MORE_BUTTON_LABEL,
     footerQuickLinks: FOOTER_QUICK_LINKS,
   };
 }
@@ -108,8 +135,8 @@ export async function getHeroData() {
   return { banner: HERO_BANNER, stats };
 }
 
-export async function getAboutData() {
-  const home = await loadHomeOrNull();
+export async function getAboutData(options = {}) {
+  const home = await loadHomeOrNull(options);
   if (home?.siteConfig?.aboutWushu && home?.siteConfig?.aboutAssociation) {
     return {
       aboutWushu: home.siteConfig.aboutWushu,
@@ -118,12 +145,23 @@ export async function getAboutData() {
     };
   }
 
-  const visibleTestimonials = TESTIMONIALS.filter((t) => t.approvedForPublication).sort(
-    (a, b) => a.displayOrder - b.displayOrder,
-  );
+  const visibleTestimonials = TESTIMONIALS.filter(
+    (t) => t.isVisible !== false && t.approvedForPublication !== false,
+  ).sort((a, b) => (a.displayOrder ?? 1) - (b.displayOrder ?? 1));
   return {
     aboutWushu: ABOUT_WUSHU,
     aboutAssociation: ABOUT_ASSOCIATION,
     testimonials: visibleTestimonials,
+  };
+}
+
+export async function getAboutPageData(options = {}) {
+  const { aboutWushu, aboutAssociation } = await getAboutData(options);
+  return {
+    aboutWushu,
+    aboutAssociation,
+    sections: aboutAssociation?.detailSections ?? ABOUT_PAGE_SECTIONS,
+    aboutWushuSections: aboutWushu?.detailSections ?? ABOUT_WUSHU_SECTIONS,
+    affiliatedLinks: aboutAssociation?.affiliatedLinks ?? AFFILIATED_LINKS,
   };
 }

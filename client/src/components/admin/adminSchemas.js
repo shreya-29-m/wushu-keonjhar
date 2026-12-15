@@ -1,251 +1,115 @@
+import { ADMIN_COLLECTIONS } from './adminCollectionSchemas';
+import {
+  ALL_ASSIGNABLE_PERMISSIONS,
+  canAccessSiteConfigSection,
+  canManageTargetAccount,
+  hasPermission,
+} from './adminPermissions';
 import { SITE_CONFIG_SECTIONS } from './siteConfigSchemas';
 
-export { SITE_CONFIG_SECTIONS };
+export {
+  ADMIN_COLLECTIONS,
+  ALL_ASSIGNABLE_PERMISSIONS,
+  SITE_CONFIG_SECTIONS,
+  canAccessSiteConfigSection,
+  canManageTargetAccount,
+  hasPermission,
+};
 
-export function hasPermission(user, code) {
-  if (!user) return false;
-  if (user.role === 'platform_admin') return true;
-  return Array.isArray(user.permissions) && user.permissions.includes(code);
+function readNestedValue(obj, path) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  if (!path.includes('.')) return obj[path];
+  return path.split('.').reduce((acc, part) => (acc && typeof acc === 'object' ? acc[part] : undefined), obj);
 }
 
-export function canAccessSiteConfigSection(user, section, mode = 'view') {
-  if (!user || !section) return false;
-  if (user.role === 'platform_admin') return true;
-  if (section.platformOnly) return false;
-  return hasPermission(user, mode === 'edit' ? section.editPerm : section.viewPerm);
+function writeNestedValue(target, path, value) {
+  if (!path.includes('.')) {
+    target[path] = value;
+    return;
+  }
+  const [parent, child] = path.split('.');
+  if (!target[parent] || typeof target[parent] !== 'object') {
+    target[parent] = {};
+  }
+  target[parent][child] = value;
 }
-
-export const ADMIN_COLLECTIONS = [
-  {
-    key: 'news',
-    label: 'News',
-    permPrefix: 'news',
-    titleField: 'headline',
-    subtitleField: 'publishDate',
-    fields: [
-      { name: 'headline', label: 'Headline', type: 'text', required: true },
-      { name: 'publishDate', label: 'Publish Date', type: 'date', required: true },
-      {
-        name: 'category',
-        label: 'Category',
-        type: 'select',
-        options: ['Facility', 'Training', 'Selection', 'Admissions', 'Championship', 'General'],
-        required: true,
-      },
-      {
-        name: 'whereToShow',
-        label: 'Where to Show',
-        type: 'select',
-        options: ['Live Update + News Page', 'Live Update Only', 'News Page Only'],
-        required: true,
-      },
-      { name: 'shortSummary', label: 'Short Summary', type: 'textarea', required: true },
-      { name: 'coverPhoto', label: 'Cover Photo Path', type: 'text', required: true },
-    ],
-  },
-  {
-    key: 'events',
-    label: 'Events',
-    permPrefix: 'events',
-    titleField: 'eventTitle',
-    subtitleField: 'startDate',
-    fields: [
-      { name: 'eventTitle', label: 'Event Title', type: 'text', required: true },
-      {
-        name: 'eventType',
-        label: 'Event Type',
-        type: 'select',
-        options: ['Championship', 'Training Camp', 'Showcase'],
-        required: true,
-      },
-      {
-        name: 'ageCategory',
-        label: 'Age Category',
-        type: 'select',
-        options: ['Sub-Junior', 'Junior', 'Senior', 'Combined'],
-        required: true,
-      },
-      { name: 'startDate', label: 'Start Date', type: 'date', required: true },
-      { name: 'endDate', label: 'End Date', type: 'date', required: false },
-      { name: 'startTime', label: 'Start Time', type: 'time', required: true },
-      { name: 'endTime', label: 'End Time', type: 'time', required: false },
-      { name: 'venueLocation', label: 'Venue / Location', type: 'text', required: true },
-      { name: 'shortDescription', label: 'Short Description', type: 'textarea', required: true },
-      { name: 'eventPhoto', label: 'Event Photo Path', type: 'text', required: true },
-      { name: 'buttonText', label: 'Button Text', type: 'text', required: true },
-      {
-        name: 'buttonDestination',
-        label: 'Button Destination',
-        type: 'select',
-        options: ['/#contact', '/contact', '/dojos', '/events', '/gallery', '/news', '/achievements'],
-        required: true,
-      },
-    ],
-  },
-  {
-    key: 'dojos',
-    label: 'Dojos',
-    permPrefix: 'dojos',
-    titleField: 'dojoName',
-    subtitleField: 'townArea',
-    fields: [
-      { name: 'key', label: 'Map Key', type: 'text', required: true },
-      { name: 'dojoName', label: 'Short Dojo Name', type: 'text', required: true },
-      { name: 'fullName', label: 'Full Dojo Name', type: 'text', required: true },
-      {
-        name: 'townArea',
-        label: 'Town / Area',
-        type: 'select',
-        options: ['Keonjhar Town', 'Barbil', 'Anandapur', 'Joda', 'Champua'],
-        required: true,
-      },
-      { name: 'headCoachId', label: 'Head Coach ID', type: 'text', required: true },
-      { name: 'headCoachName', label: 'Head Coach Name', type: 'text', required: true },
-      { name: 'morningStartTime', label: 'Morning Start Time', type: 'time', required: false },
-      { name: 'morningEndTime', label: 'Morning End Time', type: 'time', required: false },
-      { name: 'eveningStartTime', label: 'Evening Start Time', type: 'time', required: false },
-      { name: 'eveningEndTime', label: 'Evening End Time', type: 'time', required: false },
-      { name: 'dojoPhoto', label: 'Dojo Photo Path', type: 'text', required: true },
-      { name: 'fullAddress', label: 'Full Address', type: 'textarea', required: true },
-      { name: 'shortMapLabel', label: 'Short Map Label', type: 'text', required: true },
-    ],
-  },
-  {
-    key: 'achievements',
-    label: 'Achievements',
-    permPrefix: 'achievements',
-    titleField: 'athleteName',
-    subtitleField: 'eventChampionshipName',
-    fields: [
-      { name: 'athleteName', label: 'Athlete Name', type: 'text', required: true },
-      {
-        name: 'ageCategory',
-        label: 'Age Category',
-        type: 'select',
-        options: ['Sub-Junior', 'Junior', 'Senior'],
-        required: true,
-      },
-      {
-        name: 'competitionLevel',
-        label: 'Competition Level',
-        type: 'select',
-        options: ['International', 'National', 'State'],
-        required: true,
-      },
-      { name: 'medalWon', label: 'Medal Won', type: 'select', options: ['Gold', 'Silver', 'Bronze'], required: true },
-      { name: 'eventChampionshipName', label: 'Event / Championship Name', type: 'text', required: true },
-      { name: 'achievementSummary', label: 'Achievement Summary', type: 'textarea', required: true },
-      { name: 'athletePhoto', label: 'Athlete Photo Path', type: 'text', required: true },
-    ],
-  },
-  {
-    key: 'members',
-    label: 'Members',
-    permPrefix: 'members',
-    titleField: 'fullName',
-    subtitleField: 'officialTitle',
-    fields: [
-      { name: 'fullName', label: 'Full Name', type: 'text', required: true },
-      {
-        name: 'roleCategory',
-        label: 'Role Category',
-        type: 'select',
-        options: ['Executive Board', 'Head Coaches', 'Referees & Judges'],
-        required: true,
-      },
-      { name: 'officialTitle', label: 'Official Title', type: 'text', required: true },
-      { name: 'shortBio', label: 'Short Bio', type: 'textarea', required: true },
-      { name: 'profilePhoto', label: 'Profile Photo Path', type: 'text', required: true },
-    ],
-  },
-  {
-    key: 'sponsors',
-    label: 'Sponsors',
-    permPrefix: 'sponsors',
-    titleField: 'organizationName',
-    subtitleField: 'organizationLogo',
-    fields: [
-      { name: 'organizationName', label: 'Organization Name', type: 'text', required: true },
-      { name: 'organizationLogo', label: 'Organization Logo Path', type: 'text', required: true },
-    ],
-  },
-  {
-    key: 'faqs',
-    label: 'FAQs',
-    permPrefix: 'faqs',
-    titleField: 'question',
-    subtitleField: 'topic',
-    fields: [
-      {
-        name: 'topic',
-        label: 'Topic',
-        type: 'select',
-        options: ['Admissions', 'Training & Gear', 'Competitions', 'Safety & Rules'],
-        required: true,
-      },
-      { name: 'question', label: 'Question', type: 'text', required: true },
-      { name: 'answer', label: 'Answer', type: 'textarea', required: true },
-    ],
-  },
-  {
-    key: 'testimonials',
-    label: 'Testimonials',
-    permPrefix: 'testimonials',
-    titleField: 'personDisplayName',
-    subtitleField: 'role',
-    fields: [
-      { name: 'personDisplayName', label: 'Person Display Name', type: 'text', required: true },
-      {
-        name: 'role',
-        label: 'Role',
-        type: 'select',
-        options: ['Athlete', 'Parent', 'Coach', 'Alumni', 'Others'],
-        required: true,
-      },
-      { name: 'testimonial', label: 'Testimonial', type: 'textarea', required: true },
-    ],
-  },
-  {
-    key: 'gallery-albums',
-    label: 'Gallery Albums',
-    permPrefix: 'gallery',
-    titleField: 'albumName',
-    subtitleField: 'id',
-    fields: [
-      { name: 'albumName', label: 'Album Name', type: 'text', required: true },
-      { name: 'albumCoverPhoto', label: 'Album Cover Photo Path', type: 'text', required: true },
-    ],
-  },
-  {
-    key: 'gallery-media',
-    label: 'Photos & Videos',
-    permPrefix: 'photos',
-    titleField: 'title',
-    subtitleField: 'mediaType',
-    fields: [
-      { name: 'albumId', label: 'Album ID', type: 'text', required: true },
-      { name: 'mediaType', label: 'Media Type', type: 'select', options: ['photo', 'video'], required: true },
-      { name: 'title', label: 'Title', type: 'text', required: true },
-      { name: 'captureDate', label: 'Capture Date', type: 'date', required: true },
-      { name: 'shortCaption', label: 'Short Caption', type: 'text', required: false },
-      { name: 'mediaUrl', label: 'Photo / Cover Path', type: 'text', required: true },
-      { name: 'videoUrl', label: 'YouTube Video URL', type: 'text', required: false },
-    ],
-  },
-];
 
 export function buildInitialFormState(fields) {
   const initial = {};
   for (const field of fields) {
-    initial[field.name] = field.type === 'select' && field.options?.length ? field.options[0] : '';
+    if (field.type === 'checkbox') {
+      initial[field.name] = Boolean(field.defaultValue);
+    } else if (field.type === 'checkboxGroup') {
+      initial[field.name] = Array.isArray(field.defaultValue) ? [...field.defaultValue] : [];
+    } else if (field.type === 'lines') {
+      initial[field.name] = Array.isArray(field.defaultValue) ? [...field.defaultValue] : [];
+    } else if (field.type === 'number') {
+      initial[field.name] = field.defaultValue ?? '';
+    } else if (field.defaultValue !== undefined) {
+      initial[field.name] = field.defaultValue;
+    } else {
+      initial[field.name] = field.type === 'select' && field.options?.length ? field.options[0] : '';
+    }
   }
   return initial;
 }
 
+export function readCollectionFormValues(fields, item) {
+  const populated = buildInitialFormState(fields);
+  for (const field of fields) {
+    const val = readNestedValue(item, field.name);
+    if (val !== undefined && val !== null) {
+      populated[field.name] = val;
+    }
+  }
+  return populated;
+}
+
+export function buildCollectionPayload(fields, formData) {
+  const payload = {};
+  for (const field of fields) {
+    const raw = formData[field.name];
+    if (field.type === 'number') {
+      if (raw === '' || raw === null || raw === undefined) {
+        if (field.nullableNumber) {
+          writeNestedValue(payload, field.name, null);
+        } else if (!field.omitEmptyNumber) {
+          writeNestedValue(payload, field.name, 0);
+        }
+      } else {
+        writeNestedValue(payload, field.name, Number(raw));
+      }
+    } else {
+      writeNestedValue(payload, field.name, raw);
+    }
+  }
+  return payload;
+}
+
+export const ADMIN_TAB_GROUPS = [
+  { key: 'content', label: 'Website Content' },
+  { key: 'directory', label: 'Dojos & People' },
+  { key: 'gallery', label: 'Gallery' },
+  { key: 'admin', label: 'Settings & Access' },
+];
+
+const COLLECTION_GROUP_MAP = {
+  news: 'content',
+  events: 'content',
+  achievements: 'content',
+  testimonials: 'content',
+  faqs: 'content',
+  dojos: 'directory',
+  members: 'directory',
+  sponsors: 'directory',
+  'gallery-albums': 'gallery',
+  'gallery-media': 'gallery',
+};
+
 export function getVisibleAdminTabs(user) {
   const tabs = [];
-  if (user?.role === 'platform_admin' || SITE_CONFIG_SECTIONS.some((sec) => hasPermission(user, sec.viewPerm))) {
-    tabs.push({ id: 'site-config', label: 'Site Config', kind: 'site-config' });
+  if (hasPermission(user, 'about.view')) {
+    tabs.push({ id: 'about-page', label: 'About Page', kind: 'about-page', group: 'content' });
   }
   for (const col of ADMIN_COLLECTIONS) {
     const canView =
@@ -253,11 +117,29 @@ export function getVisibleAdminTabs(user) {
         ? hasPermission(user, 'photos.view') || hasPermission(user, 'videos.view')
         : hasPermission(user, `${col.permPrefix}.view`);
     if (canView) {
-      tabs.push({ id: col.key, label: col.label, kind: 'collection', collection: col });
+      tabs.push({
+        id: col.key,
+        label: col.label,
+        kind: 'collection',
+        group: COLLECTION_GROUP_MAP[col.key] || 'content',
+        collection: col,
+      });
     }
   }
+  if (hasPermission(user, 'dojos.view')) {
+    tabs.push({ id: 'dojo-requests', label: 'Dojo Enquiries', kind: 'dojo-requests', group: 'directory' });
+  }
+  if (user?.role === 'platform_admin' || SITE_CONFIG_SECTIONS.some((sec) => hasPermission(user, sec.viewPerm))) {
+    tabs.push({ id: 'site-config', label: 'Website Settings', kind: 'site-config', group: 'admin' });
+  }
   if (hasPermission(user, 'messages.view')) {
-    tabs.push({ id: 'messages', label: 'Contact Messages', kind: 'messages' });
+    tabs.push({ id: 'messages', label: 'Contact Messages', kind: 'messages', group: 'admin' });
+  }
+  if (hasPermission(user, 'users.view')) {
+    tabs.push({ id: 'users', label: 'Users', kind: 'users', group: 'admin' });
+  }
+  if (hasPermission(user, 'roles.view')) {
+    tabs.push({ id: 'roles', label: 'Roles', kind: 'roles', group: 'admin' });
   }
   return tabs;
 }
