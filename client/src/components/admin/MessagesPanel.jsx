@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { deleteAdminMessage, listAdminMessages } from '../../services/adminService';
 import Button from '../common/Button';
+import { useToast } from '../../hooks/useToast';
 import { hasPermission } from './adminSchemas';
 
 export default function MessagesPanel({ user }) {
+  const toast = useToast();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -41,9 +43,12 @@ export default function MessagesPanel({ user }) {
     setError('');
     try {
       await deleteAdminMessage(id);
+      toast.success('Contact message deleted.');
       await refreshMessages();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete message.');
+      const msg = err instanceof Error ? err.message : 'Failed to delete message.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 

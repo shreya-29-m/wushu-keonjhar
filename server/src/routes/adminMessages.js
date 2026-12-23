@@ -9,7 +9,11 @@ function createDefaultMessagesStore() {
   };
 }
 
-export function createAdminMessagesRouter({ requireAuth, messagesStore = createDefaultMessagesStore() } = {}) {
+export function createAdminMessagesRouter({
+  requireAuth,
+  messagesStore = createDefaultMessagesStore(),
+  auditLogger = null,
+} = {}) {
   const router = Router();
   router.use(requireAuth);
 
@@ -28,6 +32,12 @@ export function createAdminMessagesRouter({ requireAuth, messagesStore = createD
       if (!deleted) {
         return res.status(404).json({ error: 'Contact message not found.' });
       }
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'message.delete',
+        targetType: 'messages',
+        targetId: req.params.id,
+      });
       return res.json({ deleted: true, id: req.params.id });
     } catch (err) {
       return next(err);

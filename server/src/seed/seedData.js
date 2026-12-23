@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import Achievement from '../models/Achievement.js';
+import AdminRole from '../models/AdminRole.js';
 import Dojo from '../models/Dojo.js';
 import EventItem from '../models/EventItem.js';
 import FaqItem from '../models/FaqItem.js';
@@ -18,6 +19,33 @@ import { BASELINE_FAQS, BASELINE_SITE_CONFIG, BASELINE_TESTIMONIALS } from './ba
 import { BASELINE_ACHIEVEMENTS, BASELINE_EVENTS, BASELINE_NEWS, BASELINE_SPONSORS } from './baselineContentData.js';
 import { BASELINE_DOJOS, BASELINE_MEMBERS } from './baselineDojosMembersData.js';
 import { BASELINE_GALLERY_ALBUMS, BASELINE_GALLERY_MEDIA } from './baselineGalleryData.js';
+import { ASSOCIATION_ADMIN_ROLE_ID, PREDEFINED_SYSTEM_ROLES } from './baselineRolesData.js';
+
+export async function ensurePredefinedSystemRoles(AdminRoleModel = AdminRole) {
+  if (typeof AdminRoleModel?.updateOne !== 'function') {
+    return 0;
+  }
+  let upserted = 0;
+  for (const role of PREDEFINED_SYSTEM_ROLES) {
+    const res = await AdminRoleModel.updateOne({ id: role.id }, { $setOnInsert: role }, { upsert: true });
+    if (res?.upsertedCount > 0) {
+      upserted += 1;
+    } else if (role.id === ASSOCIATION_ADMIN_ROLE_ID && typeof AdminRoleModel.findOne === 'function') {
+      const q = AdminRoleModel.findOne({ id: role.id });
+      const existing = typeof q?.lean === 'function' ? await q.lean() : await q;
+      const perms = Array.isArray(existing?.permissions) ? existing.permissions : [];
+      const isLegacy71Default =
+        perms.length === 71 && !perms.some((p) => p.startsWith('users.') || p.startsWith('roles.'));
+      if (isLegacy71Default) {
+        await AdminRoleModel.updateOne(
+          { id: role.id },
+          { $set: { permissions: role.permissions, description: role.description } },
+        );
+      }
+    }
+  }
+  return upserted;
+}
 
 export async function migrateGalleryMediaRecords(GalleryMediaModel = GalleryMedia) {
   if (typeof GalleryMediaModel?.find !== 'function' || typeof GalleryMediaModel?.updateOne !== 'function') {
@@ -121,11 +149,13 @@ function getCollectionDefs(models = {}) {
     AchievementModel = Achievement,
     MemberModel = Member,
     SponsorModel = Sponsor,
+    AdminRoleModel = Object.keys(models).length > 0 ? null : AdminRole,
   } = models;
 
   return {
     SiteConfigModel,
     GalleryMediaModel,
+    AdminRoleModel,
     entries: [
       ['testimonials', TestimonialModel, BASELINE_TESTIMONIALS],
       ['news', NewsItemModel, BASELINE_NEWS],
@@ -142,7 +172,7 @@ function getCollectionDefs(models = {}) {
 }
 
 export async function seedDatabase(models = {}) {
-  const { SiteConfigModel, GalleryMediaModel, entries } = getCollectionDefs(models);
+  const { SiteConfigModel, GalleryMediaModel, AdminRoleModel, entries } = getCollectionDefs(models);
 
   await SiteConfigModel.updateOne(
     { singletonKey: BASELINE_SITE_CONFIG.singletonKey },
@@ -152,13 +182,14 @@ export async function seedDatabase(models = {}) {
 
   const counts = await Promise.all(entries.map(([, Model, items]) => upsertCollectionById(Model, items)));
   const summary = Object.fromEntries(entries.map(([key], idx) => [key, counts[idx]]));
+  summary.systemRoles = await ensurePredefinedSystemRoles(AdminRoleModel);
   summary.migratedSiteConfigPaths = await migrateSiteConfigDefaults(SiteConfigModel);
   summary.migratedGalleryMedia = await migrateGalleryMediaRecords(GalleryMediaModel);
   return summary;
 }
 
 export async function ensureBaselineData(models = {}) {
-  const { SiteConfigModel, GalleryMediaModel, entries } = getCollectionDefs(models);
+  const { SiteConfigModel, GalleryMediaModel, AdminRoleModel, entries } = getCollectionDefs(models);
 
   await SiteConfigModel.updateOne(
     { singletonKey: BASELINE_SITE_CONFIG.singletonKey },
@@ -168,6 +199,7 @@ export async function ensureBaselineData(models = {}) {
 
   const counts = await Promise.all(entries.map(([, Model, items]) => upsertIfCollectionEmpty(Model, items)));
   const summary = Object.fromEntries(entries.map(([key], idx) => [key, counts[idx]]));
+  summary.systemRoles = await ensurePredefinedSystemRoles(AdminRoleModel);
   summary.migratedSiteConfigPaths = await migrateSiteConfigDefaults(SiteConfigModel);
   summary.migratedGalleryMedia = await migrateGalleryMediaRecords(GalleryMediaModel);
   return summary;

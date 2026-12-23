@@ -1,71 +1,65 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import {
-  ASSIGNABLE_PERMISSION_CODES,
-  callerHasAllPermissions,
+  callerCanDelegatePermissions,
   canManageTargetAccount,
+  canViewTargetAccount,
+  requireAnyPermission,
   requirePermission,
   sanitizeAdminUser,
 } from '../middleware/auth.js';
-import AdminRole from '../models/AdminRole.js';
-import AdminUser from '../models/AdminUser.js';
+import {
+  assertNotLastPlatformAdmin,
+  canAssignRoleToUser,
+  createDefaultUsersRolesStore,
+  isHigherSystemRole,
+  isProtectedSystemRole,
+  isReservedRoleName,
+  normalizeRoleRecord,
+  resolveUserPermissionsAndRole,
+  validatePermissionList,
+} from '../utils/userRoleHelpers.js';
 
-function validatePermissionList(list) {
-  if (!Array.isArray(list)) return { error: 'Permissions must be an array.' };
-  const unique = Array.from(new Set(list.map((p) => String(p || '').trim()).filter(Boolean)));
-  const invalid = unique.filter((p) => !ASSIGNABLE_PERMISSION_CODES.has(p));
-  if (invalid.length > 0) {
-    return { error: `Invalid or restricted permission code: ${invalid.join(', ')}` };
-  }
-  return { permissions: unique };
+function handleRouteError(err, res, next) {
+  if (err?.statusCode) return res.status(err.statusCode).json({ error: err.message });
+  if (err?.name === 'ValidationError') return res.status(400).json({ error: err.message });
+  return next(err);
 }
 
-function createDefaultUsersRolesStore() {
-  return {
-    listUsers: async () => (await AdminUser.find({}).sort({ name: 1 }).lean()).map(sanitizeAdminUser),
-    findUserById: (id) => AdminUser.findOne({ id }).lean(),
-    findUserByEmail: (email) => AdminUser.findOne({ email: email.toLowerCase() }).lean(),
-    createUser: async (payload) => {
-      const doc = new AdminUser(payload);
-      await doc.validate();
-      return sanitizeAdminUser((await AdminUser.create(doc.toObject())).toObject());
-    },
-    updateUser: async (id, patch) => {
-      const updated = await AdminUser.findOneAndUpdate(
-        { id },
-        { $set: patch },
-        { new: true, runValidators: true },
-      ).lean();
-      return sanitizeAdminUser(updated);
-    },
-    syncUsersByRoleId: (roleId, permissions) => AdminUser.updateMany({ roleId }, { $set: { permissions } }),
-    deleteUser: (id) => AdminUser.findOneAndDelete({ id }).lean(),
-    countUsersWithRoleId: (roleId) => AdminUser.countDocuments({ roleId }),
-    listRoles: () => AdminRole.find({}).sort({ name: 1 }).lean(),
-    findRoleById: (id) => AdminRole.findOne({ id }).lean(),
-    createRole: async (payload) => {
-      const doc = new AdminRole(payload);
-      await doc.validate();
-      return (await AdminRole.create(doc.toObject())).toObject();
-    },
-    updateRole: (id, patch) =>
-      AdminRole.findOneAndUpdate({ id }, { $set: patch }, { new: true, runValidators: true }).lean(),
-    deleteRole: (id) => AdminRole.findOneAndDelete({ id }).lean(),
-  };
-}
-
-export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = createDefaultUsersRolesStore() } = {}) {
+export function createAdminUsersRolesRouter({
+  requireAuth,
+  userRoleStore = createDefaultUsersRolesStore(),
+  auditLogger = null,
+} = {}) {
   const router = Router();
   router.use(requireAuth);
+
+  const recordAudit = (req, action, targetType, targetId, details = {}, status = 'success') =>
+    auditLogger?.record({ actor: req.user, action, targetType, targetId, details, status });
 
   router.get('/users', requirePermission('users.view'), async (req, res, next) => {
     try {
       const users = await userRoleStore.listUsers();
-      return res.json(users.map(sanitizeAdminUser));
+      return res.json(users.map(sanitizeAdminUser).filter((u) => canViewTargetAccount(req.user, u)));
     } catch (err) {
       return next(err);
     }
   });
+
+  router.get(
+    '/users/role-options',
+    requireAnyPermission(['users.view', 'users.create', 'users.edit', 'roles.view']),
+    async (req, res, next) => {
+      try {
+        if (typeof userRoleStore.ensureSystemRoles === 'function') await userRoleStore.ensureSystemRoles();
+        const roles = await userRoleStore.listRoles();
+        const normalized = roles.map((r) => normalizeRoleRecord(r));
+        return res.json(normalized.filter((r) => canAssignRoleToUser(req.user, r)));
+      } catch (err) {
+        return next(err);
+      }
+    },
+  );
 
   router.post('/users', requirePermission('users.create'), async (req, res, next) => {
     try {
@@ -82,18 +76,12 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
         return res.status(400).json({ error: 'Name, email, and initial password (8+ chars) are required.' });
       }
 
-      let requestedPerms = Array.isArray(req.body?.permissions) ? req.body.permissions : [];
-      if (roleId) {
-        const roleDoc = await userRoleStore.findRoleById(roleId);
-        if (!roleDoc) return res.status(400).json({ error: 'Selected role does not exist.' });
-        requestedPerms = [...requestedPerms, ...(roleDoc.permissions || [])];
-      }
-
-      const validated = validatePermissionList(requestedPerms);
-      if (validated.error) return res.status(400).json({ error: validated.error });
-      if (!callerHasAllPermissions(req.user, validated.permissions)) {
-        return res.status(403).json({ error: 'Permission denied: cannot assign permissions you do not hold.' });
-      }
+      const permissions = await resolveUserPermissionsAndRole({
+        caller: req.user,
+        requestedRoleId: roleId,
+        explicitPermissions: req.body?.permissions,
+        findRoleById: userRoleStore.findRoleById,
+      });
 
       const existing = await userRoleStore.findUserByEmail(email);
       if (existing) return res.status(409).json({ error: 'An account with this email already exists.' });
@@ -106,13 +94,14 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
         passwordHash,
         role: 'district_admin',
         roleId,
-        permissions: validated.permissions,
+        permissions,
         isActive: true,
+        mustChangePassword: true,
       });
+      await recordAudit(req, 'user.create', 'user', created.id, { roleId, permissionCount: permissions.length });
       return res.status(201).json(sanitizeAdminUser(created));
     } catch (err) {
-      if (err?.name === 'ValidationError') return res.status(400).json({ error: err.message });
-      return next(err);
+      return handleRouteError(err, res, next);
     }
   });
 
@@ -126,14 +115,20 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
       if (target.id === req.user.id) {
         return res.status(403).json({ error: 'You cannot edit your own role or permissions.' });
       }
+      await assertNotLastPlatformAdmin(target, userRoleStore.listUsers);
       if (!canManageTargetAccount(req.user, target)) {
         return res.status(403).json({ error: 'Permission denied: cannot modify Platform Admin or higher accounts.' });
       }
 
       const patch = {};
-      if (req.body?.name !== undefined) patch.name = String(req.body.name).trim();
+      if (req.body?.name !== undefined) {
+        const cleanName = String(req.body.name || '').trim();
+        if (!cleanName) return res.status(400).json({ error: 'Name is required.' });
+        patch.name = cleanName;
+      }
       if (req.body?.email !== undefined) {
         const nextEmail = String(req.body.email).trim().toLowerCase();
+        if (!nextEmail) return res.status(400).json({ error: 'Email is required.' });
         if (nextEmail !== target.email) {
           const emailOwner = await userRoleStore.findUserByEmail(nextEmail);
           if (emailOwner && emailOwner.id !== target.id) {
@@ -143,30 +138,27 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
         patch.email = nextEmail;
       }
 
-      let nextPerms = Array.isArray(req.body?.permissions) ? req.body.permissions : null;
-      if (req.body?.roleId !== undefined) {
-        const roleId = String(req.body.roleId || '').trim();
-        patch.roleId = roleId;
-        if (roleId) {
-          const roleDoc = await userRoleStore.findRoleById(roleId);
-          if (!roleDoc) return res.status(400).json({ error: 'Selected role does not exist.' });
-          nextPerms = [...(nextPerms || []), ...(roleDoc.permissions || [])];
-        }
-      }
-      if (nextPerms !== null) {
-        const validated = validatePermissionList(nextPerms);
-        if (validated.error) return res.status(400).json({ error: validated.error });
-        if (!callerHasAllPermissions(req.user, validated.permissions)) {
-          return res.status(403).json({ error: 'Permission denied: cannot assign permissions you do not hold.' });
-        }
-        patch.permissions = validated.permissions;
+      if (req.body?.roleId !== undefined || req.body?.permissions !== undefined) {
+        const requestedRoleId =
+          req.body?.roleId !== undefined ? String(req.body.roleId || '').trim() : target.roleId || '';
+        if (req.body?.roleId !== undefined) patch.roleId = requestedRoleId;
+        patch.permissions = await resolveUserPermissionsAndRole({
+          caller: req.user,
+          requestedRoleId,
+          explicitPermissions: req.body?.permissions,
+          findRoleById: userRoleStore.findRoleById,
+          fallbackPermissions: target.permissions || [],
+        });
       }
 
       const updated = await userRoleStore.updateUser(target.id, patch);
+      await recordAudit(req, 'user.update', 'user', target.id, {
+        roleId: patch.roleId ?? target.roleId,
+        permissionsUpdated: Boolean(patch.permissions),
+      });
       return res.json(sanitizeAdminUser(updated));
     } catch (err) {
-      if (err?.name === 'ValidationError') return res.status(400).json({ error: err.message });
-      return next(err);
+      return handleRouteError(err, res, next);
     }
   });
 
@@ -174,17 +166,17 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
     try {
       const target = await userRoleStore.findUserById(req.params.id);
       if (!target) return res.status(404).json({ error: 'User not found.' });
-      if (target.id === req.user.id) {
-        return res.status(403).json({ error: 'You cannot disable your own account.' });
-      }
+      if (target.id === req.user.id) return res.status(403).json({ error: 'You cannot disable your own account.' });
+      await assertNotLastPlatformAdmin(target, userRoleStore.listUsers);
       if (!canManageTargetAccount(req.user, target)) {
         return res.status(403).json({ error: 'Permission denied: cannot disable Platform Admin or higher accounts.' });
       }
       const nextActive = req.body?.isActive !== undefined ? Boolean(req.body.isActive) : target.isActive === false;
       const updated = await userRoleStore.updateUser(target.id, { isActive: nextActive });
+      await recordAudit(req, 'user.visibility', 'user', target.id, { isActive: nextActive });
       return res.json(sanitizeAdminUser(updated));
     } catch (err) {
-      return next(err);
+      return handleRouteError(err, res, next);
     }
   });
 
@@ -195,6 +187,7 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
       if (target.id === req.user.id) {
         return res.status(403).json({ error: 'Use Change Password in your account header for your own password.' });
       }
+      await assertNotLastPlatformAdmin(target, userRoleStore.listUsers);
       if (!canManageTargetAccount(req.user, target)) {
         return res
           .status(403)
@@ -205,10 +198,11 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
         return res.status(400).json({ error: 'New temporary password must be at least 8 characters.' });
       }
       const passwordHash = await bcrypt.hash(newPassword, 10);
-      await userRoleStore.updateUser(target.id, { passwordHash });
+      await userRoleStore.updateUser(target.id, { passwordHash, mustChangePassword: true });
+      await recordAudit(req, 'auth.password.reset', 'user', target.id, { mustChangePassword: true });
       return res.json({ reset: true, id: target.id });
     } catch (err) {
-      return next(err);
+      return handleRouteError(err, res, next);
     }
   });
 
@@ -216,30 +210,35 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
     try {
       const target = await userRoleStore.findUserById(req.params.id);
       if (!target) return res.status(404).json({ error: 'User not found.' });
-      if (target.id === req.user.id) {
-        return res.status(403).json({ error: 'You cannot delete your own account.' });
-      }
+      if (target.id === req.user.id) return res.status(403).json({ error: 'You cannot delete your own account.' });
+      await assertNotLastPlatformAdmin(target, userRoleStore.listUsers);
       if (!canManageTargetAccount(req.user, target)) {
         return res.status(403).json({ error: 'Permission denied: cannot delete Platform Admin or higher accounts.' });
       }
       await userRoleStore.deleteUser(target.id);
+      await recordAudit(req, 'user.delete', 'user', target.id, { email: target.email });
       return res.json({ deleted: true, id: target.id });
     } catch (err) {
-      return next(err);
+      return handleRouteError(err, res, next);
     }
   });
 
   router.get('/roles', requirePermission('roles.view'), async (req, res, next) => {
     try {
+      if (typeof userRoleStore.ensureSystemRoles === 'function') await userRoleStore.ensureSystemRoles();
       const roles = await userRoleStore.listRoles();
+      const visibleRoles =
+        req.user.role === 'platform_admin'
+          ? roles
+          : roles.filter((r) => !isHigherSystemRole(r) && callerCanDelegatePermissions(req.user, r.permissions || []));
       const enriched = await Promise.all(
-        roles.map(async (role) => ({
-          ...role,
-          peopleCount:
+        visibleRoles.map(async (role) => {
+          const count =
             typeof userRoleStore.countUsersWithRoleId === 'function'
               ? await userRoleStore.countUsersWithRoleId(role.id)
-              : 0,
-        })),
+              : 0;
+          return normalizeRoleRecord(role, count);
+        }),
       );
       return res.json(enriched);
     } catch (err) {
@@ -250,24 +249,37 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
   router.post('/roles', requirePermission('roles.create'), async (req, res, next) => {
     try {
       const name = String(req.body?.name || '').trim();
-      if (!name || name.toLowerCase() === 'platform_admin' || name.toLowerCase() === 'platform admin') {
-        return res.status(403).json({ error: 'Cannot create a reserved Platform Admin role.' });
+      if (!name) return res.status(400).json({ error: 'Role name is required.' });
+      if (isReservedRoleName(name)) {
+        return res.status(403).json({ error: 'Cannot create a role using a reserved system role name.' });
+      }
+      const existingRoles = await userRoleStore.listRoles();
+      if (existingRoles.some((r) => r.name.trim().toLowerCase() === name.toLowerCase())) {
+        return res.status(409).json({ error: 'A role with this name already exists.' });
       }
       const validated = validatePermissionList(req.body?.permissions || []);
       if (validated.error) return res.status(400).json({ error: validated.error });
-      if (!callerHasAllPermissions(req.user, validated.permissions)) {
-        return res.status(403).json({ error: 'Permission denied: cannot assign permissions you do not hold.' });
+      if (!callerCanDelegatePermissions(req.user, validated.permissions)) {
+        return res
+          .status(403)
+          .json({ error: 'Permission denied: cannot assign permissions outside your delegation boundary.' });
       }
       const created = await userRoleStore.createRole({
         id: `role-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name,
         description: String(req.body?.description || '').trim(),
+        isSystem: false,
+        roleType: 'custom',
+        hierarchyLevel: 'custom',
         permissions: validated.permissions,
       });
-      return res.status(201).json(created);
+      await recordAudit(req, 'role.create', 'role', created.id, {
+        name,
+        permissionCount: validated.permissions.length,
+      });
+      return res.status(201).json(normalizeRoleRecord(created, 0));
     } catch (err) {
-      if (err?.name === 'ValidationError') return res.status(400).json({ error: err.message });
-      return next(err);
+      return handleRouteError(err, res, next);
     }
   });
 
@@ -275,26 +287,59 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
     try {
       const existing = await userRoleStore.findRoleById(req.params.id);
       if (!existing) return res.status(404).json({ error: 'Role not found.' });
-      if (!callerHasAllPermissions(req.user, existing.permissions || [])) {
-        return res.status(403).json({ error: 'Permission denied: cannot edit a role with higher permissions.' });
+      const isSystem = isProtectedSystemRole(existing);
+      if (isSystem && req.user.role !== 'platform_admin') {
+        return res.status(403).json({ error: 'Only Platform Admin can modify a predefined system role.' });
       }
+      if (!callerCanDelegatePermissions(req.user, existing.permissions || [])) {
+        return res
+          .status(403)
+          .json({ error: 'Permission denied: cannot edit a role outside your delegation boundary.' });
+      }
+
+      const nextName = !isSystem && req.body?.name !== undefined ? String(req.body.name || '').trim() : existing.name;
+      if (!nextName) return res.status(400).json({ error: 'Role name is required.' });
+      if (!isSystem && isReservedRoleName(nextName)) {
+        return res.status(403).json({ error: 'Cannot rename a custom role to a reserved system role name.' });
+      }
+      if (nextName.toLowerCase() !== existing.name.trim().toLowerCase()) {
+        const existingRoles = await userRoleStore.listRoles();
+        if (existingRoles.some((r) => r.id !== existing.id && r.name.trim().toLowerCase() === nextName.toLowerCase())) {
+          return res.status(409).json({ error: 'Another role with this name already exists.' });
+        }
+      }
+
       const validated = validatePermissionList(req.body?.permissions ?? existing.permissions ?? []);
       if (validated.error) return res.status(400).json({ error: validated.error });
-      if (!callerHasAllPermissions(req.user, validated.permissions)) {
-        return res.status(403).json({ error: 'Permission denied: cannot assign permissions you do not hold.' });
+      if (!callerCanDelegatePermissions(req.user, validated.permissions)) {
+        return res
+          .status(403)
+          .json({ error: 'Permission denied: cannot assign permissions outside your delegation boundary.' });
       }
+
       const updated = await userRoleStore.updateRole(existing.id, {
-        name: req.body?.name !== undefined ? String(req.body.name).trim() : existing.name,
-        description: req.body?.description !== undefined ? String(req.body.description).trim() : existing.description,
+        name: nextName,
+        description:
+          req.body?.description !== undefined ? String(req.body.description || '').trim() : existing.description,
+        isSystem,
+        roleType: isSystem ? 'system' : 'custom',
+        hierarchyLevel: existing.hierarchyLevel || (isSystem ? 'association_admin' : 'custom'),
         permissions: validated.permissions,
       });
       if (typeof userRoleStore.syncUsersByRoleId === 'function') {
-        await userRoleStore.syncUsersByRoleId(existing.id, validated.permissions);
+        await userRoleStore.syncUsersByRoleId(existing.id, validated.permissions, existing.permissions || []);
       }
-      return res.json(updated);
+      const count =
+        typeof userRoleStore.countUsersWithRoleId === 'function'
+          ? await userRoleStore.countUsersWithRoleId(existing.id)
+          : 0;
+      await recordAudit(req, 'role.update', 'role', existing.id, {
+        name: nextName,
+        permissionCount: validated.permissions.length,
+      });
+      return res.json(normalizeRoleRecord(updated, count));
     } catch (err) {
-      if (err?.name === 'ValidationError') return res.status(400).json({ error: err.message });
-      return next(err);
+      return handleRouteError(err, res, next);
     }
   });
 
@@ -302,19 +347,60 @@ export function createAdminUsersRolesRouter({ requireAuth, userRoleStore = creat
     try {
       const existing = await userRoleStore.findRoleById(req.params.id);
       if (!existing) return res.status(404).json({ error: 'Role not found.' });
-      if (!callerHasAllPermissions(req.user, existing.permissions || [])) {
-        return res.status(403).json({ error: 'Permission denied: cannot delete a role with higher permissions.' });
+      if (isProtectedSystemRole(existing)) {
+        return res.status(403).json({ error: 'Protected system role cannot be deleted.' });
       }
+      if (!callerCanDelegatePermissions(req.user, existing.permissions || [])) {
+        return res
+          .status(403)
+          .json({ error: 'Permission denied: cannot delete a role outside your delegation boundary.' });
+      }
+
       const assignedCount = await userRoleStore.countUsersWithRoleId(existing.id);
+      const reassignToRoleId = String(req.query?.reassignToRoleId || req.body?.reassignToRoleId || '').trim();
       if (assignedCount > 0) {
-        return res.status(409).json({
-          error: `Cannot delete this role because ${assignedCount} user(s) are assigned to it.`,
-        });
+        if (!reassignToRoleId) {
+          return res.status(409).json({
+            error: `Cannot delete this role because ${assignedCount} user(s) are assigned to it.`,
+          });
+        }
+        if (reassignToRoleId === existing.id) {
+          return res.status(400).json({ error: 'Replacement role must be different from the role being deleted.' });
+        }
+        const replacement = await userRoleStore.findRoleById(reassignToRoleId);
+        if (!replacement) return res.status(400).json({ error: 'Replacement role does not exist.' });
+        if (!canAssignRoleToUser(req.user, replacement)) {
+          return res.status(403).json({ error: 'Permission denied: cannot reassign users to that role.' });
+        }
+        const allUsers = await userRoleStore.listUsers();
+        const affected = allUsers.filter((u) => u.roleId === existing.id);
+        for (const account of affected) {
+          if (!canManageTargetAccount(req.user, account)) {
+            return res
+              .status(403)
+              .json({ error: 'Permission denied: cannot reassign an account outside your authority.' });
+          }
+        }
+        for (const account of affected) {
+          await userRoleStore.updateUser(account.id, {
+            roleId: replacement.id,
+            permissions: [...(replacement.permissions || [])],
+          });
+        }
       }
+
       await userRoleStore.deleteRole(existing.id);
-      return res.json({ deleted: true, id: existing.id });
+      await recordAudit(req, 'role.delete', 'role', existing.id, {
+        name: existing.name,
+        reassignedToRoleId: assignedCount > 0 ? reassignToRoleId : '',
+      });
+      return res.json({
+        deleted: true,
+        id: existing.id,
+        reassignedToRoleId: assignedCount > 0 ? reassignToRoleId : '',
+      });
     } catch (err) {
-      return next(err);
+      return handleRouteError(err, res, next);
     }
   });
 

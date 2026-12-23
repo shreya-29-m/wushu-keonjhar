@@ -1,3 +1,5 @@
+import { getGeneratedVideoThumbnailUrl } from '../services/cloudinaryService.js';
+
 export function normalizeAlbumIds(albumIds, albumId) {
   const list = [];
   if (Array.isArray(albumIds)) {
@@ -15,7 +17,51 @@ export function normalizeAlbumIds(albumIds, albumId) {
   return list;
 }
 
+export function inferVideoSource(item = {}) {
+  if (item.mediaType !== 'video') return '';
+  const explicit = String(item.videoSource || '').trim();
+  if (explicit === 'youtube' || explicit === 'cloudinary') return explicit;
+  if (
+    item.videoCloudinaryPublicId ||
+    /^https:\/\/res\.cloudinary\.com\/.+\/video\/upload\//i.test(item.videoUrl || '')
+  ) {
+    return 'cloudinary';
+  }
+  if (item.videoUrl) return 'youtube';
+  return '';
+}
+
+export function resolveVideoThumbnails(item = {}, cloudName = '') {
+  if (item.mediaType !== 'video') return {};
+  const videoSource = inferVideoSource(item);
+  const generated =
+    getGeneratedVideoThumbnailUrl({
+      videoSource,
+      videoUrl: item.videoUrl,
+      videoCloudinaryPublicId: item.videoCloudinaryPublicId,
+      cloudName,
+    }) ||
+    String(item.generatedThumbnailUrl || '').trim() ||
+    (!item.customThumbnailUrl ? String(item.mediaUrl || '').trim() : '');
+
+  const custom = String(item.customThumbnailUrl || '').trim();
+  const active = custom || generated || String(item.thumbnailUrl || '').trim() || String(item.mediaUrl || '').trim();
+
+  return {
+    videoSource,
+    generatedThumbnailUrl: generated,
+    customThumbnailUrl: custom,
+    thumbnailUrl: active,
+    mediaUrl: active || String(item.mediaUrl || '').trim(),
+  };
+}
+
 export function inferMediaProvider(item = {}) {
+  if (item.mediaType === 'video') {
+    const videoSource = inferVideoSource(item);
+    if (videoSource === 'cloudinary') return 'cloudinary';
+    if (videoSource === 'youtube') return 'youtube';
+  }
   if (item.cloudinaryPublicId || String(item.mediaUrl || '').includes('res.cloudinary.com')) {
     return 'cloudinary';
   }

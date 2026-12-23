@@ -1,4 +1,4 @@
-import { apiRequest } from '../lib/api';
+import { apiRequest, getApiBaseUrl } from '../lib/api';
 
 const TOKEN_STORAGE_KEY = 'kdwa-admin-token';
 
@@ -26,6 +26,19 @@ export function setStoredAdminToken(token) {
 
 export function logoutAdmin() {
   setStoredAdminToken('');
+}
+
+export async function logoutAdminSession(options = {}) {
+  try {
+    const token = options.token ?? getStoredAdminToken();
+    if (token) {
+      await apiRequest('/auth/logout', { method: 'POST', ...authOptions(options) });
+    }
+  } catch {
+    // Always clear client session token even if network fails
+  } finally {
+    logoutAdmin();
+  }
 }
 
 function authOptions(options = {}) {
@@ -57,6 +70,33 @@ export async function changeAdminPassword({ currentPassword, newPassword }, opti
     body: { currentPassword, newPassword },
     ...authOptions(options),
   });
+}
+
+export async function requestEmailChange({ currentPassword, newEmail }, options = {}) {
+  return apiRequest('/auth/request-email-change', {
+    method: 'POST',
+    body: { currentPassword, newEmail },
+    ...authOptions(options),
+  });
+}
+
+export async function confirmEmailChange({ code }, options = {}) {
+  return apiRequest('/auth/confirm-email-change', {
+    method: 'POST',
+    body: { code },
+    ...authOptions(options),
+  });
+}
+
+export async function listAuditLogs(params = {}, options = {}) {
+  const qs = new URLSearchParams();
+  for (const [key, val] of Object.entries(params)) {
+    if (val !== undefined && val !== null && String(val).trim() !== '') {
+      qs.set(key, String(val).trim());
+    }
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiRequest(`/admin/audit-logs${suffix}`, authOptions(options));
 }
 
 export async function getAdminSiteConfig(options = {}) {
@@ -151,16 +191,36 @@ export async function deleteAdminDojoRequest(id, options = {}) {
   });
 }
 
-export async function recoverPlatformAdminPassword({ email, recoveryKey, newPassword }, options = {}) {
-  return apiRequest('/auth/platform-recovery', {
+export async function requestPasswordReset({ email }, options = {}) {
+  return apiRequest('/auth/forgot-password/request', {
     method: 'POST',
-    body: { email, recoveryKey, newPassword },
+    body: { email },
+    ...options,
+  });
+}
+
+export async function verifyPasswordResetCode({ email, code }, options = {}) {
+  return apiRequest('/auth/forgot-password/verify', {
+    method: 'POST',
+    body: { email, code },
+    ...options,
+  });
+}
+
+export async function confirmPasswordReset({ email, code, newPassword }, options = {}) {
+  return apiRequest('/auth/forgot-password/reset', {
+    method: 'POST',
+    body: { email, code, newPassword },
     ...options,
   });
 }
 
 export async function listAdminUsers(options = {}) {
   return apiRequest('/admin/users', authOptions(options));
+}
+
+export async function listAssignableRoles(options = {}) {
+  return apiRequest('/admin/users/role-options', authOptions(options));
 }
 
 export async function createAdminUser(payload, options = {}) {
@@ -212,11 +272,20 @@ export async function updateAdminRole(id, payload, options = {}) {
 }
 
 export async function deleteAdminRole(id, options = {}) {
-  return apiRequest(`/admin/roles/${encodeURIComponent(id)}`, { method: 'DELETE', ...authOptions(options) });
+  const { reassignToRoleId, ...rest } = options;
+  const query = reassignToRoleId ? `?reassignToRoleId=${encodeURIComponent(reassignToRoleId)}` : '';
+  return apiRequest(`/admin/roles/${encodeURIComponent(id)}${query}`, {
+    method: 'DELETE',
+    ...authOptions(rest),
+  });
 }
 
 export async function getCloudinaryStatus(options = {}) {
   return apiRequest('/admin/media/cloudinary-status', authOptions(options));
+}
+
+export async function getAdminMediaLibrary(options = {}) {
+  return apiRequest('/admin/media/library', authOptions(options));
 }
 
 export async function uploadAdminPhoto({ dataUrl, fileName, purpose = 'gallery', folder = '' }, options = {}) {
@@ -225,4 +294,43 @@ export async function uploadAdminPhoto({ dataUrl, fileName, purpose = 'gallery',
     body: { dataUrl, fileName, purpose, folder },
     ...authOptions(options),
   });
+}
+
+export async function uploadAdminVideo({ file, folder = '' }, options = {}) {
+  const apiBase = getApiBaseUrl(options.baseUrl);
+  if (!apiBase) {
+    throw new Error('VITE_API_URL is not configured.');
+  }
+  const token = options.token ?? getStoredAdminToken();
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const timeoutMs = options.timeoutMs ?? 120000;
+  const controller = typeof AbortController !== 'undefined' && timeoutMs > 0 ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  let response;
+  try {
+    response = await fetchImpl(`${apiBase}/admin/media/upload-video`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'Content-Type': file?.type || 'application/octet-stream',
+        'X-Mime-Type': file?.type || '',
+        'X-File-Name': encodeURIComponent(file?.name || 'kdwa-video.mp4'),
+        ...(folder ? { 'X-Folder': folder } : {}),
+      },
+      body: file,
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Video upload timed out. Please try again with a smaller file or stable connection.');
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload?.error || `Video upload failed (${response.status})`);
+  }
+  return payload;
 }

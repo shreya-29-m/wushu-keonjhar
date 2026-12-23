@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Button from '../common/Button';
 import Modal from '../common/Modal';
 import SiteImage from '../common/SiteImage';
+import VideoPlayOverlay from '../common/VideoPlayOverlay';
+import { getImageUrl } from '../../services/mediaService';
 import { getYouTubeEmbedUrl } from '../../utils/videoUtils';
 
 export default function AlbumModal({ album, initialIndex = 0, onClose }) {
@@ -16,7 +18,15 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
 
   const safeIdx = filteredItems.length > 0 ? currentIdx % filteredItems.length : 0;
   const activeItem = filteredItems[safeIdx];
-  const activeEmbedUrl = activeItem?.mediaType === 'video' ? getYouTubeEmbedUrl(activeItem.videoUrl) : null;
+  const activeEmbedUrl =
+    activeItem?.mediaType === 'video' ? getYouTubeEmbedUrl(activeItem.videoUrl, { autoplay: true }) : null;
+  const activeIsCloudinaryVideo = Boolean(
+    activeItem?.mediaType === 'video' &&
+    !activeEmbedUrl &&
+    activeItem?.videoUrl &&
+    (activeItem?.videoSource === 'cloudinary' ||
+      /^https:\/\/res\.cloudinary\.com\/.+\/video\/upload\//i.test(String(activeItem.videoUrl))),
+  );
 
   useEffect(() => {
     if (!album) return undefined;
@@ -78,10 +88,20 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
                 allowFullScreen
                 className="w-full h-full border-0"
               />
+            ) : activeIsCloudinaryVideo ? (
+              <video
+                key={activeItem.id}
+                controls
+                autoPlay
+                preload="metadata"
+                poster={getImageUrl(activeItem.customThumbnailUrl || activeItem.thumbnailUrl || activeItem.mediaUrl)}
+                src={activeItem.videoUrl}
+                className="w-full h-full object-contain bg-black"
+              />
             ) : (
               <>
                 <SiteImage
-                  src={activeItem.mediaUrl}
+                  src={activeItem.customThumbnailUrl || activeItem.thumbnailUrl || activeItem.mediaUrl}
                   alt={activeItem.altText || activeItem.title}
                   priority
                   className="w-full h-full object-cover"
@@ -142,15 +162,21 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
                 <button
                   key={item.id}
                   type="button"
-                  aria-label={item.title}
+                  aria-label={item.mediaType === 'video' ? `Play video: ${item.title}` : item.title}
                   onClick={() => setCurrentIdx(idx)}
-                  className={`shrink-0 w-24 h-16 rounded overflow-hidden border-2 ${
+                  className={`group relative shrink-0 w-24 h-16 rounded overflow-hidden border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary ${
                     idx === safeIdx
                       ? 'border-light-primary dark:border-dark-primary'
                       : 'border-transparent opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <SiteImage src={item.mediaUrl} alt="" decorative className="w-full h-full object-cover" />
+                  <SiteImage
+                    src={item.customThumbnailUrl || item.thumbnailUrl || item.mediaUrl}
+                    alt=""
+                    decorative
+                    className="w-full h-full object-cover"
+                  />
+                  {item.mediaType === 'video' && <VideoPlayOverlay size="sm" />}
                 </button>
               ))}
             </div>

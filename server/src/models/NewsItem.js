@@ -13,7 +13,8 @@ const newsItemSchema = new mongoose.Schema(
     category: {
       type: String,
       required: true,
-      enum: ['Facility', 'Training', 'Selection', 'Admissions', 'Championship', 'General'],
+      trim: true,
+      default: 'General',
     },
     whereToShow: {
       type: String,

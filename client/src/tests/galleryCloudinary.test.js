@@ -2,7 +2,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import AdminFieldInput from '../components/admin/AdminFieldInput';
+import CloudinaryImageUpload from '../components/admin/CloudinaryImageUpload';
 import GalleryMediaForm from '../components/admin/GalleryMediaForm';
+import VideoPlayOverlay from '../components/common/VideoPlayOverlay';
+import AlbumModal from '../components/gallery/AlbumModal';
+import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from '../utils/videoUtils';
 import GalleryMediaPanel from '../components/admin/GalleryMediaPanel';
 import { ADMIN_COLLECTIONS, buildInitialFormState } from '../components/admin/adminSchemas';
 import { siteConfigFormToPayload, siteConfigSectionToForm } from '../components/admin/siteConfigSchemas';
@@ -166,6 +170,111 @@ describe('Cloudinary Gallery & CMS Schema completeness', () => {
     expect(formHtml).toContain('id="gm-duration"');
     expect(formHtml).toContain('id="gm-category"');
     expect(formHtml).toContain('id="gm-desc"');
+    expect(formHtml).toContain('id="gm-video-source"');
+    expect(formHtml).toContain('Upload Video (Cloudinary)');
+    expect(formHtml).toContain('Upload Custom Thumbnail');
+
+    const customThumbFormHtml = renderToStaticMarkup(
+      createElement(GalleryMediaForm, {
+        draft: {
+          mediaType: 'video',
+          videoSource: 'cloudinary',
+          albumIds: ['championships'],
+          title: 'Cloudinary Highlight',
+          captureDate: '2026-12-23',
+          videoUrl: 'https://res.cloudinary.com/kdwa-cloud/video/upload/v1/kdwa-gallery/videos/clip.mp4',
+          customThumbnailUrl: 'https://res.cloudinary.com/kdwa-cloud/image/upload/v1/kdwa-gallery/thumb.webp',
+        },
+        setDraft: () => {},
+        albums: [{ id: 'championships', albumName: 'District Championships' }],
+        editingId: 'vid-1',
+        canPhotosCreate: true,
+        canPhotosEdit: true,
+        canVideosCreate: true,
+        canVideosEdit: true,
+        onToggleAlbum: () => {},
+        onSubmit: (e) => e.preventDefault(),
+        onCancelEdit: () => {},
+      }),
+    );
+    expect(customThumbFormHtml).toContain('Remove Custom Thumbnail');
+    expect(customThumbFormHtml).toContain('Replace Cloudinary Video');
+
+    expect(getYouTubeThumbnailUrl('https://youtu.be/dQw4w9WgXcQ')).toBe(
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    );
+
+    const uploaderHtml = renderToStaticMarkup(createElement(CloudinaryImageUpload, { onUploaded: () => {} }));
+    expect(uploaderHtml).toContain('Choose from Library');
+
+    const albumVideoHtml = renderToStaticMarkup(
+      createElement(AlbumModal, {
+        album: {
+          albumName: 'Highlights',
+          items: [
+            {
+              id: 'v-cld',
+              mediaType: 'video',
+              videoSource: 'cloudinary',
+              title: 'Cloudinary Clip',
+              videoUrl: 'https://res.cloudinary.com/kdwa-cloud/video/upload/v1/clip.mp4',
+              thumbnailUrl: 'https://res.cloudinary.com/kdwa-cloud/image/upload/v1/thumb.webp',
+            },
+            {
+              id: 'p-1',
+              mediaType: 'photo',
+              title: 'Podium Photo',
+              mediaUrl: 'gallery/podium.webp',
+            },
+          ],
+        },
+        onClose: () => {},
+      }),
+    );
+    expect(albumVideoHtml).toContain('<video');
+    expect(albumVideoHtml).toContain('autoPlay=""');
+    expect(albumVideoHtml).toContain('https://res.cloudinary.com/kdwa-cloud/video/upload/v1/clip.mp4');
+    expect(albumVideoHtml).toContain('aria-label="Play video: Cloudinary Clip"');
+    expect(albumVideoHtml).toContain('aria-label="Podium Photo"');
+
+    const albumYouTubeHtml = renderToStaticMarkup(
+      createElement(AlbumModal, {
+        album: {
+          albumName: 'YouTube Highlights',
+          items: [
+            {
+              id: 'v-yt',
+              mediaType: 'video',
+              videoSource: 'youtube',
+              title: 'YouTube Clip',
+              videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+              mediaUrl: 'gallery/yt.webp',
+            },
+          ],
+        },
+        onClose: () => {},
+      }),
+    );
+    expect(albumYouTubeHtml).toContain('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&amp;autoplay=1');
+    expect(getYouTubeEmbedUrl('https://youtu.be/dQw4w9WgXcQ', { autoplay: true })).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&autoplay=1',
+    );
+
+    const albumPhotoOnlyHtml = renderToStaticMarkup(
+      createElement(AlbumModal, {
+        album: {
+          albumName: 'Photos Only',
+          items: [{ id: 'p-only', mediaType: 'photo', title: 'Arena Shot', mediaUrl: 'gallery/arena.webp' }],
+        },
+        onClose: () => {},
+      }),
+    );
+    expect(albumPhotoOnlyHtml).not.toContain('Play video');
+    expect(albumPhotoOnlyHtml).not.toContain('M8 5v14l11-7z');
+
+    const playOverlayHtml = renderToStaticMarkup(createElement(VideoPlayOverlay));
+    expect(playOverlayHtml).toContain('bg-black/65');
+    expect(playOverlayHtml).toContain('M8 5v14l11-7z');
   });
 
   it('renders AboutBlocksEditor and AffiliatedLinksEditor through AdminFieldInput', () => {

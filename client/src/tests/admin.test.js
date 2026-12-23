@@ -24,6 +24,7 @@ import {
 } from '../components/admin/siteConfigSchemas';
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 import AdminLoginPage from '../pages/admin/AdminLoginPage';
+import ForgotPasswordFlow from '../components/admin/ForgotPasswordFlow';
 import {
   changeAdminPassword,
   deleteAdminMessage,
@@ -131,9 +132,22 @@ describe('M11-T3 Admin UI, permissions, and service', () => {
     const loginHtml = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AdminLoginPage)));
     expect(loginHtml).toContain('KDWA Admin Sign In');
     expect(loginHtml).toContain('kdwa-emblem.svg');
-    expect(loginHtml).toContain('Forgot password?');
+    expect(loginHtml).toContain('Forgot Password?');
+    expect(loginHtml).not.toContain('Server Recovery Key');
     expect(loginHtml).toContain('type="email"');
     expect(loginHtml).toContain('type="password"');
+    expect(loginHtml).toContain('Show password');
+    expect(loginHtml).toContain('aria-pressed="false"');
+
+    const forgotHtml = renderToStaticMarkup(
+      createElement(ForgotPasswordFlow, {
+        inputClass: 'input',
+        onBackToLogin: () => {},
+        onResetSuccess: () => {},
+      }),
+    );
+    expect(forgotHtml).toContain('Reset Admin Password');
+    expect(forgotHtml).toContain('Send Verification Code');
 
     const layoutHtml = renderToStaticMarkup(
       createElement(MemoryRouter, null, createElement(AdminLayout, { isDark: false, onToggleTheme: () => {} })),

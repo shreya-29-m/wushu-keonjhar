@@ -19,8 +19,14 @@ export function errorHandler(err, req, res, next) {
   }
 
   if (err?.type === 'entity.too.large' || err?.status === 413 || err?.statusCode === 413) {
+    const path = String(req.originalUrl || req.url || '');
+    const limitMsg = path.includes('/media/upload-video')
+      ? 'Video file exceeds the 50 MB upload limit.'
+      : path.includes('/media/upload-photo')
+        ? 'Image payload exceeds the 7 MB upload limit.'
+        : 'Request payload exceeds the 100kb limit.';
     return res.status(413).json({
-      error: 'Request payload exceeds the 100kb limit.',
+      error: limitMsg,
     });
   }
 

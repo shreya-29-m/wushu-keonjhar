@@ -82,6 +82,7 @@ export const ASSIGNABLE_PERMISSION_CODES = new Set([
   'roles.create',
   'roles.edit',
   'roles.delete',
+  'audit.view',
 ]);
 
 export function getJwtSecret(overrideSecret) {
@@ -102,7 +103,18 @@ export function sanitizeAdminUser(user) {
     roleId: user.roleId || '',
     permissions: Array.isArray(user.permissions) ? user.permissions : [],
     isActive: user.isActive !== false,
+    mustChangePassword: Boolean(user.mustChangePassword),
+    pendingEmail: user.pendingEmail || '',
   };
+}
+
+export const ASSOCIATION_ADMIN_ROLE_ID = 'role-association-admin';
+
+export function getAdminHierarchyTier(user) {
+  if (!user) return 0;
+  if (user.role === 'platform_admin') return 3;
+  if (user.roleId === ASSOCIATION_ADMIN_ROLE_ID) return 2;
+  return 1;
 }
 
 export function callerHasAllPermissions(caller, requestedPermissions = []) {
@@ -112,13 +124,55 @@ export function callerHasAllPermissions(caller, requestedPermissions = []) {
   return requestedPermissions.every((perm) => held.has(perm));
 }
 
+export function isDelegatablePermission(caller, permissionCode) {
+  if (!caller || !permissionCode) return false;
+  if (caller.role === 'platform_admin') return true;
+  if (
+    permissionCode.startsWith('users.') ||
+    permissionCode.startsWith('roles.') ||
+    permissionCode.startsWith('audit.')
+  ) {
+    return false;
+  }
+  return Array.isArray(caller.permissions) && caller.permissions.includes(permissionCode);
+}
+
+export function callerCanDelegatePermissions(caller, requestedPermissions = []) {
+  if (!caller) return false;
+  if (caller.role === 'platform_admin') return true;
+  return requestedPermissions.every((perm) => isDelegatablePermission(caller, perm));
+}
+
 export function canManageTargetAccount(caller, targetUser) {
   if (!caller || !targetUser) return false;
   if (targetUser.role === 'platform_admin') return false;
   if (caller.role === 'platform_admin') return true;
   if (caller.id === targetUser.id) return false;
+  if (getAdminHierarchyTier(targetUser) >= 2) return false;
   const targetPerms = Array.isArray(targetUser.permissions) ? targetUser.permissions : [];
   return callerHasAllPermissions(caller, targetPerms);
+}
+
+export function canViewTargetAccount(caller, targetUser) {
+  if (!caller || !targetUser) return false;
+  if (caller.role === 'platform_admin') return true;
+  return canManageTargetAccount(caller, targetUser);
+}
+
+export function requireAnyPermission(permissionCodes = []) {
+  return function anyPermissionGuard(req, res, next) {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Authentication required.' });
+    }
+    if (req.user.role === 'platform_admin') {
+      return next();
+    }
+    const held = Array.isArray(req.user.permissions) ? req.user.permissions : [];
+    if (permissionCodes.some((code) => held.includes(code))) {
+      return next();
+    }
+    return res.status(403).json({ error: `Permission denied: requires one of ${permissionCodes.join(', ')}.` });
+  };
 }
 
 export function signAuthToken(user, { jwtSecret, expiresIn } = {}) {
@@ -128,6 +182,7 @@ export function signAuthToken(user, { jwtSecret, expiresIn } = {}) {
       sub: user.id,
       role: user.role,
       permissions: Array.isArray(user.permissions) ? user.permissions : [],
+      tokenVersion: Number(user.tokenVersion || 0),
     },
     secret,
     { expiresIn: expiresIn || process.env.JWT_EXPIRES_IN || '8h' },
@@ -153,7 +208,19 @@ export function createRequireAuth({ findUserById = (id) => AdminUser.findOne({ i
       if (!user || user.isActive === false) {
         return res.status(401).json({ error: 'Account inactive or invalid.' });
       }
+      if (Number(payload.tokenVersion || 0) !== Number(user.tokenVersion || 0)) {
+        return res.status(401).json({ error: 'Session invalidated. Please sign in again.' });
+      }
       req.user = sanitizeAdminUser(user);
+      const isAuthBootstrapPath =
+        req.baseUrl === '/api/auth' &&
+        (req.path === '/me' || req.path === '/change-password' || req.path === '/logout');
+      if (req.user.mustChangePassword && !isAuthBootstrapPath) {
+        return res.status(403).json({
+          error: 'Password change required before accessing admin resources.',
+          code: 'PASSWORD_CHANGE_REQUIRED',
+        });
+      }
       return next();
     } catch {
       return res.status(401).json({ error: 'Invalid or expired authentication token.' });

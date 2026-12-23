@@ -7,9 +7,11 @@ import {
   updateAdminDojoRequest,
 } from '../../services/adminService';
 import Button from '../common/Button';
+import { useToast } from '../../hooks/useToast';
 import { hasPermission } from './adminSchemas';
 
 export default function DojoRequestsPanel({ user }) {
+  const toast = useToast();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -54,10 +56,14 @@ export default function DojoRequestsPanel({ user }) {
     setStatusMsg('');
     try {
       await reviewAdminDojoRequest(id, { status, adminNotes: editDraft.adminNotes || '' });
-      setStatusMsg(`Enquiry marked as ${status}.`);
+      const msg = `Enquiry marked as ${status}.`;
+      setStatusMsg(msg);
+      toast.success(msg);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Status update failed.');
+      const msg = err instanceof Error ? err.message : 'Status update failed.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -66,10 +72,14 @@ export default function DojoRequestsPanel({ user }) {
     setStatusMsg('');
     try {
       const res = await publishAdminDojoRequest(id);
-      setStatusMsg(`Published "${res?.dojo?.dojoName || 'Dojo'}" to the public Dojos page.`);
+      const msg = `Published "${res?.dojo?.dojoName || 'Dojo'}" to the public Dojos page.`;
+      setStatusMsg(msg);
+      toast.success(msg);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Publish failed.');
+      const msg = err instanceof Error ? err.message : 'Publish failed.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -79,10 +89,14 @@ export default function DojoRequestsPanel({ user }) {
     try {
       await updateAdminDojoRequest(id, editDraft);
       setEditingId('');
-      setStatusMsg('Dojo enquiry details updated.');
+      const msg = 'Dojo enquiry details updated.';
+      setStatusMsg(msg);
+      toast.success(msg);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Save failed.');
+      const msg = err instanceof Error ? err.message : 'Save failed.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -90,9 +104,12 @@ export default function DojoRequestsPanel({ user }) {
     setError('');
     try {
       await deleteAdminDojoRequest(id);
+      toast.success('Dojo enquiry deleted.');
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Delete failed.');
+      const msg = err instanceof Error ? err.message : 'Delete failed.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 

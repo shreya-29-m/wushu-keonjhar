@@ -5,8 +5,8 @@ const eventItemSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, trim: true },
     eventTitle: { type: String, required: true, trim: true, maxlength: 160 },
-    eventType: { type: String, required: true, enum: ['Championship', 'Training Camp', 'Showcase'] },
-    ageCategory: { type: String, required: true, enum: ['Sub-Junior', 'Junior', 'Senior', 'Combined'] },
+    eventType: { type: String, required: true, trim: true },
+    ageCategory: { type: String, required: true, trim: true },
     startDate: {
       type: String,
       required: true,

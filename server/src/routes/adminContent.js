@@ -9,10 +9,11 @@ import Member from '../models/Member.js';
 import NewsItem from '../models/NewsItem.js';
 import Sponsor from '../models/Sponsor.js';
 import Testimonial from '../models/Testimonial.js';
-import { isValidActionDestination } from '../models/validators.js';
-import { destroyCloudinaryAsset } from '../services/cloudinaryService.js';
+import { isValidActionDestination, isValidHttpUrl, isValidOptionalYouTubeUrl } from '../models/validators.js';
+import { destroyCloudinaryAsset, getCloudinaryConfig } from '../services/cloudinaryService.js';
 import { runAfterDeleteCleanup, runBeforeDeleteIntegrity, validateMemberHierarchy } from '../utils/adminIntegrity.js';
-import { inferMediaProvider, normalizeAlbumIds } from '../utils/galleryHelpers.js';
+import { safeDestroyCloudinaryAsset } from '../utils/assetSafety.js';
+import { inferMediaProvider, normalizeAlbumIds, resolveVideoThumbnails } from '../utils/galleryHelpers.js';
 
 export const COLLECTION_DEFS = {
   news: { Model: NewsItem, permPrefix: 'news', sort: { publishDate: -1 } },
@@ -83,15 +84,41 @@ function normalizeGalleryMediaPayload(payload, existing = null) {
     payload.albumIds !== undefined ? payload.albumIds : merged.albumIds,
     payload.albumIds !== undefined ? '' : merged.albumId,
   );
-  return {
+  const videoFields =
+    merged.mediaType === 'video' ? resolveVideoThumbnails(merged, getCloudinaryConfig().cloudName) : {};
+  const next = {
     ...payload,
+    ...videoFields,
     albumIds,
     albumId: albumIds[0] || '',
-    mediaProvider: inferMediaProvider(merged),
   };
+  next.mediaProvider = inferMediaProvider({ ...merged, ...next });
+  return next;
 }
 
-export function createAdminContentRouter({ requireAuth, stores = {}, cloudinaryDeps = {} } = {}) {
+function validateVideoPayload(payload) {
+  if (payload.mediaType !== 'video') return null;
+  if (payload.videoSource === 'youtube' && payload.videoUrl && !isValidOptionalYouTubeUrl(payload.videoUrl)) {
+    return 'videoUrl must be an approved HTTPS YouTube URL (youtube.com, youtu.be, or youtube-nocookie.com).';
+  }
+  if (payload.videoSource === 'cloudinary') {
+    if (!payload.videoUrl || !isValidHttpUrl(payload.videoUrl)) {
+      return 'Uploaded Cloudinary video URL is required.';
+    }
+    if (!payload.videoCloudinaryPublicId) {
+      return 'Cloudinary video public ID is required for uploaded videos.';
+    }
+  }
+  return null;
+}
+
+export function createAdminContentRouter({
+  requireAuth,
+  stores = {},
+  configStore = null,
+  cloudinaryDeps = {},
+  auditLogger = null,
+} = {}) {
   const router = Router();
   const destroyAsset = cloudinaryDeps.destroyCloudinaryAsset || destroyCloudinaryAsset;
 
@@ -150,6 +177,10 @@ export function createAdminContentRouter({ requireAuth, stores = {}, cloudinaryD
         if (payload.albumIds.length === 0) {
           return res.status(400).json({ error: 'At least one album must be assigned.' });
         }
+        const videoErr = validateVideoPayload(payload);
+        if (videoErr) {
+          return res.status(400).json({ error: videoErr });
+        }
       }
       if (collection === 'members') {
         await validateMemberHierarchy({ memberId: payload.id, payload, store });
@@ -164,6 +195,26 @@ export function createAdminContentRouter({ requireAuth, stores = {}, cloudinaryD
           .json({ error: 'actionButtonDestination must be an internal site route or valid http(s) URL.' });
       }
       const created = await store.create(payload);
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'content.create',
+        targetType: collection,
+        targetId: created.id,
+        details: {
+          title:
+            created.headline ||
+            created.eventTitle ||
+            created.dojoName ||
+            created.athleteName ||
+            created.fullName ||
+            created.organizationName ||
+            created.question ||
+            created.personDisplayName ||
+            created.albumName ||
+            created.title ||
+            created.id,
+        },
+      });
       return res.status(201).json(created);
     } catch (err) {
       if (err?.statusCode) {
@@ -209,6 +260,10 @@ export function createAdminContentRouter({ requireAuth, stores = {}, cloudinaryD
         if (updatePayload.albumIds.length === 0) {
           return res.status(400).json({ error: 'At least one album must be assigned.' });
         }
+        const videoErr = validateVideoPayload({ ...existing, ...updatePayload });
+        if (videoErr) {
+          return res.status(400).json({ error: videoErr });
+        }
       }
       if (collection === 'members') {
         await validateMemberHierarchy({ memberId: id, payload: { ...existing, ...updatePayload }, store });
@@ -223,6 +278,41 @@ export function createAdminContentRouter({ requireAuth, stores = {}, cloudinaryD
           .json({ error: 'actionButtonDestination must be an internal site route or valid http(s) URL.' });
       }
       const updated = await store.updateById(id, updatePayload);
+      if (collection === 'gallery-media') {
+        const oldVideoId = String(existing.videoCloudinaryPublicId || '').trim();
+        const newVideoId = String(updated?.videoCloudinaryPublicId || '').trim();
+        if (oldVideoId && oldVideoId !== newVideoId) {
+          await safeDestroyCloudinaryAsset({
+            publicId: oldVideoId,
+            url: existing.videoUrl,
+            resourceType: 'video',
+            excludeGalleryMediaId: id,
+            stores,
+            configStore,
+            destroyFn: destroyAsset,
+          });
+        }
+        const oldThumbId = String(existing.thumbnailCloudinaryPublicId || existing.cloudinaryPublicId || '').trim();
+        const newThumbId = String(updated?.thumbnailCloudinaryPublicId || updated?.cloudinaryPublicId || '').trim();
+        if (oldThumbId && oldThumbId !== newThumbId) {
+          await safeDestroyCloudinaryAsset({
+            publicId: oldThumbId,
+            url: existing.customThumbnailUrl || existing.mediaUrl,
+            resourceType: 'image',
+            excludeGalleryMediaId: id,
+            stores,
+            configStore,
+            destroyFn: destroyAsset,
+          });
+        }
+      }
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'content.update',
+        targetType: collection,
+        targetId: id,
+        details: { fieldsUpdated: Object.keys(updatePayload) },
+      });
       return res.json(updated);
     } catch (err) {
       if (err?.statusCode) {
@@ -253,6 +343,13 @@ export function createAdminContentRouter({ requireAuth, stores = {}, cloudinaryD
 
       const nextVisible = req.body?.isVisible !== undefined ? Boolean(req.body.isVisible) : !existing.isVisible;
       const updated = await store.setVisibility(id, nextVisible);
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'content.visibility',
+        targetType: collection,
+        targetId: id,
+        details: { isVisible: nextVisible },
+      });
       return res.json(updated);
     } catch (err) {
       return next(err);
@@ -276,15 +373,53 @@ export function createAdminContentRouter({ requireAuth, stores = {}, cloudinaryD
       }
 
       await runBeforeDeleteIntegrity(collection, existing, stores);
-      if (collection === 'gallery-media' && existing.mediaProvider === 'cloudinary' && existing.cloudinaryPublicId) {
-        try {
-          await destroyAsset({ publicId: existing.cloudinaryPublicId });
-        } catch {
-          // Best-effort remote cleanup so record deletion succeeds even offline
+      await store.deleteById(id);
+      if (collection === 'gallery-media') {
+        if (existing.videoCloudinaryPublicId) {
+          await safeDestroyCloudinaryAsset({
+            publicId: existing.videoCloudinaryPublicId,
+            url: existing.videoUrl,
+            resourceType: 'video',
+            excludeGalleryMediaId: id,
+            stores,
+            configStore,
+            destroyFn: destroyAsset,
+          });
+        }
+        const imagePublicId = existing.thumbnailCloudinaryPublicId || existing.cloudinaryPublicId;
+        if (imagePublicId && (existing.mediaProvider === 'cloudinary' || existing.thumbnailCloudinaryPublicId)) {
+          await safeDestroyCloudinaryAsset({
+            publicId: imagePublicId,
+            url: existing.customThumbnailUrl || existing.mediaUrl,
+            resourceType: 'image',
+            excludeGalleryMediaId: id,
+            stores,
+            configStore,
+            destroyFn: destroyAsset,
+          });
         }
       }
-      await store.deleteById(id);
       await runAfterDeleteCleanup(collection, existing, stores);
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'content.delete',
+        targetType: collection,
+        targetId: id,
+        details: {
+          title:
+            existing.headline ||
+            existing.eventTitle ||
+            existing.dojoName ||
+            existing.athleteName ||
+            existing.fullName ||
+            existing.organizationName ||
+            existing.question ||
+            existing.personDisplayName ||
+            existing.albumName ||
+            existing.title ||
+            id,
+        },
+      });
       return res.json({ deleted: true, id });
     } catch (err) {
       if (err?.statusCode) {

@@ -1,10 +1,6 @@
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
-/**
- * Validates approved YouTube URLs and converts them into a privacy-enhanced
- * youtube-nocookie.com embed URL. Rejects arbitrary external URLs.
- */
-export function getYouTubeEmbedUrl(rawUrl) {
+export function extractYouTubeVideoId(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
 
   let parsed;
@@ -31,6 +27,20 @@ export function getYouTubeEmbedUrl(rawUrl) {
     videoId = parsed.pathname.split('/')[2];
   }
 
-  if (!videoId || !YOUTUBE_ID_RE.test(videoId)) return null;
-  return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
+  return videoId && YOUTUBE_ID_RE.test(videoId) ? videoId : null;
+}
+
+/**
+ * Validates approved YouTube URLs and converts them into a privacy-enhanced
+ * youtube-nocookie.com embed URL. Rejects arbitrary external URLs.
+ */
+export function getYouTubeEmbedUrl(rawUrl, { autoplay = false } = {}) {
+  const videoId = extractYouTubeVideoId(rawUrl);
+  if (!videoId) return null;
+  return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0${autoplay ? '&autoplay=1' : ''}`;
+}
+
+export function getYouTubeThumbnailUrl(rawUrl) {
+  const videoId = extractYouTubeVideoId(rawUrl);
+  return videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : '';
 }

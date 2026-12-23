@@ -97,9 +97,12 @@ export async function getGalleryMedia({ albumId = 'all', mediaType = 'all' } = {
 function normalizeVideoHighlight(vid) {
   const category = vid.category || '';
   const duration = vid.duration || '';
+  const resolvedThumb = vid.customThumbnailUrl || vid.thumbnailUrl || vid.image || vid.mediaUrl || '';
+  const videoSource = vid.videoSource || (vid.videoCloudinaryPublicId ? 'cloudinary' : vid.videoUrl ? 'youtube' : '');
   return {
     ...vid,
-    image: vid.image || vid.mediaUrl || '',
+    videoSource,
+    image: resolvedThumb,
     alt: vid.alt || vid.altText || vid.title || '',
     shortTitle: vid.shortTitle || vid.title || '',
     category,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { clearFormDraft, readFormDraft, writeFormDraft } from '../../hooks/useFormDraft';
 import {
   createAdminItem,
   deleteAdminItem,
@@ -9,6 +10,7 @@ import {
 } from '../../services/adminService';
 import Button from '../common/Button';
 import SiteImage from '../common/SiteImage';
+import { useToast } from '../../hooks/useToast';
 import GalleryMediaForm from './GalleryMediaForm';
 import { hasPermission } from './adminSchemas';
 
@@ -30,7 +32,15 @@ function emptyDraft(defaultType = 'photo') {
     mediaProvider: 'local',
     cloudinaryPublicId: '',
     cloudinaryAssetId: '',
+    videoSource: 'youtube',
     videoUrl: '',
+    videoCloudinaryPublicId: '',
+    videoCloudinaryAssetId: '',
+    thumbnailUrl: '',
+    generatedThumbnailUrl: '',
+    customThumbnailUrl: '',
+    thumbnailCloudinaryPublicId: '',
+    thumbnailCloudinaryAssetId: '',
     shortTitle: '',
     duration: '',
     category: '',
@@ -39,6 +49,7 @@ function emptyDraft(defaultType = 'photo') {
 }
 
 export default function GalleryMediaPanel({ user }) {
+  const toast = useToast();
   const [items, setItems] = useState([]);
   const [albums, setAlbums] = useState([]);
   const [cloudinaryReady, setCloudinaryReady] = useState(null);
@@ -56,7 +67,16 @@ export default function GalleryMediaPanel({ user }) {
   const canVideosEdit = hasPermission(user, 'videos.edit');
 
   const defaultMediaType = canPhotosCreate || !canVideosCreate ? 'photo' : 'video';
-  const [draft, setDraft] = useState(() => emptyDraft(defaultMediaType));
+  const [draft, setDraft] = useState(
+    () => readFormDraft({ userId: user?.id, scopeKey: 'gallery-media:new' }) || emptyDraft(defaultMediaType),
+  );
+  const mediaDraftScope = editingId ? `gallery-media:edit:${editingId}` : 'gallery-media:new';
+
+  useEffect(() => {
+    if (draft.title || draft.shortCaption || draft.mediaUrl || draft.videoUrl) {
+      writeFormDraft({ userId: user?.id, scopeKey: mediaDraftScope, data: draft, versionKey: editingId || '' });
+    }
+  }, [draft, user?.id, mediaDraftScope, editingId]);
 
   const albumNameMap = useMemo(() => {
     const map = new Map();
@@ -136,6 +156,8 @@ export default function GalleryMediaPanel({ user }) {
     setConfirmDeleteId('');
     setStatus('');
     setError('');
+    const inferredSource =
+      item.videoSource || (item.videoCloudinaryPublicId ? 'cloudinary' : item.videoUrl ? 'youtube' : 'youtube');
     setDraft({
       mediaType: item.mediaType || 'photo',
       albumIds: normalizeItemAlbumIds(item),
@@ -147,7 +169,15 @@ export default function GalleryMediaPanel({ user }) {
       mediaProvider: item.mediaProvider || 'local',
       cloudinaryPublicId: item.cloudinaryPublicId || '',
       cloudinaryAssetId: item.cloudinaryAssetId || '',
+      videoSource: inferredSource,
       videoUrl: item.videoUrl || '',
+      videoCloudinaryPublicId: item.videoCloudinaryPublicId || '',
+      videoCloudinaryAssetId: item.videoCloudinaryAssetId || '',
+      thumbnailUrl: item.thumbnailUrl || item.mediaUrl || '',
+      generatedThumbnailUrl: item.generatedThumbnailUrl || (!item.customThumbnailUrl ? item.mediaUrl || '' : ''),
+      customThumbnailUrl: item.customThumbnailUrl || '',
+      thumbnailCloudinaryPublicId: item.thumbnailCloudinaryPublicId || '',
+      thumbnailCloudinaryAssetId: item.thumbnailCloudinaryAssetId || '',
       shortTitle: item.shortTitle || '',
       duration: item.duration || '',
       category: item.category || '',
@@ -167,16 +197,23 @@ export default function GalleryMediaPanel({ user }) {
     try {
       if (editingId) {
         await updateAdminItem('gallery-media', editingId, payload);
-        setStatus(`Updated "${draft.title}" across ${draft.albumIds.length} album(s).`);
+        const msg = `Updated "${draft.title}" across ${draft.albumIds.length} album(s).`;
+        setStatus(msg);
+        toast.success(msg);
       } else {
         await createAdminItem('gallery-media', payload);
-        setStatus(`Saved "${draft.title}" to ${draft.albumIds.length} album(s).`);
+        const msg = `Saved "${draft.title}" to ${draft.albumIds.length} album(s).`;
+        setStatus(msg);
+        toast.success(msg);
       }
+      clearFormDraft({ userId: user?.id, scopeKey: mediaDraftScope });
       setEditingId('');
       setDraft(emptyDraft(defaultMediaType));
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save media item.');
+      const msg = err instanceof Error ? err.message : 'Unable to save media item.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 

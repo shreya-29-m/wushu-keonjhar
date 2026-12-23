@@ -95,7 +95,7 @@ test('GalleryAlbum and GalleryMedia validate media types and ISO captureDate', a
   );
 });
 
-test('Achievement enforces ageCategory, competitionLevel, and medalWon enums', async () => {
+test('Achievement validates required fields and accepts custom categories', async () => {
   const valid = new Achievement({
     id: 'ach-1',
     athleteName: 'Subhashree Mahanta',
@@ -108,18 +108,30 @@ test('Achievement enforces ageCategory, competitionLevel, and medalWon enums', a
   });
   await valid.validate();
 
-  const badMedal = new Achievement({
+  const customMedal = new Achievement({
     id: 'ach-2',
+    athleteName: 'Athlete',
+    ageCategory: 'Masters',
+    competitionLevel: 'District',
+    medalWon: 'Participation',
+    eventChampionshipName: 'Meet',
+    achievementSummary: 'Summary',
+    athletePhoto: 'achievements/medalist-male-sanda.webp',
+  });
+  await customMedal.validate();
+
+  const missingMedal = new Achievement({
+    id: 'ach-3',
     athleteName: 'Athlete',
     ageCategory: 'Junior',
     competitionLevel: 'State',
-    medalWon: 'Platinum',
+    medalWon: '',
     eventChampionshipName: 'Meet',
     achievementSummary: 'Summary',
     athletePhoto: 'achievements/medalist-male-sanda.webp',
   });
   await assert.rejects(
-    () => badMedal.validate(),
+    () => missingMedal.validate(),
     (err) => Boolean(err?.errors.medalWon),
   );
 });
@@ -138,16 +150,26 @@ test('Member validates roleCategory and optional reportsTo / assignedDojo links'
   });
   await valid.validate();
 
-  const badRole = new Member({
+  const customRole = new Member({
+    id: 'member-custom',
+    fullName: 'Test Member',
+    roleCategory: 'Medical Team',
+    officialTitle: 'Physiotherapist',
+    shortBio: 'Bio',
+    profilePhoto: 'achievements/medalist-male-sanda.webp',
+  });
+  await customRole.validate();
+
+  const missingRole = new Member({
     id: 'member-bad',
     fullName: 'Test Member',
-    roleCategory: 'Visitors',
+    roleCategory: '',
     officialTitle: 'Title',
     shortBio: 'Bio',
     profilePhoto: 'achievements/medalist-male-sanda.webp',
   });
   await assert.rejects(
-    () => badRole.validate(),
+    () => missingRole.validate(),
     (err) => Boolean(err?.errors.roleCategory),
   );
 });

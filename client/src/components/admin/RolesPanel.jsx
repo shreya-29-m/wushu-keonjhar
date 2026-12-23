@@ -1,23 +1,63 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { clearFormDraft, readFormDraft, writeFormDraft } from '../../hooks/useFormDraft';
 import { createAdminRole, deleteAdminRole, listAdminRoles, updateAdminRole } from '../../services/adminService';
 import Button from '../common/Button';
-import { ALL_ASSIGNABLE_PERMISSIONS, hasPermission } from './adminSchemas';
+import { useToast } from '../../hooks/useToast';
+import {
+  ALL_ASSIGNABLE_PERMISSIONS,
+  PERMISSION_CATEGORIES,
+  canAssignRoleOption,
+  canDelegatePermission,
+  hasPermission,
+} from './adminPermissions';
+import PermissionSelector from './PermissionSelector';
+import RoleSummaryCard from './RoleSummaryCard';
 
 const INPUT_CLASS =
-  'w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-3 py-1.5 font-body text-body-sm';
+  'w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-3 py-2 font-body text-body-sm';
 
-export default function RolesPanel({ user }) {
+const INITIAL_FORM = { name: '', description: '', permissions: [] };
+
+const PLATFORM_REFERENCE_ROLE = {
+  id: 'platform-admin-tier',
+  name: 'Platform Admin',
+  description: 'Highest server-controlled tier with full system access, platform settings, and recovery authority.',
+  isSystem: true,
+  roleType: 'system',
+  permissions: ALL_ASSIGNABLE_PERMISSIONS,
+};
+
+export default function RolesPanel({ user, defaultShowForm = false }) {
+  const toast = useToast();
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const [editingId, setEditingId] = useState('');
-  const [form, setForm] = useState({ name: '', description: '', permissions: [] });
+  const [editingRole, setEditingRole] = useState(null);
+  const [restoredDraft, setRestoredDraft] = useState(() =>
+    Boolean(readFormDraft({ userId: user?.id, scopeKey: 'role-create' })),
+  );
+  const [showForm, setShowForm] = useState(
+    () => defaultShowForm || Boolean(readFormDraft({ userId: user?.id, scopeKey: 'role-create' })),
+  );
+  const [form, setForm] = useState(() => readFormDraft({ userId: user?.id, scopeKey: 'role-create' }) || INITIAL_FORM);
 
   const canCreate = hasPermission(user, 'roles.create');
   const canEdit = hasPermission(user, 'roles.edit');
   const canDelete = hasPermission(user, 'roles.delete');
-  const grantablePerms = ALL_ASSIGNABLE_PERMISSIONS.filter((p) => hasPermission(user, p));
+  const grantablePerms = useMemo(
+    () => ALL_ASSIGNABLE_PERMISSIONS.filter((p) => canDelegatePermission(user, p)),
+    [user],
+  );
+
+  const draftScope = editingRole ? `role-edit:${editingRole.id}` : 'role-create';
+  const draftVersion = editingRole?.updatedAt || editingRole?.id || '';
+
+  useEffect(() => {
+    if (showForm && (form.name || form.description || form.permissions.length > 0)) {
+      writeFormDraft({ userId: user?.id, scopeKey: draftScope, data: form, versionKey: draftVersion });
+    }
+  }, [showForm, form, user?.id, draftScope, draftVersion]);
 
   const refresh = useCallback(async () => {
     setError('');
@@ -47,13 +87,55 @@ export default function RolesPanel({ user }) {
     };
   }, []);
 
-  function togglePerm(perm) {
-    setForm((prev) => ({
-      ...prev,
-      permissions: prev.permissions.includes(perm)
-        ? prev.permissions.filter((p) => p !== perm)
-        : [...prev.permissions, perm],
-    }));
+  function startCreateRole() {
+    const savedDraft = readFormDraft({ userId: user?.id, scopeKey: 'role-create' });
+    setEditingRole(null);
+    setRestoredDraft(Boolean(savedDraft));
+    setForm(savedDraft || INITIAL_FORM);
+    setShowForm(true);
+  }
+
+  function startEditRole(roleDoc) {
+    const scope = `role-edit:${roleDoc.id}`;
+    const savedDraft = readFormDraft({
+      userId: user?.id,
+      scopeKey: scope,
+      versionKey: roleDoc.updatedAt || roleDoc.id,
+    });
+    setEditingRole(roleDoc);
+    setRestoredDraft(Boolean(savedDraft));
+    setForm(
+      savedDraft || {
+        name: roleDoc.name,
+        description: roleDoc.description || '',
+        permissions: [...(roleDoc.permissions || [])],
+      },
+    );
+    setShowForm(true);
+  }
+
+  function closeForm(clearSaved = true) {
+    if (clearSaved) {
+      clearFormDraft({ userId: user?.id, scopeKey: draftScope });
+      setRestoredDraft(false);
+    }
+    setEditingRole(null);
+    setForm(INITIAL_FORM);
+    setShowForm(false);
+  }
+
+  function discardDraft() {
+    clearFormDraft({ userId: user?.id, scopeKey: draftScope });
+    setRestoredDraft(false);
+    if (editingRole) {
+      setForm({
+        name: editingRole.name,
+        description: editingRole.description || '',
+        permissions: [...(editingRole.permissions || [])],
+      });
+    } else {
+      setForm(INITIAL_FORM);
+    }
   }
 
   async function handleSaveRole(e) {
@@ -61,148 +143,237 @@ export default function RolesPanel({ user }) {
     setError('');
     setStatus('');
     try {
-      if (editingId) {
-        await updateAdminRole(editingId, form);
-        setStatus('Role updated.');
+      if (editingRole) {
+        await updateAdminRole(editingRole.id, form);
+        const msg = 'Role updated successfully.';
+        setStatus(msg);
+        toast.success(msg);
       } else {
         await createAdminRole(form);
-        setStatus('Role created.');
+        const msg = 'Role created successfully.';
+        setStatus(msg);
+        toast.success(msg);
       }
-      setEditingId('');
-      setForm({ name: '', description: '', permissions: [] });
+      closeForm(true);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save role.');
+      const msg = err instanceof Error ? err.message : 'Unable to save role.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-      <div className="lg:col-span-7 space-y-gutter-sm">
-        <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-          Roles ({roles.length})
-        </h2>
+  async function handleDeleteRole(roleId, reassignToRoleId = '') {
+    setError('');
+    setStatus('');
+    try {
+      await deleteAdminRole(roleId, reassignToRoleId ? { reassignToRoleId } : {});
+      clearFormDraft({ userId: user?.id, scopeKey: `role-edit:${roleId}` });
+      if (editingRole?.id === roleId) closeForm(true);
+      const msg = reassignToRoleId ? 'Users reassigned and custom role deleted.' : 'Custom role deleted.';
+      setStatus(msg);
+      toast.success(msg);
+      await refresh();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to delete role.';
+      setError(msg);
+      toast.error(msg);
+    }
+  }
+
+  const systemRoles = roles.filter((r) => r.isSystem || r.roleType === 'system');
+  const customRoles = roles.filter((r) => !r.isSystem && r.roleType !== 'system');
+  const selectedSet = new Set(form.permissions || []);
+  const effectiveSummary = PERMISSION_CATEGORIES.map((cat) => {
+    const count = cat.items.filter((i) => selectedSet.has(i.code)).length;
+    return count > 0 ? `${cat.label}: ${count}` : null;
+  }).filter(Boolean);
+
+  if (showForm && (canCreate || editingRole)) {
+    return (
+      <form onSubmit={handleSaveRole} className="space-y-gutter-md">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-light-outline-variant dark:border-dark-outline-variant">
+          <div>
+            <p className="font-label text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Roles & Permissions &gt; {editingRole ? `Edit ${editingRole.name}` : 'Add Role'}
+            </p>
+            <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              {editingRole ? `Edit Role: ${editingRole.name}` : 'Create Custom Role'}
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {restoredDraft && (
+              <button type="button" onClick={discardDraft} className="text-xs text-amber-500 hover:underline mr-2">
+                Draft restored · Discard
+              </button>
+            )}
+            <Button
+              type="button"
+              variant="surface"
+              onClick={() => closeForm(true)}
+              className="px-3.5 py-1.5 text-label-md"
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" className="px-4 py-1.5 text-label-md">
+              {editingRole ? 'Save Role' : 'Create Role'}
+            </Button>
+          </div>
+        </div>
+
         {error && (
           <p role="alert" className="font-body text-body-sm text-red-600 dark:text-red-400">
             {error}
           </p>
         )}
-        {status && (
-          <p role="status" className="font-body text-body-sm text-light-primary dark:text-dark-primary">
-            {status}
-          </p>
-        )}
 
-        {loading ? (
-          <p className="font-body text-body-sm">Loading roles...</p>
-        ) : roles.length === 0 ? (
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            No custom roles created yet.
-          </p>
-        ) : (
-          <ul className="space-y-gutter-sm">
-            {roles.map((r) => {
-              const canManageRole = (r.permissions || []).every((p) => hasPermission(user, p));
-              return (
-                <li
-                  key={r.id}
-                  className="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low flex flex-wrap items-center justify-between gap-2"
-                >
-                  <div>
-                    <p className="font-title text-title-md">{r.name}</p>
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {r.description || 'Custom CMS role'} · {r.peopleCount ?? 0} user(s) · {r.permissions?.length || 0}{' '}
-                      permission(s)
-                    </p>
-                  </div>
-                  {canManageRole && (
-                    <div className="flex gap-2">
-                      {canEdit && (
-                        <Button
-                          variant="surface"
-                          onClick={() => {
-                            setEditingId(r.id);
-                            setForm({
-                              name: r.name,
-                              description: r.description || '',
-                              permissions: [...(r.permissions || [])],
-                            });
-                          }}
-                          className="px-2.5 py-1 text-label-sm"
-                        >
-                          Edit
-                        </Button>
-                      )}
-                      {canDelete && (
-                        <Button
-                          variant="surface"
-                          onClick={() =>
-                            deleteAdminRole(r.id)
-                              .then(refresh)
-                              .catch((e) => setError(e.message))
-                          }
-                          className="px-2.5 py-1 text-label-sm text-red-600 dark:text-red-400"
-                        >
-                          Delete
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
+          <label className="block space-y-1">
+            <span className="font-label text-label-sm">Role Name *</span>
+            <input
+              type="text"
+              required
+              disabled={Boolean(editingRole?.isSystem)}
+              placeholder="e.g. News Editor, Gallery Manager"
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              className={INPUT_CLASS}
+            />
+            {editingRole?.isSystem && (
+              <span className="block text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Predefined system role name cannot be renamed.
+              </span>
+            )}
+          </label>
+          <label className="block space-y-1">
+            <span className="font-label text-label-sm">Description (Optional)</span>
+            <input
+              type="text"
+              placeholder="Describe the purpose and scope of this role"
+              value={form.description}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              className={INPUT_CLASS}
+            />
+          </label>
+        </div>
 
-      {(canCreate || editingId) && (
-        <form
-          onSubmit={handleSaveRole}
-          className="lg:col-span-5 p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low space-y-gutter-sm"
-        >
-          <h3 className="font-title text-title-md">{editingId ? 'Edit Role' : 'Create Role'}</h3>
-          <input
-            type="text"
-            required
-            placeholder="Role Name *"
-            value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            className={INPUT_CLASS}
-          />
-          <input
-            type="text"
-            placeholder="Description (Optional)"
-            value={form.description}
-            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            className={INPUT_CLASS}
-          />
-          <div className="max-h-48 overflow-y-auto grid grid-cols-2 gap-1 p-2 rounded border border-light-outline-variant/60">
-            {grantablePerms.map((perm) => (
-              <label key={perm} className="flex items-center gap-1.5 text-xs cursor-pointer">
-                <input type="checkbox" checked={form.permissions.includes(perm)} onChange={() => togglePerm(perm)} />
-                <span>{perm}</span>
-              </label>
-            ))}
+        <PermissionSelector
+          title="Role Permissions"
+          fullPage
+          grantablePermissions={grantablePerms}
+          selectedPermissions={form.permissions}
+          onChange={(nextPermissions) => setForm((f) => ({ ...f, permissions: nextPermissions }))}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-3 p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
+          <div className="space-y-0.5 text-xs">
+            <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+              Effective Permissions Summary: {form.permissions.length} / {grantablePerms.length} delegatable
+            </p>
+            <p className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {effectiveSummary.length > 0 ? effectiveSummary.join(' · ') : 'No permissions selected yet.'}
+            </p>
           </div>
           <div className="flex gap-2">
-            <Button type="submit" variant="primary" className="px-4 py-1.5 text-label-md">
-              {editingId ? 'Save Role' : 'Create Role'}
+            <Button
+              type="button"
+              variant="surface"
+              onClick={() => closeForm(true)}
+              className="px-3.5 py-1.5 text-label-md"
+            >
+              Cancel
             </Button>
-            {editingId && (
-              <Button
-                type="button"
-                variant="surface"
-                onClick={() => {
-                  setEditingId('');
-                  setForm({ name: '', description: '', permissions: [] });
-                }}
-                className="px-3 py-1.5 text-label-md"
-              >
-                Cancel
-              </Button>
+            <Button type="submit" variant="primary" className="px-4 py-1.5 text-label-md">
+              {editingRole ? 'Save Role' : 'Create Role'}
+            </Button>
+          </div>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div className="space-y-gutter-md">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+            Roles & Permissions ({roles.length})
+          </h2>
+          <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Total assignable permissions: {ALL_ASSIGNABLE_PERMISSIONS.length}
+          </p>
+        </div>
+        {canCreate && (
+          <Button type="button" variant="primary" onClick={startCreateRole} className="px-4 py-2 text-label-md">
+            + Add Role
+          </Button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="font-body text-body-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      {status && (
+        <p role="status" className="font-body text-body-sm text-light-primary dark:text-dark-primary">
+          {status}
+        </p>
+      )}
+
+      {loading ? (
+        <p className="font-body text-body-sm">Loading roles...</p>
+      ) : (
+        <div className="space-y-gutter-md">
+          {(user.role === 'platform_admin' || systemRoles.length > 0) && (
+            <div className="space-y-gutter-sm">
+              <h3 className="font-label text-label-md uppercase tracking-wide text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Predefined System Roles
+              </h3>
+              <ul className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-sm">
+                {user.role === 'platform_admin' && <RoleSummaryCard role={PLATFORM_REFERENCE_ROLE} isPlatformCard />}
+                {systemRoles.map((r) => (
+                  <RoleSummaryCard
+                    key={r.id}
+                    role={r}
+                    canEdit={canEdit && user.role === 'platform_admin'}
+                    onEdit={startEditRole}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="space-y-gutter-sm">
+            <h3 className="font-label text-label-md uppercase tracking-wide text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Custom Roles ({customRoles.length})
+            </h3>
+            {customRoles.length === 0 ? (
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                No custom roles created yet. Click &ldquo;+ Add Role&rdquo; to create one.
+              </p>
+            ) : (
+              <ul className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-sm">
+                {customRoles.map((r) => {
+                  const canManageRole = (r.permissions || []).every((p) => canDelegatePermission(user, p));
+                  const reassignTargets = roles.filter(
+                    (other) => other.id !== r.id && canAssignRoleOption(user, other),
+                  );
+                  return (
+                    <RoleSummaryCard
+                      key={r.id}
+                      role={r}
+                      canEdit={canEdit && canManageRole}
+                      canDelete={canDelete && canManageRole}
+                      reassignTargets={reassignTargets}
+                      onEdit={startEditRole}
+                      onDelete={handleDeleteRole}
+                    />
+                  );
+                })}
+              </ul>
             )}
           </div>
-        </form>
+        </div>
       )}
     </div>
   );

@@ -317,3 +317,193 @@ test('POST /api/auth/platform-recovery enforces recovery key, target platform_ad
     server.close();
   }
 });
+
+test('Forgot password workflow supports all admin roles, hashes 6-digit codes, prevents enumeration/brute-force, and invalidates sessions', async () => {
+  const sentEmails = [];
+  const users = new Map([
+    [
+      'admin-district-1',
+      {
+        id: 'admin-district-1',
+        name: 'District Editor',
+        email: 'editor@keonjharwushu.org',
+        passwordHash: bcrypt.hashSync('DistrictPass123!', 10),
+        role: 'district_admin',
+        roleId: 'role-content-editor',
+        permissions: ['news.view'],
+        isActive: true,
+        tokenVersion: 0,
+      },
+    ],
+  ]);
+  const app = createApp({
+    authDeps: {
+      jwtSecret: TEST_SECRET,
+      findUserById: async (id) => users.get(id) || null,
+      findUserByEmail: async (email) => [...users.values()].find((u) => u.email === email.toLowerCase()) || null,
+      updateUserFields: async (id, patch) => {
+        const cur = users.get(id);
+        if (cur) users.set(id, { ...cur, ...patch });
+      },
+      sendEmail: async (msg) => {
+        sentEmails.push(msg);
+      },
+    },
+  });
+  const server = app.listen(0);
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Login before reset to get a session token
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'DistrictPass123!' }),
+    });
+    assert.equal(loginRes.status, 200);
+    const { token: oldToken } = await loginRes.json();
+
+    // 2. Non-existent email returns identical generic 200 without sending email
+    const unknownRes = await fetch(`${baseUrl}/api/auth/forgot-password/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'nobody@keonjharwushu.org' }),
+    });
+    assert.equal(unknownRes.status, 200);
+    assert.equal(sentEmails.length, 0);
+
+    // 3. Request code for valid admin account
+    const req1 = await fetch(`${baseUrl}/api/auth/forgot-password/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org' }),
+    });
+    assert.equal(req1.status, 200);
+    assert.equal(sentEmails.length, 1);
+    const code1 = sentEmails[0].text.match(/\b(\d{6})\b/)?.[1];
+    assert.ok(code1);
+
+    // Stored hash must not equal plaintext code
+    const storedAfterReq1 = users.get('admin-district-1');
+    assert.ok(storedAfterReq1.passwordResetCodeHash);
+    assert.notEqual(storedAfterReq1.passwordResetCodeHash, code1);
+
+    // 4. Issuing a new request invalidates the previous code
+    const req2 = await fetch(`${baseUrl}/api/auth/forgot-password/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org' }),
+    });
+    assert.equal(req2.status, 200);
+    assert.equal(sentEmails.length, 2);
+    const code2 = sentEmails[1].text.match(/\b(\d{6})\b/)?.[1];
+    assert.ok(code2);
+
+    const oldCodeVerify = await fetch(`${baseUrl}/api/auth/forgot-password/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org', code: code1 === code2 ? '000000' : code1 }),
+    });
+    assert.equal(oldCodeVerify.status, 400);
+
+    // 4b. Expired code is authoritatively rejected by backend
+    const userBeforeExpiry = users.get('admin-district-1');
+    const savedExpiry = userBeforeExpiry.passwordResetExpiresAt;
+    users.set('admin-district-1', { ...userBeforeExpiry, passwordResetExpiresAt: new Date(Date.now() - 1000) });
+    const expiredVerify = await fetch(`${baseUrl}/api/auth/forgot-password/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org', code: code2 }),
+    });
+    assert.equal(expiredVerify.status, 400);
+    assert.match((await expiredVerify.json()).error, /expired/i);
+
+    // Re-issue fresh code after expiry
+    const req3 = await fetch(`${baseUrl}/api/auth/forgot-password/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org' }),
+    });
+    assert.equal(req3.status, 200);
+    const code3 = sentEmails[2].text.match(/\b(\d{6})\b/)?.[1];
+    assert.ok(code3);
+    assert.ok(savedExpiry);
+
+    // 5. Reject reusing the existing password on forgot-password/reset without burning the code
+    const reuseResetRes = await fetch(`${baseUrl}/api/auth/forgot-password/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'editor@keonjharwushu.org',
+        code: code3,
+        newPassword: 'DistrictPass123!',
+      }),
+    });
+    assert.equal(reuseResetRes.status, 400);
+    assert.equal((await reuseResetRes.json()).error, 'New password must be different from your current password.');
+
+    // 6. Reset password with valid code3 and a genuinely new password
+    const verifyOk = await fetch(`${baseUrl}/api/auth/forgot-password/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org', code: code3 }),
+    });
+    assert.equal(verifyOk.status, 200);
+
+    const resetOk = await fetch(`${baseUrl}/api/auth/forgot-password/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'editor@keonjharwushu.org',
+        code: code3,
+        newPassword: 'BrandNewPassword123!',
+      }),
+    });
+    assert.equal(resetOk.status, 200);
+
+    // 6b. Code is single-use
+    const reuseRes = await fetch(`${baseUrl}/api/auth/forgot-password/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'editor@keonjharwushu.org',
+        code: code3,
+        newPassword: 'AnotherPassword123!',
+      }),
+    });
+    assert.equal(reuseRes.status, 400);
+
+    // 7. Old JWT session token is invalidated by tokenVersion increment
+    const meWithOldToken = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${oldToken}` },
+    });
+    assert.equal(meWithOldToken.status, 401);
+
+    // 8. Can sign in with new password, and normal /change-password also rejects reuse
+    const loginNew = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'BrandNewPassword123!' }),
+    });
+    assert.equal(loginNew.status, 200);
+    const { token: newToken } = await loginNew.json();
+
+    const normalReuse = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${newToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: 'BrandNewPassword123!', newPassword: 'BrandNewPassword123!' }),
+    });
+    assert.equal(normalReuse.status, 400);
+    assert.equal((await normalReuse.json()).error, 'New password must be different from your current password.');
+
+    const normalChangeOk = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${newToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: 'BrandNewPassword123!', newPassword: 'SecondNewPassword123!' }),
+    });
+    assert.equal(normalChangeOk.status, 200);
+  } finally {
+    server.close();
+  }
+});

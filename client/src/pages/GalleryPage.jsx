@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
 import SiteImage from '../components/common/SiteImage';
+import VideoPlayOverlay from '../components/common/VideoPlayOverlay';
 import AlbumModal from '../components/gallery/AlbumModal';
 import SubpageBreadcrumb from '../components/layout/SubpageBreadcrumb';
 import useAsyncData from '../hooks/useAsyncData';
@@ -137,8 +138,9 @@ export default function GalleryPage() {
                 <button
                   key={`${card.id}-${card.albumId || activeAlbumId}`}
                   type="button"
+                  aria-label={card.mediaType === 'video' ? `Play video: ${card.title}` : card.title}
                   onClick={() => openModal(card.albumId, card.itemIndex)}
-                  className="group relative aspect-[4/3] rounded overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-pine-overlay text-left"
+                  className="group relative aspect-[4/3] rounded overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-pine-overlay text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
                 >
                   <SiteImage
                     src={card.mediaUrl}
@@ -148,12 +150,15 @@ export default function GalleryPage() {
                   <div className="absolute inset-0 bg-gradient-to-t from-pine-overlay/90 via-pine-overlay/35 to-transparent" />
 
                   {card.mediaType === 'video' && (
-                    <span className="absolute top-3 right-3 px-2 py-0.5 rounded bg-pine-overlay/90 text-light-on-primary font-mono text-label-sm inline-flex items-center gap-1">
-                      <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-                        {getYouTubeEmbedUrl(card.videoUrl) ? 'play_arrow' : 'videocam'}
+                    <>
+                      <VideoPlayOverlay />
+                      <span className="absolute top-3 right-3 px-2 py-0.5 rounded bg-pine-overlay/90 text-light-on-primary font-mono text-label-sm inline-flex items-center gap-1">
+                        <span className="material-symbols-outlined text-label-md" aria-hidden="true">
+                          {getYouTubeEmbedUrl(card.videoUrl) ? 'play_arrow' : 'videocam'}
+                        </span>
+                        {card.duration}
                       </span>
-                      {card.duration}
-                    </span>
+                    </>
                   )}
 
                   <div className="absolute bottom-0 inset-x-0 p-gutter-md">

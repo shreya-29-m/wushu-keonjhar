@@ -9,7 +9,7 @@ const memberSchema = new Schema(
     roleCategory: {
       type: String,
       required: true,
-      enum: ['Executive Board', 'Head Coaches', 'Referees & Judges'],
+      trim: true,
     },
     officialTitle: { type: String, required: true, trim: true, maxlength: 120 },
     reportsToMember: { type: Schema.Types.ObjectId, ref: 'Member', default: null },

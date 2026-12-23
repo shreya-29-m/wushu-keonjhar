@@ -6,7 +6,7 @@ const faqItemSchema = new mongoose.Schema(
     topic: {
       type: String,
       required: true,
-      enum: ['Admissions', 'Training & Gear', 'Competitions', 'Safety & Rules'],
+      trim: true,
     },
     question: { type: String, required: true, trim: true, maxlength: 240 },
     answer: { type: String, required: true, trim: true, maxlength: 2000 },

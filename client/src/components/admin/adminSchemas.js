@@ -109,8 +109,20 @@ const COLLECTION_GROUP_MAP = {
 export function getVisibleAdminTabs(user) {
   const tabs = [];
   if (hasPermission(user, 'about.view')) {
-    tabs.push({ id: 'about-page', label: 'About Page', kind: 'about-page', group: 'content' });
+    tabs.push({ id: 'about-page', label: 'About Page', icon: 'info', kind: 'about-page', group: 'content' });
   }
+  const COLLECTION_ICONS = {
+    news: 'newspaper',
+    events: 'event',
+    achievements: 'emoji_events',
+    testimonials: 'format_quote',
+    faqs: 'help',
+    dojos: 'location_on',
+    members: 'groups',
+    sponsors: 'handshake',
+    'gallery-albums': 'photo_library',
+    'gallery-media': 'perm_media',
+  };
   for (const col of ADMIN_COLLECTIONS) {
     const canView =
       col.key === 'gallery-media'
@@ -120,6 +132,7 @@ export function getVisibleAdminTabs(user) {
       tabs.push({
         id: col.key,
         label: col.label,
+        icon: COLLECTION_ICONS[col.key] || 'article',
         kind: 'collection',
         group: COLLECTION_GROUP_MAP[col.key] || 'content',
         collection: col,
@@ -127,19 +140,58 @@ export function getVisibleAdminTabs(user) {
     }
   }
   if (hasPermission(user, 'dojos.view')) {
-    tabs.push({ id: 'dojo-requests', label: 'Dojo Enquiries', kind: 'dojo-requests', group: 'directory' });
+    tabs.push({
+      id: 'dojo-requests',
+      label: 'Dojo Enquiries',
+      icon: 'storefront',
+      kind: 'dojo-requests',
+      group: 'directory',
+    });
   }
   if (user?.role === 'platform_admin' || SITE_CONFIG_SECTIONS.some((sec) => hasPermission(user, sec.viewPerm))) {
-    tabs.push({ id: 'site-config', label: 'Website Settings', kind: 'site-config', group: 'admin' });
+    tabs.push({
+      id: 'site-config',
+      label: 'Website Settings',
+      icon: 'tune',
+      kind: 'site-config',
+      group: 'admin',
+    });
   }
   if (hasPermission(user, 'messages.view')) {
-    tabs.push({ id: 'messages', label: 'Contact Messages', kind: 'messages', group: 'admin' });
+    tabs.push({
+      id: 'messages',
+      label: 'Contact Messages',
+      icon: 'mail',
+      kind: 'messages',
+      group: 'admin',
+    });
   }
   if (hasPermission(user, 'users.view')) {
-    tabs.push({ id: 'users', label: 'Users', kind: 'users', group: 'admin' });
+    tabs.push({
+      id: 'users',
+      label: 'Users',
+      icon: 'manage_accounts',
+      kind: 'users',
+      group: 'admin',
+    });
   }
   if (hasPermission(user, 'roles.view')) {
-    tabs.push({ id: 'roles', label: 'Roles', kind: 'roles', group: 'admin' });
+    tabs.push({
+      id: 'roles',
+      label: 'Roles',
+      icon: 'admin_panel_settings',
+      kind: 'roles',
+      group: 'admin',
+    });
+  }
+  if (hasPermission(user, 'audit.view')) {
+    tabs.push({
+      id: 'audit-log',
+      label: 'Audit Log',
+      icon: 'history',
+      kind: 'audit-log',
+      group: 'admin',
+    });
   }
   return tabs;
 }

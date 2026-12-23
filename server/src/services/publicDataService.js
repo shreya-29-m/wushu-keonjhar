@@ -202,7 +202,8 @@ export function createPublicDataService(customRepos = {}) {
           .slice(0, countsConfig.videoHighlights || 3)
           .map((v) => ({
             ...v,
-            image: v.image || v.mediaUrl || '',
+            videoSource: v.videoSource || (v.videoCloudinaryPublicId ? 'cloudinary' : v.videoUrl ? 'youtube' : ''),
+            image: v.customThumbnailUrl || v.thumbnailUrl || v.image || v.mediaUrl || '',
             alt: v.altText || v.alt || v.title || '',
             shortTitle: v.shortTitle || v.title || '',
             category: v.category || '',

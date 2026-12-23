@@ -57,20 +57,19 @@ export function isValidActionDestination(value) {
   return isValidHttpUrl(trimmed);
 }
 
-export function isValidOptionalYouTubeUrl(value) {
-  if (!value) return true;
-  if (typeof value !== 'string') return false;
+export function extractYouTubeVideoId(value) {
+  if (!value || typeof value !== 'string') return null;
 
   let parsed;
   try {
     parsed = new URL(value.trim());
   } catch {
-    return false;
+    return null;
   }
 
-  if (parsed.protocol !== 'https:') return false;
+  if (parsed.protocol !== 'https:') return null;
   const host = parsed.hostname.toLowerCase();
-  if (!ALLOWED_YOUTUBE_HOSTS.has(host)) return false;
+  if (!ALLOWED_YOUTUBE_HOSTS.has(host)) return null;
 
   let videoId = null;
   if (host === 'youtu.be') {
@@ -80,5 +79,10 @@ export function isValidOptionalYouTubeUrl(value) {
   } else if (parsed.pathname.startsWith('/embed/') || parsed.pathname.startsWith('/shorts/')) {
     videoId = parsed.pathname.split('/')[2];
   }
-  return Boolean(videoId && YOUTUBE_ID_RE.test(videoId));
+  return videoId && YOUTUBE_ID_RE.test(videoId) ? videoId : null;
+}
+
+export function isValidOptionalYouTubeUrl(value) {
+  if (!value) return true;
+  return Boolean(extractYouTubeVideoId(value));
 }

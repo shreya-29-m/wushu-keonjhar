@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom';
 import { useBranding } from '../../hooks/useBranding';
 import Button from '../common/Button';
 import SiteImage from '../common/SiteImage';
+import { ToastProvider } from '../common/ToastContext';
 
 export default function AdminLayout({ isDark, onToggleTheme }) {
   const branding = useBranding({
@@ -56,7 +57,9 @@ export default function AdminLayout({ isDark, onToggleTheme }) {
       </header>
 
       <main className="flex-1">
-        <Outlet />
+        <ToastProvider>
+          <Outlet />
+        </ToastProvider>
       </main>
     </div>
   );

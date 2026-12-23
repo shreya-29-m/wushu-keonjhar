@@ -1,5 +1,8 @@
 import Button from '../common/Button';
+import SiteImage from '../common/SiteImage';
+import { getYouTubeThumbnailUrl } from '../../utils/videoUtils';
 import CloudinaryImageUpload from './CloudinaryImageUpload';
+import CloudinaryVideoUpload from './CloudinaryVideoUpload';
 
 const INPUT_CLASS =
   'w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-3 py-2 font-body text-body-sm';
@@ -22,9 +25,16 @@ export default function GalleryMediaForm({
       onSubmit={onSubmit}
       className="lg:col-span-5 p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low space-y-gutter-sm"
     >
-      <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-        {editingId ? 'Edit Media & Albums' : 'Upload Photo or Add Media'}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          {editingId ? 'Edit Media & Albums' : 'Upload Photo or Add Media'}
+        </h3>
+        {editingId && (canPhotosCreate || canVideosCreate) && (
+          <Button type="button" variant="surface" onClick={onCancelEdit} className="px-2.5 py-1 text-label-sm">
+            + Add New
+          </Button>
+        )}
+      </div>
 
       <div className="flex flex-col gap-1">
         <label htmlFor="gm-media-type" className="font-label text-label-sm">
@@ -59,34 +69,38 @@ export default function GalleryMediaForm({
         </div>
       </div>
 
-      <CloudinaryImageUpload
-        purpose="gallery"
-        label={draft.mediaType === 'video' ? 'Upload Cover Image' : 'Upload Photo to Cloudinary'}
-        onUploaded={(res) =>
-          setDraft((prev) => ({
-            ...prev,
-            mediaUrl: res.mediaUrl,
-            cloudinaryPublicId: res.cloudinaryPublicId || '',
-            cloudinaryAssetId: res.cloudinaryAssetId || '',
-            mediaProvider: res.mediaProvider || 'cloudinary',
-          }))
-        }
-      />
+      {draft.mediaType === 'photo' && (
+        <>
+          <CloudinaryImageUpload
+            purpose="gallery"
+            label="Upload Photo to Cloudinary"
+            onUploaded={(res) =>
+              setDraft((prev) => ({
+                ...prev,
+                mediaUrl: res.mediaUrl,
+                cloudinaryPublicId: res.cloudinaryPublicId || '',
+                cloudinaryAssetId: res.cloudinaryAssetId || '',
+                mediaProvider: res.mediaProvider || 'cloudinary',
+              }))
+            }
+          />
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="gm-url" className="font-label text-label-sm">
-          Photo / Cover URL or Path *
-        </label>
-        <input
-          id="gm-url"
-          type="text"
-          required
-          value={draft.mediaUrl}
-          onChange={(e) => setDraft((prev) => ({ ...prev, mediaUrl: e.target.value }))}
-          placeholder="Uploaded Cloudinary URL or events/sample.webp"
-          className={INPUT_CLASS}
-        />
-      </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="gm-url" className="font-label text-label-sm">
+              Photo URL or Path *
+            </label>
+            <input
+              id="gm-url"
+              type="text"
+              required
+              value={draft.mediaUrl}
+              onChange={(e) => setDraft((prev) => ({ ...prev, mediaUrl: e.target.value }))}
+              placeholder="Uploaded Cloudinary URL or events/sample.webp"
+              className={INPUT_CLASS}
+            />
+          </div>
+        </>
+      )}
 
       <div className="flex flex-col gap-1">
         <label htmlFor="gm-title" className="font-label text-label-sm">
@@ -148,21 +162,130 @@ export default function GalleryMediaForm({
       </div>
 
       {draft.mediaType === 'video' && (
-        <div className="space-y-2 pt-1 border-t border-light-outline-variant/60">
-          <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Video hosting will be configured later. Approved HTTPS YouTube links play in the existing viewer.
-          </p>
+        <div className="space-y-3 pt-2 border-t border-light-outline-variant/60">
           <div className="flex flex-col gap-1">
-            <label htmlFor="gm-video-url" className="font-label text-label-sm">
-              YouTube Video URL (Optional)
+            <label htmlFor="gm-video-source" className="font-label text-label-sm">
+              Video Source *
             </label>
-            <input
-              id="gm-video-url"
-              type="url"
-              value={draft.videoUrl}
-              onChange={(e) => setDraft((prev) => ({ ...prev, videoUrl: e.target.value }))}
-              placeholder="https://www.youtube.com/watch?v=..."
+            <select
+              id="gm-video-source"
+              value={draft.videoSource || 'youtube'}
+              onChange={(e) => setDraft((prev) => ({ ...prev, videoSource: e.target.value }))}
               className={INPUT_CLASS}
+            >
+              <option value="youtube">YouTube URL</option>
+              <option value="cloudinary">Upload Video (Cloudinary)</option>
+            </select>
+          </div>
+
+          {(draft.videoSource || 'youtube') === 'youtube' ? (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="gm-video-url" className="font-label text-label-sm">
+                YouTube Video URL *
+              </label>
+              <input
+                id="gm-video-url"
+                type="url"
+                required
+                value={draft.videoUrl}
+                onChange={(e) => {
+                  const nextUrl = e.target.value;
+                  const genThumb = getYouTubeThumbnailUrl(nextUrl);
+                  setDraft((prev) => {
+                    const nextGenerated = genThumb || prev.generatedThumbnailUrl;
+                    const activeThumb = prev.customThumbnailUrl || nextGenerated || prev.mediaUrl;
+                    return {
+                      ...prev,
+                      videoSource: 'youtube',
+                      videoUrl: nextUrl,
+                      generatedThumbnailUrl: nextGenerated,
+                      thumbnailUrl: activeThumb,
+                      mediaUrl: activeThumb,
+                    };
+                  });
+                }}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className={INPUT_CLASS}
+              />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <CloudinaryVideoUpload
+                label={draft.videoUrl ? 'Replace Cloudinary Video' : 'Upload Video to Cloudinary'}
+                onUploaded={(res) =>
+                  setDraft((prev) => {
+                    const nextGenerated = res.generatedThumbnailUrl || prev.generatedThumbnailUrl;
+                    const activeThumb = prev.customThumbnailUrl || nextGenerated || prev.mediaUrl;
+                    return {
+                      ...prev,
+                      videoSource: 'cloudinary',
+                      videoUrl: res.videoUrl,
+                      videoCloudinaryPublicId: res.videoCloudinaryPublicId || '',
+                      videoCloudinaryAssetId: res.videoCloudinaryAssetId || '',
+                      generatedThumbnailUrl: nextGenerated,
+                      thumbnailUrl: activeThumb,
+                      mediaUrl: activeThumb,
+                    };
+                  })
+                }
+              />
+              {draft.videoUrl && (
+                <p className="font-mono text-[11px] truncate text-light-primary dark:text-dark-primary">
+                  Video ready: {draft.videoUrl}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="p-2.5 rounded border border-light-outline-variant/60 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-label text-label-sm">
+                Thumbnail ({draft.customThumbnailUrl ? 'Custom' : 'Auto-generated'})
+              </span>
+              {draft.customThumbnailUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft((prev) => {
+                      const fallback = prev.generatedThumbnailUrl || getYouTubeThumbnailUrl(prev.videoUrl) || '';
+                      return {
+                        ...prev,
+                        customThumbnailUrl: '',
+                        thumbnailCloudinaryPublicId: '',
+                        thumbnailCloudinaryAssetId: '',
+                        thumbnailUrl: fallback,
+                        mediaUrl: fallback,
+                      };
+                    })
+                  }
+                  className="font-label text-xs text-red-600 dark:text-red-400 hover:underline"
+                >
+                  Remove Custom Thumbnail
+                </button>
+              )}
+            </div>
+            {(draft.customThumbnailUrl || draft.thumbnailUrl || draft.mediaUrl) && (
+              <div className="w-32 h-20 rounded overflow-hidden bg-pine-overlay">
+                <SiteImage
+                  src={draft.customThumbnailUrl || draft.thumbnailUrl || draft.mediaUrl}
+                  alt={draft.altText || draft.title || 'Video thumbnail'}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+            <CloudinaryImageUpload
+              purpose="gallery"
+              label={draft.customThumbnailUrl ? 'Replace Custom Thumbnail' : 'Upload Custom Thumbnail'}
+              onUploaded={(res) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  customThumbnailUrl: res.mediaUrl,
+                  thumbnailUrl: res.mediaUrl,
+                  mediaUrl: res.mediaUrl,
+                  thumbnailCloudinaryPublicId: res.cloudinaryPublicId || '',
+                  thumbnailCloudinaryAssetId: res.cloudinaryAssetId || '',
+                }))
+              }
             />
           </div>
           <div className="flex flex-col gap-1">

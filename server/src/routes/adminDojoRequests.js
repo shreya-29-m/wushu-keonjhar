@@ -79,7 +79,11 @@ function createDefaultStore() {
   };
 }
 
-export function createAdminDojoRequestsRouter({ requireAuth, dojoRequestStore = createDefaultStore() } = {}) {
+export function createAdminDojoRequestsRouter({
+  requireAuth,
+  dojoRequestStore = createDefaultStore(),
+  auditLogger = null,
+} = {}) {
   const router = Router();
   router.use(requireAuth);
 
@@ -99,6 +103,12 @@ export function createAdminDojoRequestsRouter({ requireAuth, dojoRequestStore = 
       delete clean.submittedAt;
       const updated = await dojoRequestStore.updateById(req.params.id, clean);
       if (!updated) return res.status(404).json({ error: 'Dojo enquiry not found.' });
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'dojo_request.update',
+        targetType: 'dojo-request',
+        targetId: req.params.id,
+      });
       return res.json(updated);
     } catch (err) {
       if (err?.name === 'ValidationError') return res.status(400).json({ error: err.message });
@@ -118,6 +128,13 @@ export function createAdminDojoRequestsRouter({ requireAuth, dojoRequestStore = 
         reviewedBy: req.user?.email || '',
       });
       if (!updated) return res.status(404).json({ error: 'Dojo enquiry not found.' });
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'dojo_request.status',
+        targetType: 'dojo-request',
+        targetId: req.params.id,
+        details: { status },
+      });
       return res.json(updated);
     } catch (err) {
       return next(err);
@@ -132,6 +149,13 @@ export function createAdminDojoRequestsRouter({ requireAuth, dojoRequestStore = 
         return res.status(400).json({ error: 'Only approved dojo enquiries can be published to the website.' });
       }
       const dojo = await dojoRequestStore.publishToDojo(existing);
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'dojo_request.publish',
+        targetType: 'dojo-request',
+        targetId: req.params.id,
+        details: { dojoId: dojo.id },
+      });
       return res.status(201).json({ published: true, dojo });
     } catch (err) {
       return next(err);
@@ -142,6 +166,12 @@ export function createAdminDojoRequestsRouter({ requireAuth, dojoRequestStore = 
     try {
       const deleted = await dojoRequestStore.deleteById(req.params.id);
       if (!deleted) return res.status(404).json({ error: 'Dojo enquiry not found.' });
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'dojo_request.delete',
+        targetType: 'dojo-request',
+        targetId: req.params.id,
+      });
       return res.json({ deleted: true, id: req.params.id });
     } catch (err) {
       return next(err);

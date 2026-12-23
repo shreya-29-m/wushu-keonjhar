@@ -65,7 +65,7 @@ test('SiteConfig validates required blocks and rejects empty officeAddressLines'
   );
 });
 
-test('Testimonial validates enum roles and defaults isVisible to true without approval fields', async () => {
+test('Testimonial accepts custom roles, requires non-empty role, and defaults isVisible to true', async () => {
   const doc = new Testimonial({
     id: 'test-1',
     personDisplayName: 'Smita Mahanta',
@@ -75,10 +75,18 @@ test('Testimonial validates enum roles and defaults isVisible to true without ap
   await doc.validate();
   assert.equal(doc.isVisible, true);
 
+  const customRole = new Testimonial({
+    id: 'test-custom',
+    personDisplayName: 'Test',
+    role: 'Volunteer',
+    testimonial: 'Great.',
+  });
+  await customRole.validate();
+
   const invalid = new Testimonial({
     id: 'test-2',
     personDisplayName: 'Test',
-    role: 'InvalidRole',
+    role: '',
     testimonial: 'Great.',
   });
   await assert.rejects(
@@ -150,7 +158,7 @@ test('EventItem validates ISO dates, 24h HH:MM times, and enums', async () => {
   );
 });
 
-test('FaqItem validates topic enum and required fields without showOnHomePage', async () => {
+test('FaqItem accepts custom topics, requires non-empty topic, and defaults isVisible to true', async () => {
   const valid = new FaqItem({
     id: 'faq-1',
     topic: 'Admissions',
@@ -161,9 +169,17 @@ test('FaqItem validates topic enum and required fields without showOnHomePage', 
   await valid.validate();
   assert.equal(valid.isVisible, true);
 
+  const customTopic = new FaqItem({
+    id: 'faq-custom',
+    topic: 'Fees & Scholarships',
+    question: 'Q?',
+    answer: 'A.',
+  });
+  await customTopic.validate();
+
   const invalid = new FaqItem({
     id: 'faq-2',
-    topic: 'OtherTopic',
+    topic: '',
     question: 'Q?',
     answer: 'A.',
   });

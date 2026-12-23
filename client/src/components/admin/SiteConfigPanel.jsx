@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
+import { clearFormDraft, readFormDraft, writeFormDraft } from '../../hooks/useFormDraft';
 import { getAdminSiteConfig, updateAdminSiteConfigSection } from '../../services/adminService';
 import { notifyBrandingUpdated } from '../../services/siteConfigService';
 import Button from '../common/Button';
+import { useToast } from '../../hooks/useToast';
 import AdminFieldInput from './AdminFieldInput';
 import { SITE_CONFIG_SECTIONS, canAccessSiteConfigSection } from './adminSchemas';
 import { siteConfigFormToPayload, siteConfigSectionToForm } from './siteConfigSchemas';
 
 export default function SiteConfigPanel({ user, sectionKeys = null, heading = '', subtitle = '' }) {
+  const toast = useToast();
   const sectionFilterKey = Array.isArray(sectionKeys) ? sectionKeys.join(',') : '';
   const allowedKeys = sectionFilterKey ? new Set(sectionFilterKey.split(',')) : null;
   const availableSections = SITE_CONFIG_SECTIONS.filter(
@@ -41,7 +44,8 @@ export default function SiteConfigPanel({ user, sectionKeys = null, heading = ''
         if (!active) return;
         setConfig(data);
         setSelectedKey((prev) => prev || firstKey);
-        setDraft(siteConfigSectionToForm(firstKey, data?.[firstKey] || {}));
+        const savedDraft = readFormDraft({ userId: user?.id, scopeKey: `site-config:${firstKey}` });
+        setDraft(savedDraft || siteConfigSectionToForm(firstKey, data?.[firstKey] || {}));
         setLoading(false);
       })
       .catch((err) => {
@@ -59,7 +63,8 @@ export default function SiteConfigPanel({ user, sectionKeys = null, heading = ''
 
   function selectSection(key) {
     setSelectedKey(key);
-    setDraft(siteConfigSectionToForm(key, config?.[key] || {}));
+    const savedDraft = readFormDraft({ userId: user?.id, scopeKey: `site-config:${key}` });
+    setDraft(savedDraft || siteConfigSectionToForm(key, config?.[key] || {}));
     setStatus('');
   }
 
@@ -71,14 +76,19 @@ export default function SiteConfigPanel({ user, sectionKeys = null, heading = ''
     try {
       const payload = siteConfigFormToPayload(currentSection.key, draft, config?.[currentSection.key] || {});
       const updated = await updateAdminSiteConfigSection(currentSection.key, payload);
+      clearFormDraft({ userId: user?.id, scopeKey: `site-config:${currentSection.key}` });
       setConfig(updated);
       setDraft(siteConfigSectionToForm(currentSection.key, updated?.[currentSection.key] || {}));
       if (currentSection.key === 'branding') {
         notifyBrandingUpdated();
       }
-      setStatus(`${currentSection.label} updated.`);
+      const msg = `${currentSection.label} updated.`;
+      setStatus(msg);
+      toast.success(msg);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update section.');
+      const msg = err instanceof Error ? err.message : 'Failed to update section.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -169,7 +179,13 @@ export default function SiteConfigPanel({ user, sectionKeys = null, heading = ''
               field={field}
               value={draft?.[field.name]}
               disabled={!canEdit}
-              onChange={(name, value) => setDraft((prev) => ({ ...prev, [name]: value }))}
+              onChange={(name, value) =>
+                setDraft((prev) => {
+                  const next = { ...prev, [name]: value };
+                  writeFormDraft({ userId: user?.id, scopeKey: `site-config:${currentSection.key}`, data: next });
+                  return next;
+                })
+              }
             />
           ))}
           {canEdit && (

@@ -15,7 +15,7 @@ const dojoSchema = new Schema(
       trim: true,
       maxlength: 80,
     },
-    district: { type: String, default: 'Keonjhar', trim: true, maxlength: 80 },
+    district: { type: String, default: '', trim: true, maxlength: 80 },
     googleMapsLink: { type: String, default: '', trim: true, maxlength: 400 },
     headCoach: { type: Schema.Types.ObjectId, ref: 'Member', default: null },
     headCoachId: { type: String, required: true, trim: true },
@@ -23,7 +23,6 @@ const dojoSchema = new Schema(
     trainingStyles: {
       type: [String],
       required: true,
-      enum: ['Taolu', 'Sanda', 'Weapons', 'Taijiquan'],
       validate: {
         validator: (styles) => Array.isArray(styles) && styles.length > 0,
         message: 'At least one training style is required.',

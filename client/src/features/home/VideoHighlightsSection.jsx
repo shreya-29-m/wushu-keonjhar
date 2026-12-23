@@ -3,15 +3,25 @@ import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
 import SectionHeading from '../../components/common/SectionHeading';
 import SiteImage from '../../components/common/SiteImage';
+import VideoPlayOverlay from '../../components/common/VideoPlayOverlay';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { getImageUrl } from '../../services/mediaService';
 import { getVideoHighlights } from '../../services/galleryService';
 import { getYouTubeEmbedUrl } from '../../utils/videoUtils';
+
+function isCloudinaryVideo(vid) {
+  return (
+    vid?.videoSource === 'cloudinary' ||
+    /^https:\/\/res\.cloudinary\.com\/.+\/video\/upload\//i.test(String(vid?.videoUrl || ''))
+  );
+}
 
 export default function VideoHighlightsSection() {
   const [activeVideo, setActiveVideo] = useState(null);
   const { data: videos } = useAsyncData(getVideoHighlights, []);
 
-  const activeEmbedUrl = activeVideo ? getYouTubeEmbedUrl(activeVideo.videoUrl) : null;
+  const activeEmbedUrl = activeVideo ? getYouTubeEmbedUrl(activeVideo.videoUrl, { autoplay: true }) : null;
+  const activeIsCloudinary = Boolean(activeVideo && isCloudinaryVideo(activeVideo) && activeVideo.videoUrl);
 
   return (
     <>
@@ -28,12 +38,14 @@ export default function VideoHighlightsSection() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
             {videos.map((vid) => {
               const embedUrl = getYouTubeEmbedUrl(vid.videoUrl);
+              const playable = Boolean(embedUrl || (isCloudinaryVideo(vid) && vid.videoUrl));
               return (
                 <button
                   key={vid.id}
                   type="button"
+                  aria-label={`Play video: ${vid.title || vid.shortTitle}`}
                   onClick={() => setActiveVideo(vid)}
-                  className="group h-full flex flex-col rounded overflow-hidden bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-center transition-colors duration-state-change hover:border-light-primary"
+                  className="group h-full flex flex-col rounded overflow-hidden bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-center transition-colors duration-state-change hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
                 >
                   <div className="relative aspect-video w-full overflow-hidden bg-pine-overlay">
                     <SiteImage
@@ -41,15 +53,7 @@ export default function VideoHighlightsSection() {
                       alt={vid.alt}
                       className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-state-change"
                     />
-                    {embedUrl && (
-                      <span className="absolute inset-0 flex items-center justify-center">
-                        <span className="w-12 h-12 rounded-full bg-light-surface-container-lowest/95 text-light-primary flex items-center justify-center shadow-md">
-                          <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                            play_arrow
-                          </span>
-                        </span>
-                      </span>
-                    )}
+                    {playable && <VideoPlayOverlay />}
                     <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-sm bg-pine-overlay/90 text-light-on-primary font-label text-label-sm tabular-nums">
                       {vid.duration}
                     </span>
@@ -80,6 +84,16 @@ export default function VideoHighlightsSection() {
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
                   className="w-full h-full border-0"
+                />
+              ) : activeIsCloudinary ? (
+                <video
+                  key={activeVideo.id}
+                  controls
+                  autoPlay
+                  preload="metadata"
+                  poster={getImageUrl(activeVideo.image)}
+                  src={activeVideo.videoUrl}
+                  className="w-full h-full object-contain bg-black"
                 />
               ) : (
                 <SiteImage

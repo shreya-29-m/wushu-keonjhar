@@ -49,7 +49,11 @@ function createDefaultConfigStore() {
   };
 }
 
-export function createAdminSiteConfigRouter({ requireAuth, configStore = createDefaultConfigStore() } = {}) {
+export function createAdminSiteConfigRouter({
+  requireAuth,
+  configStore = createDefaultConfigStore(),
+  auditLogger = null,
+} = {}) {
   const router = Router();
   router.use(requireAuth);
 
@@ -107,6 +111,12 @@ export function createAdminSiteConfigRouter({ requireAuth, configStore = createD
       if (section === 'inquiryTopics') {
         const cleanedTopics = sanitizeInquiryTopics(req.body);
         const updated = await configStore.updateSection('inquiryTopics', cleanedTopics);
+        await auditLogger?.record({
+          actor: req.user,
+          action: 'site_config.update',
+          targetType: 'site-config',
+          targetId: section,
+        });
         return res.json(applyMissingSiteConfigDefaults(updated));
       }
 
@@ -135,6 +145,12 @@ export function createAdminSiteConfigRouter({ requireAuth, configStore = createD
       if (section === 'navbar') {
         const cleanedNavbar = sanitizeNavbarUpdate(rawPayload, existing.navbar || {});
         const updated = await configStore.updateSection('navbar', cleanedNavbar);
+        await auditLogger?.record({
+          actor: req.user,
+          action: 'site_config.update',
+          targetType: 'site-config',
+          targetId: section,
+        });
         return res.json(applyMissingSiteConfigDefaults(updated));
       }
 
@@ -154,6 +170,12 @@ export function createAdminSiteConfigRouter({ requireAuth, configStore = createD
       const mergedSection = { ...existingSection, ...rawPayload };
 
       const updated = await configStore.updateSection(section, mergedSection);
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'site_config.update',
+        targetType: 'site-config',
+        targetId: section,
+      });
       return res.json(applyMissingSiteConfigDefaults(updated));
     } catch (err) {
       if (err?.statusCode) {
