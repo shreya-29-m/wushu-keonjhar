@@ -65,11 +65,15 @@ export async function getCurrentAdmin(options = {}) {
 }
 
 export async function changeAdminPassword({ currentPassword, newPassword }, options = {}) {
-  return apiRequest('/auth/change-password', {
+  const payload = await apiRequest('/auth/change-password', {
     method: 'POST',
     body: { currentPassword, newPassword },
     ...authOptions(options),
   });
+  if (payload?.token) {
+    setStoredAdminToken(payload.token);
+  }
+  return payload;
 }
 
 export async function requestEmailChange({ currentPassword, newEmail }, options = {}) {
