@@ -3,8 +3,10 @@ import http from 'node:http';
 import test from 'node:test';
 import { createApp } from '../src/app.js';
 import ContactMessage from '../src/models/ContactMessage.js';
+import { resolveInquiryTopics } from '../src/routes/contact.js';
+import { BASELINE_SITE_CONFIG } from '../src/seed/baselineConfigData.js';
 
-function startContactTestServer() {
+function startContactTestServer({ getTopics = async () => BASELINE_SITE_CONFIG.inquiryTopics } = {}) {
   const savedMessages = [];
   const app = createApp({
     contactDeps: {
@@ -17,6 +19,7 @@ function startContactTestServer() {
         savedMessages.push(record);
         return record;
       },
+      getTopics,
     },
   });
 
@@ -104,4 +107,72 @@ test('POST /api/contact persists valid messages (201) and rate-limits after 5 re
   } finally {
     server.close();
   }
+});
+
+test('POST /api/contact validates topics dynamically from getTopics per submission', async () => {
+  let activeTopics = [
+    ...BASELINE_SITE_CONFIG.inquiryTopics.filter((t) => t.value !== 'sponsorship'),
+    { id: 'topic-custom', value: 'referee-clinic', label: 'Referee Clinic' },
+  ];
+  let getTopicsCalls = 0;
+
+  const { server, savedMessages, baseUrl } = await startContactTestServer({
+    getTopics: async () => {
+      getTopicsCalls += 1;
+      return activeTopics;
+    },
+  });
+
+  const basePayload = {
+    name: 'Subham Panda',
+    email: 'subham@example.com',
+    phone: '9876543210',
+    message: 'Requesting details on the upcoming district clinic.',
+  };
+
+  try {
+    // 1. Admin-added topic is accepted (201)
+    const addedRes = await fetch(`${baseUrl}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...basePayload, topic: 'referee-clinic' }),
+    });
+    assert.equal(addedRes.status, 201);
+    assert.equal(savedMessages.length, 1);
+    assert.equal(savedMessages[0].inquiryTopic, 'referee-clinic');
+
+    // 2. Topic removed from saved configuration is rejected (400)
+    const removedRes = await fetch(`${baseUrl}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...basePayload, topic: 'sponsorship' }),
+    });
+    assert.equal(removedRes.status, 400);
+    const removedBody = await removedRes.json();
+    assert.equal(removedBody.error, 'Please select a valid inquiry topic.');
+    assert.equal(savedMessages.length, 1);
+
+    // 3. Explicitly empty topic list does not silently restore baseline topics
+    activeTopics = [];
+    const emptyListRes = await fetch(`${baseUrl}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...basePayload, topic: 'admission-camp' }),
+    });
+    assert.equal(emptyListRes.status, 400);
+    const emptyListBody = await emptyListRes.json();
+    assert.equal(emptyListBody.error, 'Please select a valid inquiry topic.');
+    assert.equal(savedMessages.length, 1);
+    assert.equal(getTopicsCalls, 3);
+  } finally {
+    server.close();
+  }
+});
+
+test('resolveInquiryTopics falls back to baseline only when SiteConfig or inquiryTopics is missing', () => {
+  assert.deepEqual(resolveInquiryTopics(null), BASELINE_SITE_CONFIG.inquiryTopics);
+  assert.deepEqual(resolveInquiryTopics({ singletonKey: 'default' }), BASELINE_SITE_CONFIG.inquiryTopics);
+  assert.deepEqual(resolveInquiryTopics({ singletonKey: 'default', inquiryTopics: [] }), []);
+  const custom = [{ id: 't1', value: 'custom-topic', label: 'Custom Topic' }];
+  assert.deepEqual(resolveInquiryTopics({ singletonKey: 'default', inquiryTopics: custom }), custom);
 });
