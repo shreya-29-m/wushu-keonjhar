@@ -14,8 +14,9 @@ function createMemoryStore(initialItems = []) {
     list: async () => [...items],
     findById: async (id) => items.find((i) => i.id === id) || null,
     create: async (payload) => {
-      items.push(payload);
-      return payload;
+      const record = { isVisible: true, ...payload };
+      items.push(record);
+      return record;
     },
     updateById: async (id, payload) => {
       const idx = items.findIndex((i) => i.id === id);
@@ -79,6 +80,17 @@ function startAdminTestServer() {
         email: 'about-edit@keonjharwushu.org',
         role: 'district_admin',
         permissions: ['about.view', 'about.edit'],
+        isActive: true,
+      },
+    ],
+    [
+      'news-writer-no-hide',
+      {
+        id: 'news-writer-no-hide',
+        name: 'News Writer',
+        email: 'writer@keonjharwushu.org',
+        role: 'district_admin',
+        permissions: ['news.view', 'news.create', 'news.edit'],
         isActive: true,
       },
     ],
@@ -147,6 +159,7 @@ function startAdminTestServer() {
   });
 
   const editorToken = signAuthToken(users.get('district-news-editor'), { jwtSecret: TEST_SECRET });
+  const writerToken = signAuthToken(users.get('news-writer-no-hide'), { jwtSecret: TEST_SECRET });
   const ownerToken = signAuthToken(users.get('platform-owner'), { jwtSecret: TEST_SECRET });
   const aboutViewerToken = signAuthToken(users.get('about-viewer'), { jwtSecret: TEST_SECRET });
   const aboutEditorToken = signAuthToken(users.get('about-editor'), { jwtSecret: TEST_SECRET });
@@ -159,6 +172,7 @@ function startAdminTestServer() {
         server,
         baseUrl: `http://127.0.0.1:${port}`,
         editorToken,
+        writerToken,
         ownerToken,
         aboutViewerToken,
         aboutEditorToken,
@@ -460,6 +474,90 @@ test('SiteConfig supports editable About blocks and affiliated links with URL va
     const savedWushu = (await editWushuRes.json()).aboutWushu;
     assert.equal(savedWushu.sectionHeading, 'Updated About Wushu Heading');
     assert.ok(Array.isArray(savedWushu.detailSections) && savedWushu.detailSections.length > 0);
+  } finally {
+    server.close();
+  }
+});
+
+test('B2: PUT never updates isVisible and POST honors isVisible only with matching .hide permission', async () => {
+  const { server, baseUrl, writerToken, editorToken } = await startAdminTestServer();
+  try {
+    // 1. Writer with news.create (without news.hide) attempts to create a hidden item -> defaults to visible
+    const createNoHideRes = await fetch(`${baseUrl}/api/admin/news`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${writerToken}` },
+      body: JSON.stringify({
+        id: 'news-writer-item',
+        headline: 'Writer News Item',
+        publishDate: '2026-12-25',
+        category: 'General',
+        whereToShow: 'News Page Only',
+        shortSummary: 'Writer summary.',
+        isVisible: false,
+      }),
+    });
+    assert.equal(createNoHideRes.status, 201);
+    const createdByWriter = await createNoHideRes.json();
+    assert.equal(createdByWriter.isVisible, true);
+
+    // 2. Writer with news.edit (without news.hide) sends PUT with isVisible: false -> item stays visible
+    const putNoHideRes = await fetch(`${baseUrl}/api/admin/news/news-writer-item`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${writerToken}` },
+      body: JSON.stringify({
+        headline: 'Writer News Item Edited',
+        isVisible: false,
+      }),
+    });
+    assert.equal(putNoHideRes.status, 200);
+    const updatedByWriter = await putNoHideRes.json();
+    assert.equal(updatedByWriter.headline, 'Writer News Item Edited');
+    assert.equal(updatedByWriter.isVisible, true);
+
+    // 3. Even a user WITH news.hide cannot change isVisible via PUT (must use PATCH .../visibility)
+    const putWithHideRes = await fetch(`${baseUrl}/api/admin/news/news-writer-item`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${editorToken}` },
+      body: JSON.stringify({
+        headline: 'Editor News Item Edited',
+        isVisible: false,
+      }),
+    });
+    assert.equal(putWithHideRes.status, 200);
+    assert.equal((await putWithHideRes.json()).isVisible, true);
+
+    // 4. User WITH news.create and news.hide CAN create an initially hidden item
+    const createWithHideRes = await fetch(`${baseUrl}/api/admin/news`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${editorToken}` },
+      body: JSON.stringify({
+        id: 'news-editor-hidden',
+        headline: 'Editor Draft Hidden News',
+        publishDate: '2026-12-25',
+        category: 'General',
+        whereToShow: 'News Page Only',
+        shortSummary: 'Hidden draft.',
+        isVisible: false,
+      }),
+    });
+    assert.equal(createWithHideRes.status, 201);
+    const createdByEditor = await createWithHideRes.json();
+    assert.equal(createdByEditor.isVisible, false);
+
+    // 5. Gallery-media with photos.edit (without photos.hide) cannot hide via PUT
+    const putPhotoNoHide = await fetch(`${baseUrl}/api/admin/gallery-media/photo-1`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${editorToken}` },
+      body: JSON.stringify({
+        title: 'Opening March Edited',
+        albumIds: ['championships'],
+        isVisible: false,
+      }),
+    });
+    assert.equal(putPhotoNoHide.status, 200);
+    const updatedPhoto = await putPhotoNoHide.json();
+    assert.equal(updatedPhoto.title, 'Opening March Edited');
+    assert.equal(updatedPhoto.isVisible, true);
   } finally {
     server.close();
   }
