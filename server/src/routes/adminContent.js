@@ -67,6 +67,7 @@ function sanitizePayload(body, preserveId = false) {
   delete clean.__v;
   if (preserveId) {
     delete clean.id;
+    delete clean.isVisible;
   }
   return clean;
 }
@@ -169,6 +170,10 @@ export function createAdminContentRouter({
       }
 
       let payload = sanitizePayload(req.body, false);
+      const hidePerm = resolveMediaPerm(collection, req.body?.mediaType, 'hide');
+      if (!hasPerm(req.user, hidePerm)) {
+        delete payload.isVisible;
+      }
       if (!payload.id) {
         payload.id = `${collection}-${Date.now()}`;
       }
