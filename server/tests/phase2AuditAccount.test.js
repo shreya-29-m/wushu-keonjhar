@@ -203,12 +203,6 @@ test('Audit Log enforces permission, immutability, and records auth/user/role/co
     });
     assert.equal(newsRes.status, 201);
 
-    const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${assocToken}` },
-    });
-    assert.equal(logoutRes.status, 200);
-
     // Audit records are immutable (POST/PUT/PATCH/DELETE rejected 403 even for Platform Admin)
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
       const mutRes = await fetch(`${baseUrl}/api/admin/audit-logs`, {
@@ -241,6 +235,17 @@ test('Audit Log enforces permission, immutability, and records auth/user/role/co
     const listJson = await listRes.json();
     assert.equal(listJson.total, 1);
     assert.equal(listJson.items[0].action, 'content.create');
+
+    const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${assocToken}` },
+    });
+    assert.equal(logoutRes.status, 200);
+
+    const postLogoutRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${assocToken}` },
+    });
+    assert.equal(postLogoutRes.status, 401);
   } finally {
     server.close();
   }
@@ -295,17 +300,24 @@ test('Temporary password creation enforces mustChangePassword on first login unt
     });
     assert.equal(wrongCurRes.status, 401);
 
-    // Change password clears mustChangePassword and unlocks dashboard APIs
+    // Change password clears mustChangePassword, invalidates old token, and returns a fresh token
     const changeRes = await fetch(`${baseUrl}/api/auth/change-password`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${loginJson.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ currentPassword: 'TempPassword123!', newPassword: 'PersonalPass456!' }),
     });
     assert.equal(changeRes.status, 200);
-    assert.equal((await changeRes.json()).mustChangePassword, false);
+    const changeBody = await changeRes.json();
+    assert.equal(changeBody.mustChangePassword, false);
+    assert.ok(changeBody.token);
+
+    const oldTokenRes = await fetch(`${baseUrl}/api/admin/news`, {
+      headers: { Authorization: `Bearer ${loginJson.token}` },
+    });
+    assert.equal(oldTokenRes.status, 401);
 
     const unlockedRes = await fetch(`${baseUrl}/api/admin/news`, {
-      headers: { Authorization: `Bearer ${loginJson.token}` },
+      headers: { Authorization: `Bearer ${changeBody.token}` },
     });
     assert.equal(unlockedRes.status, 200);
   } finally {

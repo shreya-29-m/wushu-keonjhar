@@ -148,16 +148,22 @@ export function createAuthRouter({
     }
   });
 
-  router.post('/logout', requireAuth, async (req, res) => {
-    await auditLogger?.record({
-      actor: req.user,
-      action: 'auth.logout',
-      targetType: 'auth',
-      targetId: req.user.id,
-      details: { email: req.user.email },
-      status: 'success',
-    });
-    res.json({ loggedOut: true });
+  router.post('/logout', requireAuth, async (req, res, next) => {
+    try {
+      const user = await findUserById(req.user.id);
+      await applyUserPatch(req.user.id, { tokenVersion: Number(user?.tokenVersion || 0) + 1 });
+      await auditLogger?.record({
+        actor: req.user,
+        action: 'auth.logout',
+        targetType: 'auth',
+        targetId: req.user.id,
+        details: { email: req.user.email },
+        status: 'success',
+      });
+      return res.json({ loggedOut: true });
+    } catch (err) {
+      return next(err);
+    }
   });
 
   router.get('/me', requireAuth, (req, res) => {
@@ -202,7 +208,8 @@ export function createAuthRouter({
       }
 
       const nextHash = await bcrypt.hash(newPassword, 10);
-      await savePassword(user.id, nextHash, { currentTokenVersion: user.tokenVersion, invalidateSessions: false });
+      await savePassword(user.id, nextHash, { currentTokenVersion: user.tokenVersion, invalidateSessions: true });
+      const token = signAuthToken({ ...user, tokenVersion: Number(user.tokenVersion || 0) + 1 }, { jwtSecret });
       await auditLogger?.record({
         actor: req.user,
         action: 'auth.password.change',
@@ -211,7 +218,7 @@ export function createAuthRouter({
         details: { clearedTemporaryFlag: Boolean(user.mustChangePassword) },
         status: 'success',
       });
-      return res.json({ updated: true, mustChangePassword: false });
+      return res.json({ updated: true, mustChangePassword: false, token });
     } catch (err) {
       return next(err);
     }

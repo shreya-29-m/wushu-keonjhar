@@ -503,6 +503,151 @@ test('Forgot password workflow supports all admin roles, hashes 6-digit codes, p
       body: JSON.stringify({ currentPassword: 'BrandNewPassword123!', newPassword: 'SecondNewPassword123!' }),
     });
     assert.equal(normalChangeOk.status, 200);
+    const { token: postChangeToken } = await normalChangeOk.json();
+    assert.ok(postChangeToken);
+
+    // 9. After password change, old token returns 401 while new token returns 200
+    const oldMeAfterChange = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${newToken}` },
+    });
+    assert.equal(oldMeAfterChange.status, 401);
+
+    const newMeAfterChange = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${postChangeToken}` },
+    });
+    assert.equal(newMeAfterChange.status, 200);
+
+    // 10. After logout, old token returns 401
+    const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${postChangeToken}` },
+    });
+    assert.equal(logoutRes.status, 200);
+
+    const meAfterLogout = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${postChangeToken}` },
+    });
+    assert.equal(meAfterLogout.status, 401);
+  } finally {
+    server.close();
+  }
+});
+
+test('Admin reset-password invalidates existing token, and changing temporary password invalidates temp token', async () => {
+  const users = new Map([
+    [
+      'plat-1',
+      {
+        id: 'plat-1',
+        name: 'Platform Admin',
+        email: 'platform@keonjharwushu.org',
+        passwordHash: bcrypt.hashSync('PlatformPass123!', 10),
+        role: 'platform_admin',
+        permissions: [],
+        isActive: true,
+        tokenVersion: 0,
+      },
+    ],
+    [
+      'staff-1',
+      {
+        id: 'staff-1',
+        name: 'Staff Editor',
+        email: 'staff@keonjharwushu.org',
+        passwordHash: bcrypt.hashSync('InitialPass123!', 10),
+        role: 'district_admin',
+        roleId: 'role-content-editor',
+        permissions: ['news.view'],
+        isActive: true,
+        mustChangePassword: false,
+        tokenVersion: 0,
+      },
+    ],
+  ]);
+  const app = createApp({
+    authDeps: {
+      jwtSecret: TEST_SECRET,
+      findUserById: async (id) => users.get(id) || null,
+      findUserByEmail: async (email) => [...users.values()].find((u) => u.email === email.toLowerCase()) || null,
+      updateUserFields: async (id, patch) => {
+        const cur = users.get(id);
+        if (cur) users.set(id, { ...cur, ...patch });
+      },
+    },
+    adminDeps: {
+      userRoleStore: {
+        listUsers: async () => [...users.values()],
+        findUserById: async (id) => users.get(id) || null,
+        updateUser: async (id, patch) => {
+          const cur = users.get(id);
+          if (!cur) return null;
+          const next = { ...cur, ...patch };
+          users.set(id, next);
+          return next;
+        },
+      },
+    },
+  });
+  const server = app.listen(0);
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const platLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'platform@keonjharwushu.org', password: 'PlatformPass123!' }),
+    });
+    const { token: platToken } = await platLogin.json();
+
+    const staffLogin1 = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'staff@keonjharwushu.org', password: 'InitialPass123!' }),
+    });
+    const { token: preResetToken } = await staffLogin1.json();
+
+    // Admin resets staff password -> preResetToken is invalidated immediately
+    const resetRes = await fetch(`${baseUrl}/api/admin/users/staff-1/reset-password`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${platToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newPassword: 'TempResetPass123!' }),
+    });
+    assert.equal(resetRes.status, 200);
+
+    const preResetCheck = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${preResetToken}` },
+    });
+    assert.equal(preResetCheck.status, 401);
+
+    // Staff logs in with temporary password -> gets tempToken, then changes password -> gets finalToken
+    const staffLogin2 = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'staff@keonjharwushu.org', password: 'TempResetPass123!' }),
+    });
+    assert.equal(staffLogin2.status, 200);
+    const { token: tempToken } = await staffLogin2.json();
+
+    const changeRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tempToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: 'TempResetPass123!', newPassword: 'FinalStaffPass456!' }),
+    });
+    assert.equal(changeRes.status, 200);
+    const { token: finalToken } = await changeRes.json();
+    assert.ok(finalToken);
+
+    // Old temporary token returns 401, new token returns 200
+    const tempTokenCheck = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${tempToken}` },
+    });
+    assert.equal(tempTokenCheck.status, 401);
+
+    const finalTokenCheck = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${finalToken}` },
+    });
+    assert.equal(finalTokenCheck.status, 200);
   } finally {
     server.close();
   }

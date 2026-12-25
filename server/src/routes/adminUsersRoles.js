@@ -198,7 +198,11 @@ export function createAdminUsersRolesRouter({
         return res.status(400).json({ error: 'New temporary password must be at least 8 characters.' });
       }
       const passwordHash = await bcrypt.hash(newPassword, 10);
-      await userRoleStore.updateUser(target.id, { passwordHash, mustChangePassword: true });
+      await userRoleStore.updateUser(target.id, {
+        passwordHash,
+        mustChangePassword: true,
+        tokenVersion: Number(target.tokenVersion || 0) + 1,
+      });
       await recordAudit(req, 'auth.password.reset', 'user', target.id, { mustChangePassword: true });
       return res.json({ reset: true, id: target.id });
     } catch (err) {
