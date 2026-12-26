@@ -173,7 +173,6 @@ export function createPublicDataService(customRepos = {}) {
 
       const todayIso = new Date().toISOString().slice(0, 10);
       const activeOrFutureEvents = events.filter((e) => (e.endDate || e.startDate || '') >= todayIso);
-      const homeEventsSource = activeOrFutureEvents.length > 0 ? activeOrFutureEvents : events;
 
       const normalizedConfig = applyMissingSiteConfigDefaults(config);
 
@@ -184,7 +183,7 @@ export function createPublicDataService(customRepos = {}) {
         testimonials,
         announcements: deriveAnnouncements(news),
         latestNews: news.filter((n) => n.whereToShow !== 'Live Update Only').slice(0, countsConfig.latestNews || 4),
-        upcomingEvents: homeEventsSource.slice(0, countsConfig.upcomingEvents || 4),
+        upcomingEvents: activeOrFutureEvents.slice(0, countsConfig.upcomingEvents || 4),
         galleryPreviewAlbums: enrichedAlbums.slice(0, 2).map((album) => ({
           id: album.id,
           albumName: album.albumName,

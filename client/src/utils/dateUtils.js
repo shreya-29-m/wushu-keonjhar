@@ -72,3 +72,12 @@ export function getMonthLabel(monthKey) {
   if (!y || !m) return monthKey || '';
   return `${MONTHS_LONG[m - 1]} ${y}`;
 }
+
+export function getTodayIsoDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function isEventCompleted(event, todayIso = getTodayIsoDate()) {
+  const effectiveEnd = event?.endDate || event?.startDate || '';
+  return Boolean(effectiveEnd) && effectiveEnd < todayIso;
+}

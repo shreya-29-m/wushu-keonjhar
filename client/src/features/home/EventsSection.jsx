@@ -165,42 +165,64 @@ export default function EventsSection() {
                   All Events →
                 </Link>
               </div>
-              <div className="flex items-center gap-gutter-xs">
-                <Button
-                  variant="pill"
-                  onClick={eventsCarousel.handlePrev}
-                  aria-label="Previous upcoming events"
-                  className="w-9 h-9 text-light-primary dark:text-dark-primary"
-                >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    chevron_left
-                  </span>
-                </Button>
-                <Button
-                  variant="pill"
-                  onClick={eventsCarousel.handleNext}
-                  aria-label="Next upcoming events"
-                  className="w-9 h-9 text-light-primary dark:text-dark-primary"
-                >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    chevron_right
-                  </span>
-                </Button>
-              </div>
+              {upcomingEvents.length > 0 && (
+                <div className="flex items-center gap-gutter-xs">
+                  <Button
+                    variant="pill"
+                    onClick={eventsCarousel.handlePrev}
+                    aria-label="Previous upcoming events"
+                    className="w-9 h-9 text-light-primary dark:text-dark-primary"
+                  >
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                      chevron_left
+                    </span>
+                  </Button>
+                  <Button
+                    variant="pill"
+                    onClick={eventsCarousel.handleNext}
+                    aria-label="Next upcoming events"
+                    className="w-9 h-9 text-light-primary dark:text-dark-primary"
+                  >
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                      chevron_right
+                    </span>
+                  </Button>
+                </div>
+              )}
             </div>
 
-            <div
-              ref={eventsCarousel.trackRef}
-              onMouseEnter={eventsCarousel.pauseAuto}
-              onMouseLeave={eventsCarousel.resumeAuto}
-              onFocus={eventsCarousel.pauseAuto}
-              onBlur={eventsCarousel.resumeAuto}
-              className="flex gap-gutter-md overflow-x-auto scroll-smooth snap-x snap-mandatory no-scrollbar items-stretch flex-1"
-            >
-              {upcomingEvents.map((ev) => (
-                <EventCard key={ev.id} event={ev} variant="compact" />
-              ))}
-            </div>
+            {upcomingEvents.length > 0 ? (
+              <div
+                ref={eventsCarousel.trackRef}
+                onMouseEnter={eventsCarousel.pauseAuto}
+                onMouseLeave={eventsCarousel.resumeAuto}
+                onFocus={eventsCarousel.pauseAuto}
+                onBlur={eventsCarousel.resumeAuto}
+                className="flex gap-gutter-md overflow-x-auto scroll-smooth snap-x snap-mandatory no-scrollbar items-stretch flex-1"
+              >
+                {upcomingEvents.map((ev) => (
+                  <EventCard key={ev.id} event={ev} variant="compact" />
+                ))}
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-gutter-xl px-gutter-md rounded bg-light-surface-container-low/50 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant">
+                <span
+                  className="material-symbols-outlined text-headline-lg text-light-on-surface-variant dark:text-dark-on-surface-variant mb-gutter-xs"
+                  aria-hidden="true"
+                >
+                  event_busy
+                </span>
+                <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  No events planned right now.{' '}
+                  <Link
+                    to="/events"
+                    className="font-label text-light-secondary dark:text-dark-secondary hover:underline"
+                  >
+                    See past events
+                  </Link>
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>

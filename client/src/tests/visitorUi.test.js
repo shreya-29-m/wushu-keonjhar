@@ -12,8 +12,10 @@ import DojoDetailsModal from '../components/dojos/DojoDetailsModal';
 import Footer from '../components/layout/Footer';
 import NewsArticleModal from '../components/news/NewsArticleModal';
 import ContactSection from '../features/home/ContactSection';
+import EventsSection from '../features/home/EventsSection';
 import FaqsPage from '../pages/FaqsPage';
 import MembersPage from '../pages/MembersPage';
+import { isEventCompleted } from '../utils/dateUtils';
 import { classifyActionDestination } from '../utils/urlUtils';
 
 describe('Visitor UI fixes', () => {
@@ -144,6 +146,33 @@ describe('Visitor UI fixes', () => {
       createElement(MemoryRouter, null, createElement(EventCard, { event: sampleEvent, variant: 'compact' })),
     );
     expect(compactHtml).toContain('/events?event=event-test-1');
+
+    const completedHtml = renderToStaticMarkup(
+      createElement(EventCard, {
+        event: sampleEvent,
+        variant: 'horizontal',
+        todayIso: '2026-02-17',
+      }),
+    );
+    expect(completedHtml).toContain('Completed');
+
+    const ongoingHtml = renderToStaticMarkup(
+      createElement(EventCard, {
+        event: sampleEvent,
+        variant: 'horizontal',
+        todayIso: '2026-02-16',
+      }),
+    );
+    expect(ongoingHtml).not.toContain('Completed');
+    expect(isEventCompleted(sampleEvent, '2026-02-16')).toBe(false);
+    expect(isEventCompleted(sampleEvent, '2026-02-17')).toBe(true);
+  });
+
+  it('renders homepage upcoming events empty-state message with link to /events', () => {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(EventsSection)));
+    expect(html).toContain('No events planned right now.');
+    expect(html).toContain('See past events');
+    expect(html).toContain('href="/events"');
   });
 
   it('links Contact Dojo to pre-filled /contact, routes FAQs CTA to /contact, and renders Footer logo', () => {
