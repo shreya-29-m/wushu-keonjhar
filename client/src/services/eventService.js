@@ -1,6 +1,6 @@
 import { EVENTS } from '../data/eventsData';
 import { fetchWithFallback } from '../lib/api';
-import { formatIsoDateRange, getMonthKey, getMonthLabel } from '../utils/dateUtils';
+import { formatIsoDateRange, getMonthKey, getMonthLabel, getTodayIsoDate, isEventCompleted } from '../utils/dateUtils';
 import { collectOrderedUnique } from '../utils/filterUtils';
 
 const EVENT_TYPE_LABELS = {
@@ -30,11 +30,13 @@ export async function getEventFilters(options = {}) {
   return { eventTypes, ageCategories };
 }
 
-function getFallbackUpcomingEvents({ todayIso = new Date().toISOString().slice(0, 10), limit = 4 } = {}) {
+function getFallbackUpcomingEvents({ todayIso = getTodayIsoDate(), limit = 4 } = {}) {
   const sorted = [...EVENTS].sort((a, b) => a.startDate.localeCompare(b.startDate));
-  const activeOrFuture = sorted.filter((e) => (e.endDate || e.startDate || '') >= todayIso);
-  const source = activeOrFuture.length > 0 ? activeOrFuture : sorted;
-  return limit != null ? source.slice(0, limit) : source;
+  const activeOrFuture = sorted.filter((e) => {
+    const effectiveEnd = e?.endDate || e?.startDate || '';
+    return Boolean(effectiveEnd) && !isEventCompleted(e, todayIso);
+  });
+  return limit != null ? activeOrFuture.slice(0, limit) : activeOrFuture;
 }
 
 export async function getUpcomingEvents(options = {}) {

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { formatIsoDateRange } from '../../utils/dateUtils';
+import { formatIsoDateRange, isEventCompleted } from '../../utils/dateUtils';
 import Button from '../common/Button';
 import SiteImage from '../common/SiteImage';
 
-export default function EventCard({ event, variant = 'compact', isExpanded, onToggle }) {
+export default function EventCard({ event, variant = 'compact', isExpanded, onToggle, todayIso }) {
   const [localExpanded, setLocalExpanded] = useState(false);
   const expanded = typeof isExpanded === 'boolean' ? isExpanded : localExpanded;
   const handleToggle = () => {
@@ -14,6 +14,7 @@ export default function EventCard({ event, variant = 'compact', isExpanded, onTo
     }
   };
 
+  const completed = isEventCompleted(event, todayIso);
   const dateLabel = formatIsoDateRange(event.startDate, event.endDate);
   const typeTag = event.eventType === 'Training Camp' ? 'Camp' : event.eventType;
   const metaText = `${dateLabel} · ${typeTag}`;
@@ -46,6 +47,11 @@ export default function EventCard({ event, variant = 'compact', isExpanded, onTo
                 <span className="px-2 py-0.5 rounded-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-primary dark:text-dark-primary font-label text-label-sm">
                   {event.ageCategory}
                 </span>
+                {completed && (
+                  <span className="px-2 py-0.5 rounded-sm bg-light-surface-container-high dark:bg-dark-surface-container-highest text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
+                    Completed
+                  </span>
+                )}
               </div>
               <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
                 {event.eventTitle}

@@ -52,8 +52,11 @@ describe('KDWA service layer', () => {
     const filters = await getEventFilters();
     expect(filters.eventTypes.length).toBeGreaterThan(1);
 
-    const upcoming = await getUpcomingEvents();
-    expect(upcoming.length).toBeGreaterThan(0);
+    const noUpcoming = await getUpcomingEvents({ baseUrl: '', todayIso: '2026-12-26' });
+    expect(noUpcoming).toEqual([]);
+
+    const onEventDay = await getUpcomingEvents({ baseUrl: '', todayIso: '2026-05-09' });
+    expect(onEventDay.map((e) => e.id)).toEqual(['event-anandapur-outreach-2026']);
 
     const activeOnly = await getUpcomingEvents({ baseUrl: '', todayIso: '2026-04-01', limit: 2 });
     expect(activeOnly.length).toBe(2);

@@ -137,12 +137,56 @@ test('GET /api/public/home returns SiteConfig, derived stats, hierarchy, and hig
     assert.equal(data.counts.totalMedals, 6);
     assert.equal(data.announcements.length, 4);
     assert.equal(data.latestNews.length, 4);
+    assert.deepEqual(data.upcomingEvents, []);
     assert.equal(data.leadership.root.id, 'member-debashis-mohanty');
     assert.equal(data.sponsors.visible, true);
     assert.equal(data.sponsors.sponsors.length, 5);
     assert.ok(data.videoHighlights.length > 0);
     assert.ok(data.videoHighlights[0].meta);
     assert.ok(data.videoHighlights[0].desc);
+  } finally {
+    server.close();
+  }
+});
+
+test('GET /api/public/home filters out past events and keeps ongoing/future upcomingEvents', async () => {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const futureYear = Number(todayIso.slice(0, 4)) + 1;
+  const publicService = createPublicDataService({
+    getSiteConfig: async () => BASELINE_SITE_CONFIG,
+    getTestimonials: async () => [],
+    getNews: async () => [],
+    getEvents: async () => [
+      { ...BASELINE_EVENTS[0], id: 'ev-past', startDate: '2020-01-01', endDate: '2020-01-02', isVisible: true },
+      { ...BASELINE_EVENTS[0], id: 'ev-today', startDate: todayIso, endDate: todayIso, isVisible: true },
+      {
+        ...BASELINE_EVENTS[1],
+        id: 'ev-future',
+        startDate: `${futureYear}-02-10`,
+        endDate: `${futureYear}-02-12`,
+        isVisible: true,
+      },
+    ],
+    getDojos: async () => [],
+    getAlbums: async () => [],
+    getMedia: async () => [],
+    getAchievements: async () => [],
+    getMembers: async () => [],
+    getSponsors: async () => [],
+    getFaqs: async () => [],
+  });
+  const app = createApp({ publicService });
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/public/home`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.deepEqual(
+      data.upcomingEvents.map((e) => e.id),
+      ['ev-today', 'ev-future'],
+    );
   } finally {
     server.close();
   }
