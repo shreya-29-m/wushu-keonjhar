@@ -12,10 +12,11 @@ export default function MembersPage() {
   const [activeRole, setActiveRole] = useState('All Members');
 
   const loadRoles = useCallback(() => getMemberRoles(), []);
-  const { data: roles } = useAsyncData(loadRoles, []);
+  const { data: roles, error: rolesError, retry: retryRoles } = useAsyncData(loadRoles, []);
 
   const loadMembers = useCallback(() => getMembers({ roleCategory: activeRole }), [activeRole]);
-  const { data: visibleMembers, loading, error } = useAsyncData(loadMembers, []);
+  const { data: visibleMembers, loading, error, retry: retryMembers } = useAsyncData(loadMembers, []);
+  const loadError = error || rolesError;
 
   return (
     <div className="bg-wushu-members min-h-[70vh]">
@@ -41,12 +42,16 @@ export default function MembersPage() {
             </div>
           </div>
 
-          {error && (
+          {loadError && (
             <EmptyState
               icon="error"
               title="Unable to load members"
-              resetLabel="Show All Members"
-              onReset={() => setActiveRole('All Members')}
+              description="Please check your connection and try again."
+              resetLabel="Retry"
+              onReset={() => {
+                if (error) retryMembers();
+                if (rolesError) retryRoles();
+              }}
             />
           )}
 

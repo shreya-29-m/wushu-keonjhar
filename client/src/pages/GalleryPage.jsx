@@ -24,13 +24,14 @@ export default function GalleryPage() {
   const [modalState, setModalState] = useState(null);
 
   const loadAlbums = useCallback(() => getAlbums(), []);
-  const { data: albums } = useAsyncData(loadAlbums, []);
+  const { data: albums, error: albumsError, retry: retryAlbums } = useAsyncData(loadAlbums, []);
 
   const loadMedia = useCallback(
     () => getGalleryMedia({ albumId: activeAlbumId, mediaType: activeMedia }),
     [activeAlbumId, activeMedia],
   );
-  const { data: visibleCards, loading, error } = useAsyncData(loadMedia, []);
+  const { data: visibleCards, loading, error, retry: retryMedia } = useAsyncData(loadMedia, []);
+  const loadError = error || albumsError;
 
   function openModal(albumId, itemIndex = 0) {
     const album = albums.find((a) => a.id === albumId);
@@ -116,14 +117,15 @@ export default function GalleryPage() {
             </div>
           </div>
 
-          {error && (
+          {loadError && (
             <EmptyState
               icon="error"
               title="Unable to load gallery media"
-              resetLabel="Reset Filters"
+              description="Please check your connection and try again."
+              resetLabel="Retry"
               onReset={() => {
-                setActiveAlbumId('all');
-                setActiveMedia('all');
+                if (error) retryMedia();
+                if (albumsError) retryAlbums();
               }}
             />
           )}

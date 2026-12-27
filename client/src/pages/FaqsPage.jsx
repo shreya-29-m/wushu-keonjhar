@@ -10,10 +10,11 @@ export default function FaqsPage() {
   const [activeTopic, setActiveTopic] = useState('All Topics');
 
   const loadTopics = useCallback(() => getFaqTopics(), []);
-  const { data: topics } = useAsyncData(loadTopics, []);
+  const { data: topics, error: topicsError, retry: retryTopics } = useAsyncData(loadTopics, []);
 
   const loadFaqs = useCallback(() => getFaqs({ query, topic: activeTopic }), [query, activeTopic]);
-  const { data: filteredFaqs, loading, error } = useAsyncData(loadFaqs, []);
+  const { data: filteredFaqs, loading, error, retry: retryFaqs } = useAsyncData(loadFaqs, []);
+  const loadError = error || topicsError;
 
   return (
     <div className="bg-wushu-faqs min-h-[70vh]">
@@ -58,14 +59,15 @@ export default function FaqsPage() {
             </div>
           </div>
 
-          {error && (
+          {loadError && (
             <EmptyState
               icon="error"
               title="Unable to load FAQs"
-              resetLabel="Show All FAQs"
+              description="Please check your connection and try again."
+              resetLabel="Retry"
               onReset={() => {
-                setQuery('');
-                setActiveTopic('All Topics');
+                if (error) retryFaqs();
+                if (topicsError) retryTopics();
               }}
             />
           )}

@@ -13,7 +13,7 @@ export default function DojosPage() {
   const [selected, setSelected] = useState('all');
 
   const loadDojos = useCallback(() => getDojos({ onlyDojosPage: true }), []);
-  const { data: dojos, loading, error } = useAsyncData(loadDojos, []);
+  const { data: dojos, loading, error, retry } = useAsyncData(loadDojos, []);
 
   const mapModalDojo = useMemo(() => {
     if (!dojoParam) return null;
@@ -77,8 +77,9 @@ export default function DojosPage() {
             <EmptyState
               icon="error"
               title="Unable to load dojos"
-              resetLabel="Show All Dojos"
-              onReset={() => setSelected('all')}
+              description="Please check your connection and try again."
+              resetLabel="Retry"
+              onReset={retry}
             />
           )}
 

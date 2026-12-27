@@ -1,10 +1,19 @@
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { getHeroData } from '../../services/siteConfigService';
 import Button from '../../components/common/Button';
+import SectionError from '../../components/common/SectionError';
 import SiteImage from '../../components/common/SiteImage';
 
 export default function HeroSection() {
-  const { data: hero, loading } = useAsyncData(getHeroData, { banner: null, stats: [] });
+  const { data: hero, loading, error, retry } = useAsyncData(getHeroData, { banner: null, stats: [] });
+
+  if (error) {
+    return (
+      <section id="home" className="min-h-[420px] bg-pine-overlay flex items-center justify-center px-gutter-lg">
+        <SectionError message="Unable to load hero banner." onRetry={retry} light className="max-w-md w-full" />
+      </section>
+    );
+  }
 
   if (loading || !hero.banner) {
     return <section id="home" className="min-h-[420px] bg-pine-overlay" />;

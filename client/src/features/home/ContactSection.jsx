@@ -4,6 +4,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { getInquiryTopics, submitInquiry } from '../../services/contactService';
 import { getContactOffice } from '../../services/siteConfigService';
 import Button from '../../components/common/Button';
+import SectionError from '../../components/common/SectionError';
 import SiteImage from '../../components/common/SiteImage';
 import DojoFeaturedForm from '../../components/contact/DojoFeaturedForm';
 import HeadquartersCard from './HeadquartersCard';
@@ -28,7 +29,11 @@ export default function ContactSection() {
   const [contactIsError, setContactIsError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const { data: office } = useAsyncData(getContactOffice, {
+  const {
+    data: office,
+    error: officeError,
+    retry: retryOffice,
+  } = useAsyncData(getContactOffice, {
     officeTitle: '',
     officeAddressLines: [],
     officialEmail: '',
@@ -41,7 +46,8 @@ export default function ContactSection() {
     submitButtonText: 'Send Message',
     contactHint: '',
   });
-  const { data: topics } = useAsyncData(getInquiryTopics, []);
+  const { data: topics, error: topicsError, retry: retryTopics } = useAsyncData(getInquiryTopics, []);
+  const loadError = officeError || topicsError;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -117,6 +123,16 @@ export default function ContactSection() {
       )}
 
       <div className="relative z-10 max-w-5xl mx-auto px-gutter-lg md:px-page-margin">
+        {loadError && (
+          <SectionError
+            message="Unable to load contact office details."
+            onRetry={() => {
+              if (officeError) retryOffice();
+              if (topicsError) retryTopics();
+            }}
+            className="mb-gutter-lg"
+          />
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
           <HeadquartersCard
             office={office}

@@ -29,23 +29,77 @@ describe('API client and live/fallback behavior', () => {
     ).rejects.toThrow('Invalid input');
   });
 
-  it('falls back to local data loader when API is unconfigured or unreachable', async () => {
+  it('calls fallback only when unconfigured, returns API data on success, and rethrows errors when configured', async () => {
     const fallbackResult = await fetchWithFallback('/public/news', async () => [{ id: 'local-1' }], { baseUrl: '' });
     expect(fallbackResult).toEqual([{ id: 'local-1' }]);
 
-    let capturedError = null;
-    const offlineFetch = async () => {
-      throw new Error('Network unreachable');
-    };
-    const recovered = await fetchWithFallback('/public/news', async () => [{ id: 'offline-fallback' }], {
-      baseUrl: 'http://localhost:4000/api',
-      fetchImpl: offlineFetch,
-      onFallback: (err) => {
-        capturedError = err;
-      },
+    let fallbackCalled = false;
+    const successFetch = async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => [{ id: 'live-1' }],
     });
-    expect(recovered).toEqual([{ id: 'offline-fallback' }]);
-    expect(capturedError?.message).toBe('Network unreachable');
+    const liveResult = await fetchWithFallback(
+      '/public/news',
+      async () => {
+        fallbackCalled = true;
+        return [{ id: 'unexpected-fallback' }];
+      },
+      { baseUrl: 'http://localhost:4000/api', fetchImpl: successFetch },
+    );
+    expect(liveResult).toEqual([{ id: 'live-1' }]);
+    expect(fallbackCalled).toBe(false);
+
+    const networkError = new Error('Network unreachable');
+    const offlineFetch = async () => {
+      throw networkError;
+    };
+    await expect(
+      fetchWithFallback(
+        '/public/news',
+        async () => {
+          fallbackCalled = true;
+          return [{ id: 'unexpected-fallback' }];
+        },
+        { baseUrl: 'http://localhost:4000/api', fetchImpl: offlineFetch },
+      ),
+    ).rejects.toBe(networkError);
+    expect(fallbackCalled).toBe(false);
+
+    const httpFailFetch = async () => ({
+      ok: false,
+      status: 503,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ error: 'Service unavailable' }),
+    });
+    await expect(
+      fetchWithFallback(
+        '/public/news',
+        async () => {
+          fallbackCalled = true;
+          return [];
+        },
+        { baseUrl: 'http://localhost:4000/api', fetchImpl: httpFailFetch },
+      ),
+    ).rejects.toThrow('Service unavailable');
+    expect(fallbackCalled).toBe(false);
+
+    const abortError = new DOMException('The operation was aborted.', 'AbortError');
+    const timeoutFetch = async () => {
+      throw abortError;
+    };
+    await expect(
+      fetchWithFallback(
+        '/public/news',
+        async () => {
+          fallbackCalled = true;
+          return [];
+        },
+        { baseUrl: 'http://localhost:4000/api', fetchImpl: timeoutFetch },
+      ),
+    ).rejects.toBe(abortError);
+    expect(fallbackCalled).toBe(false);
   });
 
   it('submits valid inquiries to POST /contact when configured and surfaces backend errors honestly', async () => {

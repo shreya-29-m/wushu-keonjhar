@@ -1,10 +1,11 @@
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { getHomeFaqs } from '../../services/faqService';
 import Button from '../../components/common/Button';
+import SectionError from '../../components/common/SectionError';
 import SectionHeading from '../../components/common/SectionHeading';
 
 export default function FaqsSection() {
-  const { data: faqs } = useAsyncData(getHomeFaqs, []);
+  const { data: faqs, error, retry } = useAsyncData(getHomeFaqs, []);
 
   return (
     <section
@@ -16,6 +17,8 @@ export default function FaqsSection() {
         <div className="max-w-2xl mx-auto text-center flex flex-col items-center gap-gutter-sm mb-gutter-xl">
           <SectionHeading title="Frequently Asked Questions" className="mb-0" />
         </div>
+
+        {error && <SectionError message="Unable to load FAQs." onRetry={retry} className="mb-gutter-lg" />}
 
         <div className="flex flex-col gap-gutter-md">
           {faqs.map((item) => (

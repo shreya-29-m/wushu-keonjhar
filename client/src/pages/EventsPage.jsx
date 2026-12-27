@@ -33,13 +33,21 @@ export default function EventsPage() {
   }
 
   const loadFilters = useCallback(() => getEventFilters(), []);
-  const { data: filters } = useAsyncData(loadFilters, { eventTypes: [], ageCategories: [] });
+  const {
+    data: filters,
+    error: filtersError,
+    retry: retryFilters,
+  } = useAsyncData(loadFilters, {
+    eventTypes: [],
+    ageCategories: [],
+  });
 
   const loadEvents = useCallback(
     () => getEvents({ query, eventType: activeKind, ageCategory: activeAge }),
     [query, activeKind, activeAge],
   );
-  const { data: filtered, loading, error } = useAsyncData(loadEvents, []);
+  const { data: filtered, loading, error, retry: retryEvents } = useAsyncData(loadEvents, []);
+  const loadError = error || filtersError;
 
   const resetFilters = () => {
     setQuery('');
@@ -115,13 +123,16 @@ export default function EventsPage() {
               </div>
             </div>
 
-            {error && (
+            {loadError && (
               <EmptyState
                 icon="error"
                 title="Unable to load events"
-                description="Please try resetting your filters."
+                description="Please check your connection and try again."
                 resetLabel="Retry"
-                onReset={resetFilters}
+                onReset={() => {
+                  if (error) retryEvents();
+                  if (filtersError) retryFilters();
+                }}
               />
             )}
 

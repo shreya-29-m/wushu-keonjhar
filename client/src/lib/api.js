@@ -67,12 +67,5 @@ export async function fetchWithFallback(path, fallbackLoader, options = {}) {
     return fallbackLoader();
   }
 
-  try {
-    return await apiRequest(path, options);
-  } catch (err) {
-    if (options.onFallback) {
-      options.onFallback(err);
-    }
-    return fallbackLoader();
-  }
+  return apiRequest(path, options);
 }

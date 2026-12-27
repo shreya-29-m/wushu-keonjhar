@@ -11,16 +11,24 @@ export default function AchievementsPage() {
   const [activeAge, setActiveAge] = useState('all');
 
   const loadFilters = useCallback(() => getAchievementFilters(), []);
-  const { data: filters } = useAsyncData(loadFilters, { tiers: [], ageCategories: [] });
+  const {
+    data: filters,
+    error: filtersError,
+    retry: retryFilters,
+  } = useAsyncData(loadFilters, {
+    tiers: [],
+    ageCategories: [],
+  });
 
   const loadAchievements = useCallback(
     () => getAchievements({ tier: activeTier, ageCategory: activeAge }),
     [activeTier, activeAge],
   );
-  const { data: filtered, loading, error } = useAsyncData(loadAchievements, []);
+  const { data: filtered, loading, error, retry: retryAchievements } = useAsyncData(loadAchievements, []);
 
   const loadSummary = useCallback(() => getMedalSummary(), []);
-  const { data: summaryCounters } = useAsyncData(loadSummary, []);
+  const { data: summaryCounters, error: summaryError, retry: retrySummary } = useAsyncData(loadSummary, []);
+  const loadError = error || filtersError || summaryError;
 
   return (
     <div className="bg-wushu-achievements min-h-[70vh]">
@@ -61,14 +69,16 @@ export default function AchievementsPage() {
             </div>
           </div>
 
-          {error && (
+          {loadError && (
             <EmptyState
               icon="error"
               title="Unable to load achievements"
-              resetLabel="Reset Filters"
+              description="Please check your connection and try again."
+              resetLabel="Retry"
               onReset={() => {
-                setActiveTier('all');
-                setActiveAge('all');
+                if (error) retryAchievements();
+                if (filtersError) retryFilters();
+                if (summaryError) retrySummary();
               }}
             />
           )}
@@ -120,7 +130,7 @@ export default function AchievementsPage() {
                 </article>
               ))}
             </div>
-          ) : (
+          ) : !loadError ? (
             <EmptyState
               icon="emoji_events"
               title="No medalists match these filters"
@@ -130,7 +140,7 @@ export default function AchievementsPage() {
                 setActiveAge('all');
               }}
             />
-          )}
+          ) : null}
 
           {/* Milestone Summary Strip */}
           {summaryCounters.length > 0 && (

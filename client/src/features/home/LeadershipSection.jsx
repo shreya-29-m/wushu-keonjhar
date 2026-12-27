@@ -2,11 +2,30 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { getLeadershipHierarchy } from '../../services/memberService';
 import MemberCard from '../../components/cards/MemberCard';
 import Button from '../../components/common/Button';
+import SectionError from '../../components/common/SectionError';
 import SectionHeading from '../../components/common/SectionHeading';
 import SiteImage from '../../components/common/SiteImage';
 
 export default function LeadershipSection({ showCta = true }) {
-  const { data: hierarchy } = useAsyncData(getLeadershipHierarchy, { config: null, root: null, branches: [] });
+  const {
+    data: hierarchy,
+    error,
+    retry,
+  } = useAsyncData(getLeadershipHierarchy, {
+    config: null,
+    root: null,
+    branches: [],
+  });
+
+  if (error) {
+    return (
+      <section id="members" className="py-section bg-pine-overlay">
+        <div className="max-w-xl mx-auto px-gutter-lg">
+          <SectionError message="Unable to load leadership hierarchy." onRetry={retry} light />
+        </div>
+      </section>
+    );
+  }
 
   if (!hierarchy.config || !hierarchy.root) {
     return <section id="members" className="py-section bg-pine-overlay" />;
