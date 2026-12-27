@@ -122,3 +122,58 @@ export async function safeDestroyCloudinaryAsset({
   }
   return destroyFn({ publicId: cleanId, resourceType });
 }
+
+export async function cleanupReplacedGalleryAssets({ id, existing, updated, stores, configStore, destroyFn }) {
+  const oldVideoId = String(existing.videoCloudinaryPublicId || '').trim();
+  const newVideoId = String(updated?.videoCloudinaryPublicId || '').trim();
+  if (oldVideoId && oldVideoId !== newVideoId) {
+    await safeDestroyCloudinaryAsset({
+      publicId: oldVideoId,
+      url: existing.videoUrl,
+      resourceType: 'video',
+      excludeGalleryMediaId: id,
+      stores,
+      configStore,
+      destroyFn,
+    });
+  }
+  const oldThumbId = String(existing.thumbnailCloudinaryPublicId || existing.cloudinaryPublicId || '').trim();
+  const newThumbId = String(updated?.thumbnailCloudinaryPublicId || updated?.cloudinaryPublicId || '').trim();
+  if (oldThumbId && oldThumbId !== newThumbId) {
+    await safeDestroyCloudinaryAsset({
+      publicId: oldThumbId,
+      url: existing.customThumbnailUrl || existing.mediaUrl,
+      resourceType: 'image',
+      excludeGalleryMediaId: id,
+      stores,
+      configStore,
+      destroyFn,
+    });
+  }
+}
+
+export async function cleanupDeletedGalleryAssets({ id, existing, stores, configStore, destroyFn }) {
+  if (existing.videoCloudinaryPublicId) {
+    await safeDestroyCloudinaryAsset({
+      publicId: existing.videoCloudinaryPublicId,
+      url: existing.videoUrl,
+      resourceType: 'video',
+      excludeGalleryMediaId: id,
+      stores,
+      configStore,
+      destroyFn,
+    });
+  }
+  const imagePublicId = existing.thumbnailCloudinaryPublicId || existing.cloudinaryPublicId;
+  if (imagePublicId && (existing.mediaProvider === 'cloudinary' || existing.thumbnailCloudinaryPublicId)) {
+    await safeDestroyCloudinaryAsset({
+      publicId: imagePublicId,
+      url: existing.customThumbnailUrl || existing.mediaUrl,
+      resourceType: 'image',
+      excludeGalleryMediaId: id,
+      stores,
+      configStore,
+      destroyFn,
+    });
+  }
+}

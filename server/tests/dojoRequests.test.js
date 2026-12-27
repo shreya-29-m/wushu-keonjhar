@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createApp } from '../src/app.js';
 import { signAuthToken } from '../src/middleware/auth.js';
 import DojoRequest from '../src/models/DojoRequest.js';
+import { buildDojoRecordFromRequest } from '../src/routes/adminDojoRequests.js';
 
 const TEST_SECRET = 'test-jwt-secret';
 
@@ -63,7 +64,7 @@ function startDojoRequestTestServer() {
           return item;
         },
         publishToDojo: async (req) => {
-          const dojo = { id: `dojo-${req.id}`, dojoName: req.dojoName, isVisible: true };
+          const dojo = buildDojoRecordFromRequest(req);
           req.publishedDojoId = dojo.id;
           publishedDojos.push(dojo);
           return dojo;
@@ -208,6 +209,15 @@ test('Admin /api/admin/dojo-requests enforces permissions, review status, and ap
     const pubJson = await publishApproved.json();
     assert.equal(pubJson.published, true);
     assert.equal(publishedDojos.length, 1);
+    const createdDojo = publishedDojos[0];
+    assert.equal(createdDojo.isVisible, false);
+    assert.equal(createdDojo.dojoPhoto, '');
+    assert.equal(createdDojo.shortMapLabel, '');
+    assert.equal(createdDojo.pinLabel, '');
+    assert.equal(createdDojo.headCoachId, '');
+    assert.deepEqual(createdDojo.trainingStyles, []);
+    assert.equal(createdDojo.headCoachName, undefined);
+    assert.match(createdDojo.internalCoachNote, /Ramesh Chandra Patra/);
   } finally {
     server.close();
   }

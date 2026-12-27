@@ -72,7 +72,7 @@ export default function DojoRequestsPanel({ user }) {
     setStatusMsg('');
     try {
       const res = await publishAdminDojoRequest(id);
-      const msg = `Published "${res?.dojo?.dojoName || 'Dojo'}" to the public Dojos page.`;
+      const msg = `Created hidden draft "${res?.dojo?.dojoName || 'Dojo'}" in Dojos. Assign a Head Coach, photo, and map pin before showing it.`;
       setStatusMsg(msg);
       toast.success(msg);
       await refresh();

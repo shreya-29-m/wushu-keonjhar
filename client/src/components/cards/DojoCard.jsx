@@ -25,7 +25,9 @@ export default function DojoCard({ card, dojo, variant = 'preview', onViewMap, o
           </span>
           <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">{dojo.dojoName}</h2>
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {dojo.headCoachName} · {dojo.trainingStyles.join(' & ')}
+            {[dojo.headCoachName, Array.isArray(dojo.trainingStyles) ? dojo.trainingStyles.join(' & ') : '']
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           <p className="font-body text-body-sm text-light-secondary dark:text-dark-secondary tabular-nums">{timings}</p>
 

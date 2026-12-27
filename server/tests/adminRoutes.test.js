@@ -105,6 +105,28 @@ function startAdminTestServer() {
         isActive: true,
       },
     ],
+    [
+      'dojo-admin',
+      {
+        id: 'dojo-admin',
+        name: 'Dojo Admin',
+        email: 'dojos@keonjharwushu.org',
+        role: 'district_admin',
+        permissions: ['dojos.view', 'dojos.create', 'dojos.edit', 'dojos.hide'],
+        isActive: true,
+      },
+    ],
+    [
+      'dojo-editor-no-hide',
+      {
+        id: 'dojo-editor-no-hide',
+        name: 'Dojo Editor',
+        email: 'dojos-nohide@keonjharwushu.org',
+        role: 'district_admin',
+        permissions: ['dojos.view', 'dojos.create', 'dojos.edit'],
+        isActive: true,
+      },
+    ],
   ]);
 
   let siteConfig = structuredClone(BASELINE_SITE_CONFIG);
@@ -119,26 +141,30 @@ function startAdminTestServer() {
     },
   ];
 
+  const stores = {
+    news: createMemoryStore(BASELINE_NEWS),
+    'gallery-media': createMemoryStore([
+      {
+        id: 'photo-1',
+        albumId: 'championships',
+        mediaType: 'photo',
+        title: 'Opening March',
+        captureDate: '2026-02-14',
+        mediaUrl: 'events/district-championship-arena.webp',
+        isVisible: true,
+      },
+    ]),
+    members: createMemoryStore([]),
+    dojos: createMemoryStore([]),
+  };
+
   const app = createApp({
     authDeps: {
       jwtSecret: TEST_SECRET,
       findUserById: async (id) => users.get(id) || null,
     },
     adminDeps: {
-      stores: {
-        news: createMemoryStore(BASELINE_NEWS),
-        'gallery-media': createMemoryStore([
-          {
-            id: 'photo-1',
-            albumId: 'championships',
-            mediaType: 'photo',
-            title: 'Opening March',
-            captureDate: '2026-02-14',
-            mediaUrl: 'events/district-championship-arena.webp',
-            isVisible: true,
-          },
-        ]),
-      },
+      stores,
       configStore: {
         get: async () => siteConfig,
         updateSection: async (section, value) => {
@@ -171,6 +197,7 @@ function startAdminTestServer() {
       resolve({
         server,
         baseUrl: `http://127.0.0.1:${port}`,
+        stores,
         editorToken,
         writerToken,
         ownerToken,
@@ -558,6 +585,153 @@ test('B2: PUT never updates isVisible and POST honors isVisible only with matchi
     const updatedPhoto = await putPhotoNoHide.json();
     assert.equal(updatedPhoto.title, 'Opening March Edited');
     assert.equal(updatedPhoto.isVisible, true);
+  } finally {
+    server.close();
+  }
+});
+
+test('F4: Dojos enforce Member headCoachId, strip headCoachName, and block showing incomplete drafts', async () => {
+  const { server, baseUrl, stores } = await startAdminTestServer();
+  const dojoAdminToken = signAuthToken(
+    {
+      id: 'dojo-admin',
+      email: 'dojos@keonjharwushu.org',
+      role: 'district_admin',
+      permissions: ['dojos.view', 'dojos.create', 'dojos.edit', 'dojos.hide'],
+    },
+    { jwtSecret: TEST_SECRET },
+  );
+
+  try {
+    await stores.members.create({
+      id: 'member-coach-1',
+      fullName: 'Coach Anita',
+      roleCategory: 'District Coaches',
+      isVisible: true,
+    });
+
+    await stores.dojos.create({
+      id: 'dojo-incomplete-draft',
+      key: 'incomplete-draft',
+      dojoName: 'Incomplete Draft Dojo',
+      fullName: 'Incomplete Draft Dojo',
+      townArea: 'Champua',
+      headCoachId: '',
+      trainingStyles: [],
+      dojoPhoto: '',
+      fullAddress: 'Main Road, Champua',
+      shortMapLabel: '',
+      isVisible: false,
+    });
+
+    // 1. Cannot toggle incomplete hidden dojo to visible
+    const showIncomplete = await fetch(`${baseUrl}/api/admin/dojos/dojo-incomplete-draft/visibility`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dojoAdminToken}` },
+      body: JSON.stringify({ isVisible: true }),
+    });
+    assert.equal(showIncomplete.status, 400);
+
+    // 2. Rejects invalid headCoachId on PUT
+    const badCoachPut = await fetch(`${baseUrl}/api/admin/dojos/dojo-incomplete-draft`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dojoAdminToken}` },
+      body: JSON.stringify({ headCoachId: 'nonexistent-member' }),
+    });
+    assert.equal(badCoachPut.status, 400);
+
+    // 3. Updating with valid Member headCoachId + required details strips headCoachName and allows showing
+    const completePut = await fetch(`${baseUrl}/api/admin/dojos/dojo-incomplete-draft`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dojoAdminToken}` },
+      body: JSON.stringify({
+        headCoachId: 'member-coach-1',
+        headCoachName: 'Should Be Stripped',
+        trainingStyles: ['Taolu'],
+        dojoPhoto: 'dojos/champua.webp',
+        shortMapLabel: 'Champua Hall',
+      }),
+    });
+    assert.equal(completePut.status, 200);
+    const updatedDojo = await completePut.json();
+    assert.equal(updatedDojo.headCoachId, 'member-coach-1');
+    assert.equal(updatedDojo.headCoachName, undefined);
+
+    const showComplete = await fetch(`${baseUrl}/api/admin/dojos/dojo-incomplete-draft/visibility`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dojoAdminToken}` },
+      body: JSON.stringify({ isVisible: true }),
+    });
+    assert.equal(showComplete.status, 200);
+    assert.equal((await showComplete.json()).isVisible, true);
+
+    // 4. PATCH visibility without dojos.hide returns 403
+    const dojoNoHideToken = signAuthToken(
+      {
+        id: 'dojo-editor-no-hide',
+        email: 'dojos-nohide@keonjharwushu.org',
+        role: 'district_admin',
+        permissions: ['dojos.view', 'dojos.create', 'dojos.edit'],
+      },
+      { jwtSecret: TEST_SECRET },
+    );
+    const patchNoHide = await fetch(`${baseUrl}/api/admin/dojos/dojo-incomplete-draft/visibility`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dojoNoHideToken}` },
+      body: JSON.stringify({ isVisible: false }),
+    });
+    assert.equal(patchNoHide.status, 403);
+
+    // 5. POST /api/admin/dojos enforces completeness for visible dojos, validates headCoachId, allows hidden draft, and strips headCoachName
+    const postIncompleteVisible = await fetch(`${baseUrl}/api/admin/dojos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dojoAdminToken}` },
+      body: JSON.stringify({
+        key: 'post-incomplete',
+        dojoName: 'Post Incomplete',
+        fullName: 'Post Incomplete Dojo',
+        townArea: 'Champua',
+        fullAddress: 'Main Road',
+        isVisible: true,
+      }),
+    });
+    assert.equal(postIncompleteVisible.status, 400);
+
+    const postBadCoach = await fetch(`${baseUrl}/api/admin/dojos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dojoAdminToken}` },
+      body: JSON.stringify({
+        key: 'post-bad-coach',
+        dojoName: 'Post Bad Coach',
+        fullName: 'Post Bad Coach Dojo',
+        townArea: 'Champua',
+        headCoachId: 'missing-member',
+        trainingStyles: ['Taolu'],
+        dojoPhoto: 'dojos/champua.webp',
+        fullAddress: 'Main Road',
+        shortMapLabel: 'Champua',
+        isVisible: false,
+      }),
+    });
+    assert.equal(postBadCoach.status, 400);
+
+    const postHiddenDraft = await fetch(`${baseUrl}/api/admin/dojos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dojoAdminToken}` },
+      body: JSON.stringify({
+        key: 'post-hidden-draft',
+        dojoName: 'Post Hidden Draft',
+        fullName: 'Post Hidden Draft Dojo',
+        townArea: 'Champua',
+        headCoachName: 'Should Be Stripped',
+        fullAddress: 'Main Road',
+        isVisible: false,
+      }),
+    });
+    assert.equal(postHiddenDraft.status, 201);
+    const createdDraft = await postHiddenDraft.json();
+    assert.equal(createdDraft.isVisible, false);
+    assert.equal(createdDraft.headCoachName, undefined);
   } finally {
     server.close();
   }

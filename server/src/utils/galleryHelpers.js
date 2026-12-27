@@ -1,4 +1,5 @@
-import { getGeneratedVideoThumbnailUrl } from '../services/cloudinaryService.js';
+import { isValidHttpUrl, isValidOptionalYouTubeUrl } from '../models/validators.js';
+import { getCloudinaryConfig, getGeneratedVideoThumbnailUrl } from '../services/cloudinaryService.js';
 
 export function normalizeAlbumIds(albumIds, albumId) {
   const list = [];
@@ -76,4 +77,38 @@ export function inferMediaProvider(item = {}) {
     return 'external';
   }
   return 'local';
+}
+
+export function normalizeGalleryMediaPayload(payload, existing = null) {
+  const merged = { ...existing, ...payload };
+  const albumIds = normalizeAlbumIds(
+    payload.albumIds !== undefined ? payload.albumIds : merged.albumIds,
+    payload.albumIds !== undefined ? '' : merged.albumId,
+  );
+  const videoFields =
+    merged.mediaType === 'video' ? resolveVideoThumbnails(merged, getCloudinaryConfig().cloudName) : {};
+  const next = {
+    ...payload,
+    ...videoFields,
+    albumIds,
+    albumId: albumIds[0] || '',
+  };
+  next.mediaProvider = inferMediaProvider({ ...merged, ...next });
+  return next;
+}
+
+export function validateVideoPayload(payload) {
+  if (payload.mediaType !== 'video') return null;
+  if (payload.videoSource === 'youtube' && payload.videoUrl && !isValidOptionalYouTubeUrl(payload.videoUrl)) {
+    return 'videoUrl must be an approved HTTPS YouTube URL (youtube.com, youtu.be, or youtube-nocookie.com).';
+  }
+  if (payload.videoSource === 'cloudinary') {
+    if (!payload.videoUrl || !isValidHttpUrl(payload.videoUrl)) {
+      return 'Uploaded Cloudinary video URL is required.';
+    }
+    if (!payload.videoCloudinaryPublicId) {
+      return 'Cloudinary video public ID is required for uploaded videos.';
+    }
+  }
+  return null;
 }

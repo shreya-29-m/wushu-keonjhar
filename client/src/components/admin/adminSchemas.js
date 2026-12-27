@@ -195,3 +195,21 @@ export function getVisibleAdminTabs(user) {
   }
   return tabs;
 }
+
+export function isDojoCompleteForDisplay(dojo) {
+  const hasCoach = Boolean(String(dojo?.headCoachId || '').trim());
+  const hasPhoto = Boolean(String(dojo?.dojoPhoto || '').trim());
+  const hasMapPin = Boolean(String(dojo?.shortMapLabel || '').trim());
+  const hasStyles = Array.isArray(dojo?.trainingStyles) && dojo.trainingStyles.length > 0;
+  return hasCoach && hasPhoto && hasMapPin && hasStyles;
+}
+
+export function getCollectionItemStatusLabel(collectionKey, item) {
+  if (item?.isVisible === false) {
+    if (collectionKey === 'dojos' && !isDojoCompleteForDisplay(item)) {
+      return 'Hidden, needs details';
+    }
+    return 'Hidden';
+  }
+  return 'Visible';
+}
