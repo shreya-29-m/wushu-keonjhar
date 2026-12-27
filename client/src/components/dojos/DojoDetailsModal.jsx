@@ -44,9 +44,11 @@ export default function DojoDetailsModal({ dojo, onClose }) {
                 <p className="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary">
                   Head Coach &amp; Timings
                 </p>
-                <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface mt-1">
-                  {dojo.headCoachName}
-                </p>
+                {dojo.headCoachName && (
+                  <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface mt-1">
+                    {dojo.headCoachName}
+                  </p>
+                )}
                 <p className="font-body text-body-sm text-light-secondary dark:text-dark-secondary tabular-nums">
                   {formatTimings(dojo)}
                 </p>

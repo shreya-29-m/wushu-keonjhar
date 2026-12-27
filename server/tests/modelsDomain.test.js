@@ -9,7 +9,7 @@ import Member from '../src/models/Member.js';
 import NewsItem from '../src/models/NewsItem.js';
 import Sponsor from '../src/models/Sponsor.js';
 
-test('Dojo validates townArea, trainingStyles, 24h times, and ObjectId ref', async () => {
+test('Dojo validates townArea, trainingStyles, 24h times, and allows incomplete hidden drafts without headCoachName', async () => {
   const valid = new Dojo({
     id: 'dojo-kalinga-nagar',
     key: 'keonjhar',
@@ -18,7 +18,6 @@ test('Dojo validates townArea, trainingStyles, 24h times, and ObjectId ref', asy
     townArea: 'Keonjhar Town',
     headCoach: new mongoose.Types.ObjectId(),
     headCoachId: 'member-debashis-mohanty',
-    headCoachName: 'Debashis Mohanty',
     trainingStyles: ['Taolu', 'Weapons'],
     morningStartTime: '06:00',
     morningEndTime: '08:00',
@@ -27,6 +26,18 @@ test('Dojo validates townArea, trainingStyles, 24h times, and ObjectId ref', asy
     shortMapLabel: 'Mining Road',
   });
   await valid.validate();
+  assert.equal(valid.toObject().headCoachName, undefined);
+
+  const hiddenDraft = new Dojo({
+    id: 'dojo-draft-1',
+    key: 'draft-1',
+    dojoName: 'Draft Dojo',
+    fullName: 'Draft Dojo',
+    townArea: 'Champua',
+    fullAddress: 'Main Road, Champua',
+    isVisible: false,
+  });
+  await hiddenDraft.validate();
 
   const noStyles = new Dojo({
     id: 'dojo-bad',
@@ -35,7 +46,6 @@ test('Dojo validates townArea, trainingStyles, 24h times, and ObjectId ref', asy
     fullName: 'Bad Dojo Full',
     townArea: 'Keonjhar Town',
     headCoachId: 'member-1',
-    headCoachName: 'Coach',
     trainingStyles: [],
     dojoPhoto: 'dojos/barbil-sports-complex.webp',
     fullAddress: 'Address',

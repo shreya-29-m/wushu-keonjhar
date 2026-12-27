@@ -125,6 +125,7 @@ describe('KDWA service layer', () => {
     const detailsMap = await getDojoDetailsMap();
     expect(detailsMap.all).toBeDefined();
     for (const dojo of allDojos) {
+      expect(dojo.headCoachName).toBeTruthy();
       expect(detailsMap[dojo.key]).toBeDefined();
       expect(detailsMap[dojo.key].name).toBe(dojo.fullName);
     }

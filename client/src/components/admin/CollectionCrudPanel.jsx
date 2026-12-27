@@ -7,10 +7,17 @@ import {
   toggleAdminItemVisibility,
   updateAdminItem,
 } from '../../services/adminService';
+import { getMembers } from '../../services/memberService';
 import Button from '../common/Button';
 import { useToast } from '../../hooks/useToast';
 import AdminFieldInput from './AdminFieldInput';
-import { buildCollectionPayload, buildInitialFormState, hasPermission, readCollectionFormValues } from './adminSchemas';
+import {
+  buildCollectionPayload,
+  buildInitialFormState,
+  getCollectionItemStatusLabel,
+  hasPermission,
+  readCollectionFormValues,
+} from './adminSchemas';
 
 export default function CollectionCrudPanel({ collection, user }) {
   const toast = useToast();
@@ -19,6 +26,7 @@ export default function CollectionCrudPanel({ collection, user }) {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [editingId, setEditingId] = useState(null);
+  const [membersList, setMembersList] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState('');
   const [restoredDraft, setRestoredDraft] = useState(() =>
@@ -46,6 +54,22 @@ export default function CollectionCrudPanel({ collection, user }) {
       setError(err instanceof Error ? err.message : 'Failed to load collection.');
     }
   }, [collection.key]);
+
+  useEffect(() => {
+    if (collection.key !== 'dojos') return undefined;
+    let active = true;
+    const loadMembers = hasPermission(user, 'members.view') ? () => listAdminCollection('members') : () => getMembers();
+    loadMembers()
+      .then((data) => {
+        if (active) setMembersList(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (active) setMembersList([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [collection.key, user]);
 
   useEffect(() => {
     let active = true;
@@ -238,7 +262,7 @@ export default function CollectionCrudPanel({ collection, user }) {
                       {item[collection.titleField] || item.id}
                     </p>
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {item[collection.subtitleField]} · {item.isVisible === false ? 'Hidden' : 'Visible'}
+                      {item[collection.subtitleField]} · {getCollectionItemStatusLabel(collection.key, item)}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -319,13 +343,21 @@ export default function CollectionCrudPanel({ collection, user }) {
               </Button>
             )}
           </div>
+          {collection.key === 'dojos' && editingId && items.find((i) => i.id === editingId)?.internalCoachNote && (
+            <p className="p-2 rounded bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Internal note: {items.find((i) => i.id === editingId)?.internalCoachNote}
+            </p>
+          )}
           {collection.fields.map((field) => {
-            const extraOptions = field.allowCustomOption
-              ? items.flatMap((item) => {
-                  const val = item?.[field.name];
-                  return Array.isArray(val) ? val : val ? [val] : [];
-                })
-              : [];
+            const extraOptions =
+              field.type === 'memberSelect'
+                ? membersList
+                : field.allowCustomOption
+                  ? items.flatMap((item) => {
+                      const val = item?.[field.name];
+                      return Array.isArray(val) ? val : val ? [val] : [];
+                    })
+                  : [];
             return (
               <AdminFieldInput
                 key={field.name}

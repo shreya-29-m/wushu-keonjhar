@@ -51,6 +51,33 @@ export default function AdminFieldInput({ field, value, onChange, disabled = fal
     return <InquiryTopicsEditor field={field} value={value} onChange={onChange} disabled={disabled} />;
   }
 
+  if (field.type === 'memberSelect') {
+    const members = Array.isArray(extraOptions) ? extraOptions : [];
+    return (
+      <div className="flex flex-col gap-1">
+        <label htmlFor={id} className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+          {field.label}
+          {field.required ? ' *' : ''}
+        </label>
+        <select
+          id={id}
+          value={value ?? ''}
+          required={field.required}
+          disabled={disabled}
+          onChange={(e) => onChange(field.name, e.target.value)}
+          className={INPUT_CLASS}
+        >
+          <option value="">Select Head Coach from Members...</option>
+          {members.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.fullName} ({m.roleCategory || m.id})
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+
   if (field.type === 'checkbox') {
     return (
       <label

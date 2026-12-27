@@ -149,6 +149,63 @@ test('GET /api/public/home returns SiteConfig, derived stats, hierarchy, and hig
   }
 });
 
+test('publicDataService.getDojos resolves headCoachName from Member and strips internalCoachNote', async () => {
+  let coachName = 'Debashis Mohanty';
+  const service = createPublicDataService({
+    getDojos: async () => [
+      {
+        ...BASELINE_DOJOS[0],
+        internalCoachNote: 'Submitted Head Coach name: Temp Note',
+      },
+    ],
+    getAllMembers: async () => [{ id: 'member-debashis-mohanty', fullName: coachName }],
+    getMembers: async () => [],
+  });
+
+  const first = await service.getDojos();
+  assert.equal(first.length, 1);
+  assert.equal(first[0].headCoachName, 'Debashis Mohanty');
+  assert.equal(first[0].internalCoachNote, undefined);
+
+  coachName = 'Debashis Mohanty (Updated)';
+  const second = await service.getDojos();
+  assert.equal(second[0].headCoachName, 'Debashis Mohanty (Updated)');
+});
+
+test('GET /api/public/dojos excludes hidden dojos and never exposes internalCoachNote', async () => {
+  const hiddenDojo = {
+    ...BASELINE_DOJOS[0],
+    id: 'dojo-hidden-draft',
+    key: 'hidden-draft',
+    isVisible: false,
+    internalCoachNote: 'Submitted Head Coach name: Hidden Coach',
+  };
+  const visibleDojo = {
+    ...BASELINE_DOJOS[0],
+    internalCoachNote: 'Submitted Head Coach name: Visible Note',
+  };
+  const publicService = createPublicDataService({
+    getDojos: async () => [visibleDojo, hiddenDojo].filter((d) => d.isVisible !== false),
+    getAllMembers: async () => BASELINE_MEMBERS,
+    getMembers: async () => BASELINE_MEMBERS,
+  });
+  const app = createApp({ publicService });
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/public/dojos`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.length, 1);
+    assert.equal(body[0].id, BASELINE_DOJOS[0].id);
+    assert.equal(body[0].headCoachName, 'Debashis Mohanty');
+    assert.equal('internalCoachNote' in body[0], false);
+  } finally {
+    server.close();
+  }
+});
+
 test('GET /api/public/home filters out past events and keeps ongoing/future upcomingEvents', async () => {
   const todayIso = new Date().toISOString().slice(0, 10);
   const futureYear = Number(todayIso.slice(0, 4)) + 1;

@@ -1,7 +1,44 @@
+import mongoose from 'mongoose';
 import Dojo from '../models/Dojo.js';
 import GalleryMedia from '../models/GalleryMedia.js';
 import Member from '../models/Member.js';
 import { normalizeAlbumIds } from './galleryHelpers.js';
+
+export function isDojoCompleteForDisplay(dojo) {
+  const hasCoach = Boolean(String(dojo?.headCoachId || '').trim());
+  const hasPhoto = Boolean(String(dojo?.dojoPhoto || '').trim());
+  const hasMapPin = Boolean(String(dojo?.shortMapLabel || '').trim());
+  const hasStyles = Array.isArray(dojo?.trainingStyles) && dojo.trainingStyles.length > 0;
+  return hasCoach && hasPhoto && hasMapPin && hasStyles;
+}
+
+export async function validateDojoForSave({ payload, existing = null, stores = {} }) {
+  delete payload.headCoachName;
+  const merged = existing ? { ...existing, ...payload } : { ...payload };
+  const willBeVisible = merged.isVisible !== false;
+  const coachId = String(merged.headCoachId || '').trim();
+
+  if (coachId) {
+    const membersList = stores.members ? await stores.members.list() : await Member.find({}).lean();
+    const matchedMember = membersList.find((m) => m.id === coachId);
+    if (!matchedMember) {
+      const err = new Error('Selected Head Coach must be an existing Member.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (matchedMember._id && mongoose.isValidObjectId(matchedMember._id)) {
+      payload.headCoach = matchedMember._id;
+    }
+  }
+
+  if (willBeVisible && !isDojoCompleteForDisplay(merged)) {
+    const err = new Error(
+      'Complete Head Coach, training styles, photo, and map pin details before making this dojo visible.',
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+}
 
 export async function validateMemberHierarchy({ memberId = '', payload, store }) {
   const reportsTo = payload.reportsTo ? String(payload.reportsTo).trim() : null;

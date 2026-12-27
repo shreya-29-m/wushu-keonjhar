@@ -23,6 +23,7 @@ function createDefaultRepos() {
     getMedia: () => GalleryMedia.find({ isVisible: true }).sort({ captureDate: -1 }).lean(),
     getAchievements: () => Achievement.find({ isVisible: true }).sort({ createdAt: -1 }).lean(),
     getMembers: () => Member.find({ isVisible: true }).sort({ roleCategory: 1, fullName: 1 }).lean(),
+    getAllMembers: () => Member.find({}).sort({ roleCategory: 1, fullName: 1 }).lean(),
     getSponsors: () => Sponsor.find({ isVisible: true }).sort({ createdAt: 1, organizationName: 1 }).lean(),
     getFaqs: () => FaqItem.find({ isVisible: true }).sort({ openByDefault: -1, displayOrder: 1 }).lean(),
   };
@@ -258,18 +259,32 @@ export function createPublicDataService(customRepos = {}) {
     },
 
     async getDojos({ onlyDojosPage = false } = {}) {
-      const dojos = (await repos.getDojos()).map((d) => ({
-        ...d,
-        dojoAlt: d.dojoAlt?.trim() || d.fullName || d.dojoName,
-        summarySchedule:
-          d.summarySchedule?.trim() || (Array.isArray(d.trainingStyles) ? d.trainingStyles.join(' & ') : ''),
-        pinLabel: d.pinLabel?.trim() || d.townArea || d.dojoName,
-        mapPinPos: {
-          left: d.mapPinPos?.left || '50%',
-          top: d.mapPinPos?.top || '50%',
-        },
-        showOnDojosPage: d.showOnDojosPage !== false,
-      }));
+      const [rawDojos, membersList] = await Promise.all([
+        repos.getDojos(),
+        customRepos.getAllMembers
+          ? repos.getAllMembers()
+          : customRepos.getMembers
+            ? repos.getMembers()
+            : repos.getAllMembers(),
+      ]);
+      const memberById = new Map(membersList.map((m) => [m.id, m]));
+      const dojos = rawDojos.map((d) => {
+        const { internalCoachNote: _internalCoachNote, ...publicFields } = d;
+        const matchedMember = d.headCoachId ? memberById.get(d.headCoachId) : null;
+        return {
+          ...publicFields,
+          headCoachName: matchedMember?.fullName || '',
+          dojoAlt: d.dojoAlt?.trim() || d.fullName || d.dojoName,
+          summarySchedule:
+            d.summarySchedule?.trim() || (Array.isArray(d.trainingStyles) ? d.trainingStyles.join(' & ') : ''),
+          pinLabel: d.pinLabel?.trim() || d.townArea || d.dojoName,
+          mapPinPos: {
+            left: d.mapPinPos?.left || '50%',
+            top: d.mapPinPos?.top || '50%',
+          },
+          showOnDojosPage: d.showOnDojosPage !== false,
+        };
+      });
       return onlyDojosPage ? dojos.filter((d) => d.showOnDojosPage) : dojos;
     },
 

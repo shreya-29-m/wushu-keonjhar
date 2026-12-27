@@ -12,7 +12,7 @@ function slugifyDojoKey(name = '') {
   return `${base || 'dojo'}-${Date.now().toString(36).slice(-4)}`;
 }
 
-function buildDojoRecordFromRequest(request) {
+export function buildDojoRecordFromRequest(request) {
   const slug = slugifyDojoKey(request.dojoName);
   const location = request.districtLocation || 'Keonjhar';
 
@@ -23,27 +23,27 @@ function buildDojoRecordFromRequest(request) {
     fullName: request.dojoName,
     townArea: location,
     district: location,
-    headCoachId: slug,
-    headCoachName: request.headCoachName,
-    trainingStyles: ['Taolu'],
+    headCoachId: '',
+    trainingStyles: [],
     morningStartTime: '',
     morningEndTime: '',
     eveningStartTime: '',
     eveningEndTime: '',
-    summarySchedule: 'Taolu & Sanda',
-    dojoPhoto: 'dojos/kalinga-nagar-central-dojo.webp',
-    dojoAlt: `${request.dojoName} training hall`,
+    summarySchedule: '',
+    dojoPhoto: '',
+    dojoAlt: '',
     fullAddress: request.fullAddress,
     nearbyLandmark: '',
     howToReach: '',
     contactPhone: request.contactPhone || '',
     contactEmail: request.email || '',
     description: request.comment || '',
-    shortMapLabel: `${location} Hall`,
+    internalCoachNote: request.headCoachName ? `Submitted Head Coach name: ${request.headCoachName}` : '',
+    shortMapLabel: '',
     mapPinPos: { left: '50%', top: '50%' },
-    pinLabel: location.slice(0, 16),
+    pinLabel: '',
     showOnDojosPage: true,
-    isVisible: true,
+    isVisible: false,
   };
 }
 

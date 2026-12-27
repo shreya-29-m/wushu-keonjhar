@@ -1,6 +1,16 @@
 import { DOJO_ALL_OVERVIEW, DOJOS } from '../data/dojosData';
 import { GALLERY_ALBUMS } from '../data/galleryData';
+import { MEMBERS } from '../data/membersData';
 import { fetchWithFallback } from '../lib/api';
+
+function resolveFallbackDojos(onlyDojosPage = false) {
+  const memberById = new Map(MEMBERS.map((m) => [m.id, m]));
+  const list = onlyDojosPage ? DOJOS.filter((d) => d.showOnDojosPage) : DOJOS;
+  return list.map((d) => ({
+    ...d,
+    headCoachName: d.headCoachId ? memberById.get(d.headCoachId)?.fullName || '' : '',
+  }));
+}
 
 function albumToPreviewCard(album) {
   const photosCount =
@@ -25,12 +35,7 @@ function albumToPreviewCard(album) {
 
 export async function getDojos({ onlyDojosPage = false } = {}) {
   const qs = onlyDojosPage ? '?onlyDojosPage=true' : '';
-  return fetchWithFallback(`/public/dojos${qs}`, () => {
-    if (onlyDojosPage) {
-      return DOJOS.filter((d) => d.showOnDojosPage);
-    }
-    return DOJOS;
-  });
+  return fetchWithFallback(`/public/dojos${qs}`, () => resolveFallbackDojos(onlyDojosPage));
 }
 
 export async function getDojoDetailsMap() {
@@ -46,7 +51,7 @@ export async function getDojoDetailsMap() {
     map[dojo.key] = {
       id: dojo.id,
       key: dojo.key,
-      tag: `${dojo.townArea} · Head Coach: ${dojo.headCoachName}`,
+      tag: dojo.headCoachName ? `${dojo.townArea} · Head Coach: ${dojo.headCoachName}` : dojo.townArea,
       name: dojo.fullName,
       meta: [dojo.fullAddress.split(',')[0], timeText, stylesText].filter(Boolean).join(' · '),
     };

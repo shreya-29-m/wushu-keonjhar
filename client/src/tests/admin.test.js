@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import ChangePasswordCard from '../components/admin/ChangePasswordCard';
+import AdminFieldInput from '../components/admin/AdminFieldInput';
 import InquiryTopicsEditor from '../components/admin/InquiryTopicsEditor';
 import SiteConfigPanel from '../components/admin/SiteConfigPanel';
 import {
@@ -12,6 +13,7 @@ import {
   buildInitialFormState,
   canAccessSiteConfigSection,
   canManageTargetAccount,
+  getCollectionItemStatusLabel,
   getVisibleAdminTabs,
   hasPermission,
   readCollectionFormValues,
@@ -314,5 +316,46 @@ describe('M11-T3 Admin UI, permissions, and service', () => {
       }),
     );
     expect(deniedMarkup).toContain('No website settings assigned to your role.');
+  });
+
+  it('uses Member selector for Dojo headCoachId, omits headCoachName, and computes Dojo visibility labels', () => {
+    const dojosCollection = ADMIN_COLLECTIONS.find((c) => c.key === 'dojos');
+    const fieldNames = dojosCollection.fields.map((f) => f.name);
+    expect(fieldNames).toContain('headCoachId');
+    expect(fieldNames).not.toContain('headCoachName');
+
+    const headCoachField = dojosCollection.fields.find((f) => f.name === 'headCoachId');
+    expect(headCoachField.type).toBe('memberSelect');
+
+    const selectHtml = renderToStaticMarkup(
+      createElement(AdminFieldInput, {
+        field: headCoachField,
+        value: 'member-debashis-mohanty',
+        extraOptions: [{ id: 'member-debashis-mohanty', fullName: 'Debashis Mohanty', roleCategory: 'Head Coach' }],
+        onChange: () => {},
+      }),
+    );
+    expect(selectHtml).toContain('Debashis Mohanty (Head Coach)');
+    expect(selectHtml).toContain('value="member-debashis-mohanty"');
+
+    expect(
+      getCollectionItemStatusLabel('dojos', {
+        isVisible: false,
+        headCoachId: '',
+        dojoPhoto: '',
+        shortMapLabel: '',
+        trainingStyles: [],
+      }),
+    ).toBe('Hidden, needs details');
+    expect(
+      getCollectionItemStatusLabel('dojos', {
+        isVisible: false,
+        headCoachId: 'member-1',
+        dojoPhoto: 'dojos/x.webp',
+        shortMapLabel: 'Keonjhar',
+        trainingStyles: ['Taolu'],
+      }),
+    ).toBe('Hidden');
+    expect(getCollectionItemStatusLabel('dojos', { isVisible: true })).toBe('Visible');
   });
 });
