@@ -2,12 +2,13 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { useCarousel } from '../../hooks/useCarousel';
 import { getAchievements } from '../../services/achievementService';
 import Button from '../../components/common/Button';
+import SectionError from '../../components/common/SectionError';
 import SectionHeading from '../../components/common/SectionHeading';
 import SiteImage from '../../components/common/SiteImage';
 
 export default function AchievementsSection() {
   const achievementsCarousel = useCarousel();
-  const { data: achievements } = useAsyncData(getAchievements, []);
+  const { data: achievements, error, retry } = useAsyncData(getAchievements, []);
 
   return (
     <section
@@ -19,6 +20,8 @@ export default function AchievementsSection() {
           title="Championship Medalists"
           subtitle="Keonjhar athletes standing on podiums across international, national, and state arenas."
         />
+
+        {error && <SectionError message="Unable to load achievements." onRetry={retry} className="mb-gutter-lg" />}
 
         <div
           ref={achievementsCarousel.trackRef}

@@ -3,10 +3,33 @@ import { useCarousel } from '../../hooks/useCarousel';
 import { getSponsorsStrip } from '../../services/sponsorService';
 import SponsorCard from '../../components/cards/SponsorCard';
 import Button from '../../components/common/Button';
+import SectionError from '../../components/common/SectionError';
 
 export default function SponsorsSection() {
   const sponsorsCarousel = useCarousel();
-  const { data: strip } = useAsyncData(getSponsorsStrip, { visible: false, heading: '', sponsors: [] });
+  const {
+    data: strip,
+    error,
+    retry,
+  } = useAsyncData(getSponsorsStrip, {
+    visible: false,
+    heading: '',
+    sponsors: [],
+  });
+
+  if (error) {
+    return (
+      <section
+        id="sponsors-section"
+        aria-label="Supported By"
+        className="py-gutter-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-y border-light-outline-variant dark:border-dark-outline-variant"
+      >
+        <div className="max-w-xl mx-auto px-gutter-md">
+          <SectionError message="Unable to load supporting organizations." onRetry={retry} />
+        </div>
+      </section>
+    );
+  }
 
   if (!strip.visible) return null;
 

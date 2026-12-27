@@ -5,6 +5,7 @@ import { useCarousel } from '../../hooks/useCarousel';
 import { getCalendarMonths, getUpcomingEvents } from '../../services/eventService';
 import EventCard from '../../components/cards/EventCard';
 import Button from '../../components/common/Button';
+import SectionError from '../../components/common/SectionError';
 import SectionHeading from '../../components/common/SectionHeading';
 
 export default function EventsSection() {
@@ -12,8 +13,9 @@ export default function EventsSection() {
   const [selectedDay, setSelectedDay] = useState(null);
   const eventsCarousel = useCarousel();
 
-  const { data: calendarMonths } = useAsyncData(getCalendarMonths, []);
-  const { data: upcomingEvents } = useAsyncData(getUpcomingEvents, []);
+  const { data: calendarMonths, error: calError, retry: retryCalendar } = useAsyncData(getCalendarMonths, []);
+  const { data: upcomingEvents, error: eventsError, retry: retryEvents } = useAsyncData(getUpcomingEvents, []);
+  const loadError = calError || eventsError;
 
   const currentMonth = calendarMonths[calIdx] || null;
 
@@ -36,6 +38,18 @@ export default function EventsSection() {
 
       <div className="relative z-10 max-w-7xl mx-auto px-gutter-lg md:px-page-margin">
         <SectionHeading title="Upcoming Events & Calendar" light />
+
+        {loadError && (
+          <SectionError
+            message="Unable to load upcoming events."
+            onRetry={() => {
+              if (eventsError) retryEvents();
+              if (calError) retryCalendar();
+            }}
+            light
+            className="mb-gutter-lg"
+          />
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
           {/* Left: Compact Interactive Event Calendar */}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import DojoCard from '../../components/cards/DojoCard';
 import Button from '../../components/common/Button';
+import SectionError from '../../components/common/SectionError';
 import SectionHeading from '../../components/common/SectionHeading';
 import DojoDetailsModal from '../../components/dojos/DojoDetailsModal';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -25,9 +26,10 @@ export default function DojosSection() {
   const [selectedDojo, setSelectedDojo] = useState('all');
   const [modalDojo, setModalDojo] = useState(null);
 
-  const { data: dojos } = useAsyncData(getDojos, []);
-  const { data: detailsMap } = useAsyncData(getDojoDetailsMap, {});
-  const { data: galleryCards } = useAsyncData(getGalleryPreviewCards, []);
+  const { data: dojos, error: dojosError, retry: retryDojos } = useAsyncData(getDojos, []);
+  const { data: detailsMap, error: detailsError, retry: retryDetails } = useAsyncData(getDojoDetailsMap, {});
+  const { data: galleryCards, error: galleryError, retry: retryGallery } = useAsyncData(getGalleryPreviewCards, []);
+  const loadError = dojosError || detailsError || galleryError;
 
   const visibleDojos = useMemo(() => {
     if (selectedDojo === 'all') return dojos;
@@ -52,6 +54,18 @@ export default function DojosSection() {
       <div className="max-w-7xl mx-auto px-gutter-lg md:px-page-margin">
         {/* Top Block: District Highlights, Selector & Static Location Map */}
         <SectionHeading title="Explore Dojos &amp; Highlights" className="mb-gutter-lg" />
+
+        {loadError && (
+          <SectionError
+            message="Unable to load dojos and highlights."
+            onRetry={() => {
+              if (dojosError) retryDojos();
+              if (detailsError) retryDetails();
+              if (galleryError) retryGallery();
+            }}
+            className="mb-gutter-lg"
+          />
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch mb-gutter-xl">
           <div className="relative z-20 lg:col-span-5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col justify-between gap-gutter-md text-left">

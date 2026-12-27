@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
+import SectionError from '../../components/common/SectionError';
 import SectionHeading from '../../components/common/SectionHeading';
 import SiteImage from '../../components/common/SiteImage';
 import VideoPlayOverlay from '../../components/common/VideoPlayOverlay';
@@ -18,7 +19,7 @@ function isCloudinaryVideo(vid) {
 
 export default function VideoHighlightsSection() {
   const [activeVideo, setActiveVideo] = useState(null);
-  const { data: videos } = useAsyncData(getVideoHighlights, []);
+  const { data: videos, error, retry } = useAsyncData(getVideoHighlights, []);
 
   const activeEmbedUrl = activeVideo ? getYouTubeEmbedUrl(activeVideo.videoUrl, { autoplay: true }) : null;
   const activeIsCloudinary = Boolean(activeVideo && isCloudinaryVideo(activeVideo) && activeVideo.videoUrl);
@@ -34,6 +35,10 @@ export default function VideoHighlightsSection() {
             title="Video Highlights"
             subtitle="Watch championship Taolu routines, Sanda bouts, and camp highlights in a quick popup player."
           />
+
+          {error && (
+            <SectionError message="Unable to load video highlights." onRetry={retry} className="mb-gutter-lg" />
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
             {videos.map((vid) => {

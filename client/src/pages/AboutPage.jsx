@@ -1,4 +1,5 @@
 import Button from '../components/common/Button';
+import EmptyState from '../components/common/EmptyState';
 import SectionHeading from '../components/common/SectionHeading';
 import SiteImage from '../components/common/SiteImage';
 import SubpageBreadcrumb from '../components/layout/SubpageBreadcrumb';
@@ -6,7 +7,7 @@ import useAsyncData from '../hooks/useAsyncData';
 import { getAboutPageData } from '../services/siteConfigService';
 
 export default function AboutPage() {
-  const { data, loading } = useAsyncData(getAboutPageData, {
+  const { data, loading, error, retry } = useAsyncData(getAboutPageData, {
     aboutWushu: null,
     aboutAssociation: null,
     sections: [],
@@ -26,6 +27,15 @@ export default function AboutPage() {
 
       <section className="py-section">
         <div className="max-w-7xl mx-auto px-gutter-lg md:px-page-margin flex flex-col gap-section">
+          {error && (
+            <EmptyState
+              icon="error"
+              title="Unable to load About page details"
+              description="Please check your connection and try again."
+              resetLabel="Retry"
+              onReset={retry}
+            />
+          )}
           {/* Section 1: About the Association */}
           <div id="about-association" className="scroll-mt-28 flex flex-col gap-gutter-xl">
             {!loading && aboutAssociation && (

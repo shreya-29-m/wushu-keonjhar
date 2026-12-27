@@ -1,14 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /**
- * Resolves an async service loader and tracks loading/error state.
+ * Resolves an async service loader and tracks loading/error state with retry support.
  */
 export function useAsyncData(loader, initialValue) {
+  const [retryCount, setRetryCount] = useState(0);
   const [state, setState] = useState({
     data: initialValue,
     error: null,
-    settledFor: null,
+    settledLoader: null,
+    settledRetry: -1,
   });
+
+  const retry = useCallback(() => {
+    setState((prev) => ({ ...prev, error: null }));
+    setRetryCount((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -17,7 +24,7 @@ export function useAsyncData(loader, initialValue) {
       .then(() => loader())
       .then((result) => {
         if (active) {
-          setState({ data: result, error: null, settledFor: loader });
+          setState({ data: result, error: null, settledLoader: loader, settledRetry: retryCount });
         }
       })
       .catch((err) => {
@@ -25,7 +32,8 @@ export function useAsyncData(loader, initialValue) {
           setState((prev) => ({
             data: prev.data,
             error: err instanceof Error ? err.message : 'Failed to load data',
-            settledFor: loader,
+            settledLoader: loader,
+            settledRetry: retryCount,
           }));
         }
       });
@@ -33,12 +41,15 @@ export function useAsyncData(loader, initialValue) {
     return () => {
       active = false;
     };
-  }, [loader]);
+  }, [loader, retryCount]);
+
+  const isSettled = state.settledLoader === loader && state.settledRetry === retryCount;
 
   return {
     data: state.data,
-    loading: state.settledFor !== loader,
-    error: state.error,
+    loading: !isSettled,
+    error: isSettled ? state.error : null,
+    retry,
   };
 }
 

@@ -15,7 +15,7 @@ export default function NewsPage() {
   const articleParam = searchParams.get('article') || '';
 
   const loadAllNews = useCallback(() => getNews(), []);
-  const { data: allNews } = useAsyncData(loadAllNews, []);
+  const { data: allNews, error: errorAllNews, retry: retryAllNews } = useAsyncData(loadAllNews, []);
 
   const selectedArticle = useMemo(() => {
     if (!articleParam) return null;
@@ -37,10 +37,17 @@ export default function NewsPage() {
   }
 
   const loadFilters = useCallback(() => getNewsFilters(), []);
-  const { data: filters } = useAsyncData(loadFilters, { categories: [], dateFilters: [] });
+  const {
+    data: filters,
+    error: errorFilters,
+    retry: retryFilters,
+  } = useAsyncData(loadFilters, {
+    categories: [],
+    dateFilters: [],
+  });
 
   const loadDateNews = useCallback(() => getNews({ query, month: activeMonth }), [query, activeMonth]);
-  const { data: dateNews, loading: loadingDate, error: errorDate } = useAsyncData(loadDateNews, []);
+  const { data: dateNews, loading: loadingDate, error: errorDate, retry: retryDate } = useAsyncData(loadDateNews, []);
 
   const loadLatest = useCallback(async () => {
     const all = await getLatestNews(3);
@@ -53,7 +60,14 @@ export default function NewsPage() {
         item.category.toLowerCase().includes(q),
     );
   }, [query]);
-  const { data: latestNews, loading: loadingLatest } = useAsyncData(loadLatest, []);
+  const {
+    data: latestNews,
+    loading: loadingLatest,
+    error: errorLatest,
+    retry: retryLatest,
+  } = useAsyncData(loadLatest, []);
+
+  const loadError = errorDate || errorLatest || errorAllNews || errorFilters;
 
   const totalVisible = dateNews.length + latestNews.length;
   const isLoading = loadingDate || loadingLatest;
@@ -96,15 +110,17 @@ export default function NewsPage() {
             </div>
           </div>
 
-          {errorDate && (
+          {loadError && (
             <EmptyState
               icon="error"
               title="Unable to load district news"
-              description="Please try resetting your filters or refreshing the page."
+              description="Please check your connection and try again."
               resetLabel="Retry"
               onReset={() => {
-                setQuery('');
-                setActiveMonth('all');
+                if (errorDate) retryDate();
+                if (errorLatest) retryLatest();
+                if (errorAllNews) retryAllNews();
+                if (errorFilters) retryFilters();
               }}
             />
           )}
@@ -160,7 +176,7 @@ export default function NewsPage() {
             </div>
           </div>
 
-          {!isLoading && !errorDate && totalVisible === 0 && (
+          {!isLoading && !loadError && totalVisible === 0 && (
             <EmptyState
               icon="newspaper"
               title="No matching news found"

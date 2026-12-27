@@ -2,15 +2,31 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { useCarousel } from '../../hooks/useCarousel';
 import { getAboutData } from '../../services/siteConfigService';
 import Button from '../../components/common/Button';
+import SectionError from '../../components/common/SectionError';
 import SiteImage from '../../components/common/SiteImage';
 
 export default function AboutSection() {
   const testimonialCarousel = useCarousel();
-  const { data: about, loading } = useAsyncData(getAboutData, {
+  const {
+    data: about,
+    loading,
+    error,
+    retry,
+  } = useAsyncData(getAboutData, {
     aboutWushu: null,
     aboutAssociation: null,
     testimonials: [],
   });
+
+  if (error) {
+    return (
+      <section id="about" className="py-20 md:py-24 bg-wushu-about">
+        <div className="max-w-xl mx-auto px-gutter-lg">
+          <SectionError message="Unable to load association details." onRetry={retry} />
+        </div>
+      </section>
+    );
+  }
 
   if (loading || !about.aboutWushu || !about.aboutAssociation) {
     return <section id="about" className="py-20 md:py-24 bg-wushu-about" />;
