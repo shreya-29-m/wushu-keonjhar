@@ -4,11 +4,24 @@ import Modal from '../common/Modal';
 import SiteImage from '../common/SiteImage';
 import VideoPlayOverlay from '../common/VideoPlayOverlay';
 import { getImageUrl } from '../../services/mediaService';
+import { resolveGalleryItemImage } from '../../services/galleryService';
 import { getYouTubeEmbedUrl } from '../../utils/videoUtils';
 
 export default function AlbumModal({ album, initialIndex = 0, onClose }) {
+  const isAlbumOpen = Boolean(album && album.items?.length);
+  const albumId = album?.id || album?.albumName || '';
+  const syncKey = isAlbumOpen ? `${albumId}:${initialIndex}` : '';
+  const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
   const [mediaFilter, setMediaFilter] = useState('all');
   const [currentIdx, setCurrentIdx] = useState(initialIndex);
+
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    if (syncKey) {
+      setMediaFilter('all');
+      setCurrentIdx(initialIndex);
+    }
+  }
 
   const filteredItems = useMemo(() => {
     if (!album) return [];
@@ -29,7 +42,7 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
   );
 
   useEffect(() => {
-    if (!album) return undefined;
+    if (!album || typeof document === 'undefined') return undefined;
     function onKeyDown(e) {
       if (e.key === 'ArrowRight' && filteredItems.length > 0) {
         setCurrentIdx((prev) => (prev + 1) % filteredItems.length);
@@ -94,14 +107,14 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
                 controls
                 autoPlay
                 preload="metadata"
-                poster={getImageUrl(activeItem.customThumbnailUrl || activeItem.thumbnailUrl || activeItem.mediaUrl)}
+                poster={getImageUrl(resolveGalleryItemImage(activeItem))}
                 src={activeItem.videoUrl}
                 className="w-full h-full object-contain bg-black"
               />
             ) : (
               <>
                 <SiteImage
-                  src={activeItem.customThumbnailUrl || activeItem.thumbnailUrl || activeItem.mediaUrl}
+                  src={resolveGalleryItemImage(activeItem)}
                   alt={activeItem.altText || activeItem.title}
                   priority
                   className="w-full h-full object-cover"
@@ -171,7 +184,7 @@ export default function AlbumModal({ album, initialIndex = 0, onClose }) {
                   }`}
                 >
                   <SiteImage
-                    src={item.customThumbnailUrl || item.thumbnailUrl || item.mediaUrl}
+                    src={resolveGalleryItemImage(item)}
                     alt=""
                     decorative
                     className="w-full h-full object-cover"
