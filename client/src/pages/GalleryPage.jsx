@@ -17,11 +17,25 @@ const MEDIA_FILTERS = [
 ];
 
 export default function GalleryPage() {
-  const [searchParams] = useSearchParams();
-  const initialAlbum = searchParams.get('album') || 'all';
-  const [activeAlbumId, setActiveAlbumId] = useState(initialAlbum);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeAlbumId = searchParams.get('album') || 'all';
   const [activeMedia, setActiveMedia] = useState('all');
   const [modalState, setModalState] = useState(null);
+
+  const selectAlbum = useCallback(
+    (nextAlbumId) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (!nextAlbumId || nextAlbumId === 'all') {
+          next.delete('album');
+        } else {
+          next.set('album', nextAlbumId);
+        }
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
 
   const loadAlbums = useCallback(() => getAlbums(), []);
   const { data: albums, error: albumsError, retry: retryAlbums } = useAsyncData(loadAlbums, []);
@@ -32,6 +46,15 @@ export default function GalleryPage() {
   );
   const { data: visibleCards, loading, error, retry: retryMedia } = useAsyncData(loadMedia, []);
   const loadError = error || albumsError;
+
+  const topLevelAlbums = albums.filter((a) => !a.parentAlbumId);
+  const activeAlbum = albums.find((a) => a.id === activeAlbumId) || null;
+  const activeParentAlbum = activeAlbum
+    ? activeAlbum.parentAlbumId
+      ? albums.find((a) => a.id === activeAlbum.parentAlbumId) || null
+      : activeAlbum
+    : null;
+  const activeSubAlbums = activeParentAlbum ? albums.filter((a) => a.parentAlbumId === activeParentAlbum.id) : [];
 
   function openModal(albumId, itemIndex = 0) {
     const album = albums.find((a) => a.id === albumId);
@@ -48,15 +71,15 @@ export default function GalleryPage() {
             Photo &amp; Video Gallery
           </h1>
 
-          {/* 4-Card Albums Strip */}
+          {/* Top-Level Albums Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md mb-gutter-lg">
-            {albums.map((album) => {
-              const isSelected = activeAlbumId === album.id;
+            {topLevelAlbums.map((album) => {
+              const isSelected = activeParentAlbum?.id === album.id;
               return (
                 <button
                   key={album.id}
                   type="button"
-                  onClick={() => setActiveAlbumId((prev) => (prev === album.id ? 'all' : album.id))}
+                  onClick={() => selectAlbum(isSelected ? 'all' : album.id)}
                   className={`flex items-center gap-gutter-md p-gutter-sm rounded border bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-left transition-all ${
                     isSelected
                       ? 'border-light-primary dark:border-dark-primary ring-2 ring-light-primary/30'
@@ -82,20 +105,24 @@ export default function GalleryPage() {
           </div>
 
           {/* Filter Bars */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md mb-gutter-xl">
+          <div
+            className={`flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md ${
+              activeSubAlbums.length > 0 ? 'mb-gutter-md' : 'mb-gutter-xl'
+            }`}
+          >
             <div className="flex flex-wrap items-center gap-gutter-sm">
               <Button
                 variant={activeAlbumId === 'all' ? 'primary' : 'pill'}
-                onClick={() => setActiveAlbumId('all')}
+                onClick={() => selectAlbum('all')}
                 className="px-gutter-md py-1.5 text-label-md"
               >
                 All Albums
               </Button>
-              {albums.map((a) => (
+              {topLevelAlbums.map((a) => (
                 <Button
                   key={a.id}
-                  variant={activeAlbumId === a.id ? 'primary' : 'pill'}
-                  onClick={() => setActiveAlbumId(a.id)}
+                  variant={activeParentAlbum?.id === a.id ? 'primary' : 'pill'}
+                  onClick={() => selectAlbum(a.id)}
                   className="px-gutter-md py-1.5 text-label-md"
                 >
                   {a.albumName}
@@ -116,6 +143,34 @@ export default function GalleryPage() {
               ))}
             </div>
           </div>
+
+          {activeSubAlbums.length > 0 && activeParentAlbum && (
+            <div
+              aria-label={`Sub-albums in ${activeParentAlbum.albumName}`}
+              className="flex flex-wrap items-center gap-gutter-sm mb-gutter-xl pt-gutter-sm border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60"
+            >
+              <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant mr-1">
+                Sub-albums:
+              </span>
+              <Button
+                variant={activeAlbumId === activeParentAlbum.id ? 'primary' : 'pill'}
+                onClick={() => selectAlbum(activeParentAlbum.id)}
+                className="px-gutter-md py-1 text-label-sm"
+              >
+                All in {activeParentAlbum.albumName}
+              </Button>
+              {activeSubAlbums.map((sub) => (
+                <Button
+                  key={sub.id}
+                  variant={activeAlbumId === sub.id ? 'primary' : 'pill'}
+                  onClick={() => selectAlbum(sub.id)}
+                  className="px-gutter-md py-1 text-label-sm"
+                >
+                  {sub.albumName}
+                </Button>
+              ))}
+            </div>
+          )}
 
           {loadError && (
             <EmptyState
@@ -180,7 +235,7 @@ export default function GalleryPage() {
               title="No media items match these filters"
               resetLabel="Show All Media"
               onReset={() => {
-                setActiveAlbumId('all');
+                selectAlbum('all');
                 setActiveMedia('all');
               }}
             />

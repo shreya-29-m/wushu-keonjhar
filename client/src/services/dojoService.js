@@ -59,9 +59,14 @@ export async function getDojoDetailsMap() {
   return map;
 }
 
+export function selectTopLevelPreviewAlbums(albums = GALLERY_ALBUMS) {
+  return albums.filter((a) => a && !a.parentAlbumId && a.isVisible !== false).slice(0, 2);
+}
+
 export async function getGalleryPreviewCards() {
-  const home = await fetchWithFallback('/public/home', () => ({ galleryPreviewAlbums: GALLERY_ALBUMS.slice(0, 2) }));
-  const albums = Array.isArray(home?.galleryPreviewAlbums) ? home.galleryPreviewAlbums : GALLERY_ALBUMS.slice(0, 2);
+  const fallbackAlbums = selectTopLevelPreviewAlbums(GALLERY_ALBUMS);
+  const home = await fetchWithFallback('/public/home', () => ({ galleryPreviewAlbums: fallbackAlbums }));
+  const albums = Array.isArray(home?.galleryPreviewAlbums) ? home.galleryPreviewAlbums : fallbackAlbums;
   return albums.map(albumToPreviewCard);
 }
 

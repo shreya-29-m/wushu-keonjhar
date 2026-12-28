@@ -14,10 +14,15 @@ function normalizeItemAlbumIds(item, fallbackAlbumId = '') {
   return ids;
 }
 
-function collectLocalUniqueMedia() {
+function normalizeParentAlbumId(parentAlbumId) {
+  const cleaned = String(parentAlbumId || '').trim();
+  return cleaned || null;
+}
+
+function collectLocalUniqueMedia(sourceAlbums = GALLERY_ALBUMS) {
   const map = new Map();
-  for (const album of GALLERY_ALBUMS) {
-    for (const item of album.items) {
+  for (const album of sourceAlbums) {
+    for (const item of album.items || []) {
       const existing = map.get(item.id);
       const nextIds = normalizeItemAlbumIds(item, album.id);
       if (!existing) {
@@ -31,10 +36,55 @@ function collectLocalUniqueMedia() {
   return Array.from(map.values());
 }
 
-function computeLocalAlbums() {
-  const allMedia = collectLocalUniqueMedia();
-  return GALLERY_ALBUMS.map((album) => {
-    const items = allMedia.filter((i) => i.albumIds.includes(album.id));
+function buildDirectAlbumEntry(album, allMedia) {
+  const seen = new Set();
+  const items = [];
+  for (const item of allMedia) {
+    if (seen.has(item.id) || !item.albumIds.includes(album.id)) continue;
+    seen.add(item.id);
+    items.push(item);
+  }
+  const photosCount = items.filter((i) => i.mediaType === 'photo').length;
+  const videosCount = items.filter((i) => i.mediaType === 'video').length;
+  return {
+    ...album,
+    items,
+    photosCount,
+    videosCount,
+    counts: `${photosCount} Photos · ${videosCount} ${videosCount === 1 ? 'Video' : 'Videos'}`,
+  };
+}
+
+export function computeLocalAlbums(sourceAlbums = GALLERY_ALBUMS) {
+  const allMedia = collectLocalUniqueMedia(sourceAlbums);
+  const visible = sourceAlbums
+    .filter((a) => a && a.isVisible !== false)
+    .map((a) => ({ ...a, parentAlbumId: normalizeParentAlbumId(a.parentAlbumId) }));
+  const visibleTopIds = new Set(visible.filter((a) => !a.parentAlbumId).map((a) => a.id));
+  const hierarchyAlbums = visible.filter((a) => !a.parentAlbumId || visibleTopIds.has(a.parentAlbumId));
+
+  const subAlbumsByParent = new Map();
+  for (const album of hierarchyAlbums) {
+    if (!album.parentAlbumId) continue;
+    const entry = buildDirectAlbumEntry(album, allMedia);
+    const list = subAlbumsByParent.get(album.parentAlbumId) || [];
+    list.push(entry);
+    subAlbumsByParent.set(album.parentAlbumId, list);
+  }
+
+  return hierarchyAlbums.map((album) => {
+    if (album.parentAlbumId) {
+      return { ...buildDirectAlbumEntry(album, allMedia), subAlbumIds: [], subAlbums: [] };
+    }
+    const children = subAlbumsByParent.get(album.id) || [];
+    const relevantIds = new Set([album.id, ...children.map((c) => c.id)]);
+    const seen = new Set();
+    const items = [];
+    for (const item of allMedia) {
+      if (seen.has(item.id) || !item.albumIds.some((id) => relevantIds.has(id))) continue;
+      seen.add(item.id);
+      items.push(item);
+    }
     const photosCount = items.filter((i) => i.mediaType === 'photo').length;
     const videosCount = items.filter((i) => i.mediaType === 'video').length;
     return {
@@ -43,6 +93,17 @@ function computeLocalAlbums() {
       photosCount,
       videosCount,
       counts: `${photosCount} Photos · ${videosCount} ${videosCount === 1 ? 'Video' : 'Videos'}`,
+      subAlbumIds: children.map((c) => c.id),
+      subAlbums: children.map((c) => ({
+        id: c.id,
+        albumName: c.albumName,
+        albumCoverPhoto: c.albumCoverPhoto,
+        albumCoverAlt: c.albumCoverAlt || c.albumName,
+        parentAlbumId: c.parentAlbumId,
+        photosCount: c.photosCount,
+        videosCount: c.videosCount,
+        counts: c.counts,
+      })),
     };
   });
 }
