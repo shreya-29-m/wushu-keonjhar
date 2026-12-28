@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import AdminFieldInput from '../components/admin/AdminFieldInput';
 import CloudinaryImageUpload from '../components/admin/CloudinaryImageUpload';
 import GalleryMediaForm from '../components/admin/GalleryMediaForm';
@@ -43,6 +43,26 @@ describe('Cloudinary Gallery & CMS Schema completeness', () => {
     expect(getImageUrl(uploaded.mediaUrl)).toBe(uploaded.mediaUrl);
     expect(calls[0].url).toBe('http://localhost:4000/api/admin/media/cloudinary-status');
     expect(calls[1].url).toBe('http://localhost:4000/api/admin/media/upload-photo');
+
+    // Default 120000ms timeout + custom override + AbortError translation
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    await uploadAdminPhoto({ dataUrl: 'data:image/webp;base64,AAAA', fileName: 'test.webp', purpose: 'gallery' }, opts);
+    expect(timeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 120000);
+    timeoutSpy.mockRestore();
+
+    const hangingFetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init.signal.addEventListener('abort', () =>
+          reject(init.signal.reason || new DOMException('Aborted', 'AbortError')),
+        );
+      });
+
+    await expect(
+      uploadAdminPhoto(
+        { dataUrl: 'data:image/webp;base64,AAAA', fileName: 'slow.webp', purpose: 'gallery' },
+        { ...opts, fetchImpl: hangingFetch, timeoutMs: 15 },
+      ),
+    ).rejects.toThrow('Photo upload timed out. Please try again with a smaller image or stable connection.');
   });
 
   it('renders GalleryMediaPanel with Cloudinary photo upload & multi-album UI without video hosting controls', () => {
