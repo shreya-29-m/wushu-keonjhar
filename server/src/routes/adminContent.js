@@ -15,6 +15,7 @@ import {
   runAfterDeleteCleanup,
   runBeforeDeleteIntegrity,
   validateDojoForSave,
+  validateGalleryAlbumForSave,
   validateMemberHierarchy,
 } from '../utils/adminIntegrity.js';
 import { cleanupDeletedGalleryAssets, cleanupReplacedGalleryAssets } from '../utils/assetSafety.js';
@@ -161,6 +162,9 @@ export function createAdminContentRouter({
       if (collection === 'members') {
         await validateMemberHierarchy({ memberId: payload.id, payload, store });
       }
+      if (collection === 'gallery-albums') {
+        await validateGalleryAlbumForSave({ albumId: payload.id, payload, store });
+      }
       if (collection === 'dojos') {
         await validateDojoForSave({ payload, stores });
       }
@@ -246,6 +250,9 @@ export function createAdminContentRouter({
       }
       if (collection === 'members') {
         await validateMemberHierarchy({ memberId: id, payload: { ...existing, ...updatePayload }, store });
+      }
+      if (collection === 'gallery-albums') {
+        await validateGalleryAlbumForSave({ albumId: id, payload: updatePayload, existing, store });
       }
       if (collection === 'dojos') {
         await validateDojoForSave({ payload: updatePayload, existing, stores });

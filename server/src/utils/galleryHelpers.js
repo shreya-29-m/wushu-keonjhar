@@ -1,6 +1,90 @@
 import { isValidHttpUrl, isValidOptionalYouTubeUrl } from '../models/validators.js';
 import { getCloudinaryConfig, getGeneratedVideoThumbnailUrl } from '../services/cloudinaryService.js';
 
+export function normalizeParentAlbumId(parentAlbumId) {
+  const cleaned = String(parentAlbumId || '').trim();
+  return cleaned || null;
+}
+
+export function filterVisibleHierarchyAlbums(rawAlbums = []) {
+  const visible = rawAlbums
+    .filter((a) => a && a.isVisible !== false)
+    .map((a) => ({ ...a, parentAlbumId: normalizeParentAlbumId(a.parentAlbumId) }));
+  const visibleTopLevelIds = new Set(visible.filter((a) => !a.parentAlbumId).map((a) => a.id));
+  return visible.filter((a) => !a.parentAlbumId || visibleTopLevelIds.has(a.parentAlbumId));
+}
+
+function buildAlbumMediaEntry(album, rawMedia) {
+  const seen = new Set();
+  const items = [];
+  for (const m of rawMedia) {
+    if (seen.has(m.id)) continue;
+    const ids = normalizeAlbumIds(m.albumIds, m.albumId);
+    if (!ids.includes(album.id)) continue;
+    seen.add(m.id);
+    items.push({ ...m, albumIds: ids, albumId: m.albumId || album.id });
+  }
+  const photosCount = items.filter((m) => m.mediaType === 'photo').length;
+  const videosCount = items.filter((m) => m.mediaType === 'video').length;
+  return {
+    ...album,
+    items,
+    photosCount,
+    videosCount,
+    counts: `${photosCount} Photos · ${videosCount} ${videosCount === 1 ? 'Video' : 'Videos'}`,
+  };
+}
+
+export function enrichGalleryAlbums(rawAlbums = [], rawMedia = []) {
+  const visibleAlbums = filterVisibleHierarchyAlbums(rawAlbums);
+  const subAlbumsByParent = new Map();
+  for (const album of visibleAlbums) {
+    if (!album.parentAlbumId) continue;
+    const enrichedSub = buildAlbumMediaEntry(album, rawMedia);
+    const list = subAlbumsByParent.get(album.parentAlbumId) || [];
+    list.push(enrichedSub);
+    subAlbumsByParent.set(album.parentAlbumId, list);
+  }
+
+  return visibleAlbums.map((album) => {
+    if (album.parentAlbumId) {
+      const sub = buildAlbumMediaEntry(album, rawMedia);
+      return { ...sub, subAlbumIds: [], subAlbums: [] };
+    }
+    const children = subAlbumsByParent.get(album.id) || [];
+    const relevantIds = new Set([album.id, ...children.map((c) => c.id)]);
+    const seen = new Set();
+    const items = [];
+    for (const m of rawMedia) {
+      if (seen.has(m.id)) continue;
+      const ids = normalizeAlbumIds(m.albumIds, m.albumId);
+      if (!ids.some((id) => relevantIds.has(id))) continue;
+      seen.add(m.id);
+      items.push({ ...m, albumIds: ids, albumId: m.albumId || album.id });
+    }
+    const photosCount = items.filter((m) => m.mediaType === 'photo').length;
+    const videosCount = items.filter((m) => m.mediaType === 'video').length;
+    return {
+      ...album,
+      items,
+      photosCount,
+      videosCount,
+      counts: `${photosCount} Photos · ${videosCount} ${videosCount === 1 ? 'Video' : 'Videos'}`,
+      subAlbumIds: children.map((c) => c.id),
+      subAlbums: children.map((c) => ({
+        id: c.id,
+        albumName: c.albumName,
+        albumCoverPhoto: c.albumCoverPhoto,
+        albumCoverAlt: c.albumCoverAlt || c.albumName,
+        parentAlbumId: c.parentAlbumId,
+        photosCount: c.photosCount,
+        videosCount: c.videosCount,
+        counts: c.counts,
+      })),
+    };
+  });
+}
+
 export function normalizeAlbumIds(albumIds, albumId) {
   const list = [];
   if (Array.isArray(albumIds)) {

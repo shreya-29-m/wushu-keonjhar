@@ -6,6 +6,15 @@ const galleryAlbumSchema = new mongoose.Schema(
     albumName: { type: String, required: true, trim: true, maxlength: 120 },
     albumCoverPhoto: { type: String, required: true, trim: true },
     albumCoverAlt: { type: String, default: '', trim: true, maxlength: 160 },
+    parentAlbumId: {
+      type: String,
+      default: null,
+      trim: true,
+      set: (v) => {
+        const cleaned = typeof v === 'string' ? v.trim() : v;
+        return cleaned || null;
+      },
+    },
     isVisible: { type: Boolean, default: true },
   },
   { timestamps: true },
