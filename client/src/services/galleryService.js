@@ -94,6 +94,14 @@ export async function getGalleryMedia({ albumId = 'all', mediaType = 'all' } = {
   return payload?.media || [];
 }
 
+export function resolveGalleryItemImage(item) {
+  if (!item) return '';
+  if (item.mediaType === 'photo') {
+    return item.mediaUrl || item.thumbnailUrl || item.customThumbnailUrl || '';
+  }
+  return item.customThumbnailUrl || item.thumbnailUrl || item.mediaUrl || '';
+}
+
 function normalizeVideoHighlight(vid) {
   const category = vid.category || '';
   const duration = vid.duration || '';

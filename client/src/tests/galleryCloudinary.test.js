@@ -6,6 +6,7 @@ import CloudinaryImageUpload from '../components/admin/CloudinaryImageUpload';
 import GalleryMediaForm from '../components/admin/GalleryMediaForm';
 import VideoPlayOverlay from '../components/common/VideoPlayOverlay';
 import AlbumModal from '../components/gallery/AlbumModal';
+import { resolveGalleryItemImage } from '../services/galleryService';
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from '../utils/videoUtils';
 import GalleryMediaPanel from '../components/admin/GalleryMediaPanel';
 import { ADMIN_COLLECTIONS, buildInitialFormState } from '../components/admin/adminSchemas';
@@ -299,5 +300,43 @@ describe('Cloudinary Gallery & CMS Schema completeness', () => {
     );
     expect(linksHtml).toContain('+ Add Organization');
     expect(linksHtml).toContain('https://www.iwuf.org/');
+  });
+
+  it('opens AlbumModal at initialIndex and resolves photo mediaUrl over stale thumbnail fields', () => {
+    const album = {
+      id: 'alb-sync',
+      albumName: 'Sync Album',
+      items: [
+        {
+          id: 'item-0',
+          mediaType: 'photo',
+          title: 'First Photo',
+          mediaUrl: 'https://res.cloudinary.com/demo/image/upload/first.webp',
+        },
+        {
+          id: 'item-1',
+          mediaType: 'photo',
+          title: 'Snake River Photo',
+          mediaUrl: 'https://res.cloudinary.com/demo/image/upload/snake-river.webp',
+          thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/stale-thumb.webp',
+          customThumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/stale-custom.webp',
+        },
+      ],
+    };
+
+    const modalHtml = renderToStaticMarkup(createElement(AlbumModal, { album, initialIndex: 1, onClose: () => {} }));
+    expect(modalHtml).toContain('Snake River Photo');
+    expect(modalHtml).toContain('snake-river.webp');
+    expect(modalHtml).not.toContain('stale-thumb.webp');
+    expect(modalHtml).not.toContain('stale-custom.webp');
+
+    expect(
+      resolveGalleryItemImage({
+        mediaType: 'video',
+        mediaUrl: 'https://res.cloudinary.com/demo/image/upload/gen.jpg',
+        thumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/thumb.jpg',
+        customThumbnailUrl: 'https://res.cloudinary.com/demo/image/upload/custom.jpg',
+      }),
+    ).toBe('https://res.cloudinary.com/demo/image/upload/custom.jpg');
   });
 });
