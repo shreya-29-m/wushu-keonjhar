@@ -7,7 +7,7 @@ import VideoPlayOverlay from '../components/common/VideoPlayOverlay';
 import AlbumModal from '../components/gallery/AlbumModal';
 import SubpageBreadcrumb from '../components/layout/SubpageBreadcrumb';
 import useAsyncData from '../hooks/useAsyncData';
-import { getAlbums, getGalleryMedia } from '../services/galleryService';
+import { getAlbums, getGalleryMedia, resolveGalleryItemImage } from '../services/galleryService';
 import { getYouTubeEmbedUrl } from '../utils/videoUtils';
 
 const MEDIA_FILTERS = [
@@ -145,7 +145,7 @@ export default function GalleryPage() {
                   className="group relative aspect-[4/3] rounded overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-pine-overlay text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
                 >
                   <SiteImage
-                    src={card.mediaUrl}
+                    src={resolveGalleryItemImage(card)}
                     alt={card.altText || card.title}
                     className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-state-change"
                   />
