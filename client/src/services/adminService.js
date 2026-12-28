@@ -293,11 +293,19 @@ export async function getAdminMediaLibrary(options = {}) {
 }
 
 export async function uploadAdminPhoto({ dataUrl, fileName, purpose = 'gallery', folder = '' }, options = {}) {
-  return apiRequest('/admin/media/upload-photo', {
-    method: 'POST',
-    body: { dataUrl, fileName, purpose, folder },
-    ...authOptions(options),
-  });
+  try {
+    return await apiRequest('/admin/media/upload-photo', {
+      method: 'POST',
+      body: { dataUrl, fileName, purpose, folder },
+      timeoutMs: 120000,
+      ...authOptions(options),
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Photo upload timed out. Please try again with a smaller image or stable connection.');
+    }
+    throw err;
+  }
 }
 
 export async function uploadAdminVideo({ file, folder = '' }, options = {}) {

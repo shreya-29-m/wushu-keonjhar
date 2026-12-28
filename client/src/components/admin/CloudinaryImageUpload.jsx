@@ -1,17 +1,9 @@
 import { useRef, useState } from 'react';
 import { getAdminMediaLibrary, uploadAdminPhoto } from '../../services/adminService';
+import { optimizeImageForUpload } from '../../utils/imageUtils';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
-    reader.readAsDataURL(file);
-  });
-}
 
 export default function CloudinaryImageUpload({
   purpose = 'gallery',
@@ -46,10 +38,10 @@ export default function CloudinaryImageUpload({
 
     setUploading(true);
     try {
-      const dataUrl = await readFileAsDataUrl(file);
-      const uploaded = await uploadAdminPhoto({ dataUrl, fileName: file.name, purpose, folder });
+      const { dataUrl, fileName } = await optimizeImageForUpload(file);
+      const uploaded = await uploadAdminPhoto({ dataUrl, fileName, purpose, folder });
       onUploaded?.(uploaded);
-      setUploadSuccess(`Uploaded ${file.name} to Cloudinary.`);
+      setUploadSuccess(`Uploaded ${fileName} to Cloudinary.`);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Cloudinary upload failed.');
     } finally {

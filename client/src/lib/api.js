@@ -11,7 +11,16 @@ export function isApiConfigured(overrideUrl) {
 
 export async function apiRequest(
   path,
-  { method = 'GET', body, token, headers = {}, fetchImpl = globalThis.fetch, baseUrl, signal } = {},
+  {
+    method = 'GET',
+    body,
+    token,
+    headers = {},
+    fetchImpl = globalThis.fetch,
+    baseUrl,
+    signal,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  } = {},
 ) {
   const apiBase = getApiBaseUrl(baseUrl);
   if (!apiBase) {
@@ -30,15 +39,31 @@ export async function apiRequest(
     requestHeaders.Authorization = `Bearer ${token}`;
   }
 
-  const controller = !signal && typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS) : null;
+  const needsController = typeof AbortController !== 'undefined' && (Boolean(signal) || timeoutMs > 0);
+  const controller = needsController ? new AbortController() : null;
+  let onExternalAbort = null;
+  let timeoutId = null;
+
+  if (controller && signal) {
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+    } else {
+      onExternalAbort = () => controller.abort(signal.reason);
+      signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  if (controller && timeoutMs > 0 && !controller.signal.aborted) {
+    timeoutId = setTimeout(() => {
+      controller.abort(new DOMException('Request timed out.', 'AbortError'));
+    }, timeoutMs);
+  }
 
   try {
     const response = await fetchImpl(`${apiBase}${normalizedPath}`, {
       method,
       headers: requestHeaders,
       body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: signal || controller?.signal,
+      signal: controller ? controller.signal : signal,
     });
 
     const contentType = response.headers?.get?.('content-type') || '';
@@ -58,6 +83,9 @@ export async function apiRequest(
   } finally {
     if (timeoutId) {
       clearTimeout(timeoutId);
+    }
+    if (signal && onExternalAbort) {
+      signal.removeEventListener('abort', onExternalAbort);
     }
   }
 }
