@@ -9,7 +9,7 @@ import NewsItem from '../models/NewsItem.js';
 import SiteConfig from '../models/SiteConfig.js';
 import Sponsor from '../models/Sponsor.js';
 import Testimonial from '../models/Testimonial.js';
-import { normalizeAlbumIds } from '../utils/galleryHelpers.js';
+import { enrichGalleryAlbums, normalizeAlbumIds } from '../utils/galleryHelpers.js';
 import { applyMissingSiteConfigDefaults } from '../utils/siteConfigHelpers.js';
 
 function createDefaultRepos() {
@@ -53,27 +53,6 @@ function deriveMedalSummary(achievements) {
     label,
     count: achievements.filter((a) => a.competitionLevel === level).length,
   }));
-}
-
-function enrichAlbums(albums, media) {
-  return albums.map((album) => {
-    const items = media
-      .filter((m) => normalizeAlbumIds(m.albumIds, m.albumId).includes(album.id))
-      .map((m) => ({
-        ...m,
-        albumIds: normalizeAlbumIds(m.albumIds, m.albumId),
-        albumId: m.albumId || album.id,
-      }));
-    const photosCount = items.filter((m) => m.mediaType === 'photo').length;
-    const videosCount = items.filter((m) => m.mediaType === 'video').length;
-    return {
-      ...album,
-      items,
-      photosCount,
-      videosCount,
-      counts: `${photosCount} Photos · ${videosCount} ${videosCount === 1 ? 'Video' : 'Videos'}`,
-    };
-  });
 }
 
 function deriveAnnouncements(newsItems) {
@@ -140,7 +119,7 @@ export function createPublicDataService(customRepos = {}) {
           ...t,
           roleDisplay: t.roleDisplay?.trim() || t.role,
         }));
-      const enrichedAlbums = enrichAlbums(rawAlbums, media);
+      const enrichedAlbums = enrichGalleryAlbums(rawAlbums, media);
       const visibleAlbumIds = new Set(enrichedAlbums.map((a) => a.id));
 
       const countsConfig = config?.platformSettings?.homeCardCounts || {};
@@ -185,15 +164,18 @@ export function createPublicDataService(customRepos = {}) {
         announcements: deriveAnnouncements(news),
         latestNews: news.filter((n) => n.whereToShow !== 'Live Update Only').slice(0, countsConfig.latestNews || 4),
         upcomingEvents: activeOrFutureEvents.slice(0, countsConfig.upcomingEvents || 4),
-        galleryPreviewAlbums: enrichedAlbums.slice(0, 2).map((album) => ({
-          id: album.id,
-          albumName: album.albumName,
-          albumCoverPhoto: album.albumCoverPhoto,
-          albumCoverAlt: album.albumCoverAlt || album.albumName,
-          counts: album.counts,
-          photosCount: album.photosCount,
-          videosCount: album.videosCount,
-        })),
+        galleryPreviewAlbums: enrichedAlbums
+          .filter((album) => !album.parentAlbumId)
+          .slice(0, 2)
+          .map((album) => ({
+            id: album.id,
+            albumName: album.albumName,
+            albumCoverPhoto: album.albumCoverPhoto,
+            albumCoverAlt: album.albumCoverAlt || album.albumName,
+            counts: album.counts,
+            photosCount: album.photosCount,
+            videosCount: album.videosCount,
+          })),
         videoHighlights: media
           .filter(
             (m) =>
@@ -290,7 +272,7 @@ export function createPublicDataService(customRepos = {}) {
 
     async getGallery({ albumId = 'all', mediaType = 'all' } = {}) {
       const [rawAlbums, rawMedia] = await Promise.all([repos.getAlbums(), repos.getMedia()]);
-      const albums = enrichAlbums(rawAlbums, rawMedia);
+      const albums = enrichGalleryAlbums(rawAlbums, rawMedia);
       const flattened = albums.flatMap((album) =>
         album.items.map((item, idx) => ({
           ...item,

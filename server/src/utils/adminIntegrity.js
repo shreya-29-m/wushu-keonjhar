@@ -1,8 +1,9 @@
 import mongoose from 'mongoose';
 import Dojo from '../models/Dojo.js';
+import GalleryAlbum from '../models/GalleryAlbum.js';
 import GalleryMedia from '../models/GalleryMedia.js';
 import Member from '../models/Member.js';
-import { normalizeAlbumIds } from './galleryHelpers.js';
+import { normalizeAlbumIds, normalizeParentAlbumId } from './galleryHelpers.js';
 
 export function isDojoCompleteForDisplay(dojo) {
   const hasCoach = Boolean(String(dojo?.headCoachId || '').trim());
@@ -80,8 +81,59 @@ export async function validateMemberHierarchy({ memberId = '', payload, store })
   }
 }
 
+export async function validateGalleryAlbumForSave({ albumId = '', payload, existing = null, store }) {
+  const hasIncomingParent = payload.parentAlbumId !== undefined;
+  const rawParent = hasIncomingParent ? payload.parentAlbumId : existing?.parentAlbumId;
+  const parentAlbumId = normalizeParentAlbumId(rawParent);
+  if (hasIncomingParent) {
+    payload.parentAlbumId = parentAlbumId;
+  }
+
+  const effectiveId = String(albumId || existing?.id || payload.id || '').trim();
+  const albums = typeof store?.list === 'function' ? await store.list() : await GalleryAlbum.find({}).lean();
+
+  if (!parentAlbumId) return;
+
+  if (effectiveId && parentAlbumId === effectiveId) {
+    const err = new Error('An album cannot be its own parent.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const parent = albums.find((a) => a.id === parentAlbumId);
+  if (!parent) {
+    const err = new Error('Selected Parent Album does not exist.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (normalizeParentAlbumId(parent.parentAlbumId)) {
+    const err = new Error('Nested sub-albums beyond 2 levels are not supported. Select a top-level Parent Album.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (effectiveId && albums.some((a) => normalizeParentAlbumId(a.parentAlbumId) === effectiveId)) {
+    const err = new Error('Cannot set a Parent Album on an album that already has sub-albums.');
+    err.statusCode = 400;
+    throw err;
+  }
+}
+
 export async function runBeforeDeleteIntegrity(collection, existing, stores = {}) {
   if (collection === 'gallery-albums') {
+    const albumList = stores['gallery-albums']
+      ? await stores['gallery-albums'].list()
+      : await GalleryAlbum.find({ parentAlbumId: existing.id }).lean();
+    const childCount = albumList.filter((a) => normalizeParentAlbumId(a.parentAlbumId) === existing.id).length;
+    if (childCount > 0) {
+      const err = new Error(
+        `Cannot delete album "${existing.albumName}" because ${childCount} sub-album(s) belong to it. Delete or reassign them first.`,
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+
     const mediaList = stores['gallery-media']
       ? await stores['gallery-media'].list()
       : await GalleryMedia.find({ $or: [{ albumIds: existing.id }, { albumId: existing.id }] }).lean();
