@@ -78,6 +78,38 @@ export default function AdminFieldInput({ field, value, onChange, disabled = fal
     );
   }
 
+  if (field.type === 'albumSelect') {
+    const parentAlbums = Array.isArray(extraOptions) ? extraOptions : [];
+    return (
+      <div className="flex flex-col gap-1">
+        <label htmlFor={id} className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+          {field.label}
+          {field.required ? ' *' : ''}
+        </label>
+        <select
+          id={id}
+          value={value ?? ''}
+          required={field.required}
+          disabled={disabled}
+          onChange={(e) => onChange(field.name, e.target.value)}
+          className={INPUT_CLASS}
+        >
+          <option value="">None (Top-level Parent Album)</option>
+          {parentAlbums.map((album) => (
+            <option key={album.id} value={album.id}>
+              {album.albumName}
+            </option>
+          ))}
+        </select>
+        {disabled && field.disabledReason && (
+          <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {field.disabledReason}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   if (field.type === 'checkbox') {
     return (
       <label

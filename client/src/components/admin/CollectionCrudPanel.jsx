@@ -12,6 +12,12 @@ import Button from '../common/Button';
 import { useToast } from '../../hooks/useToast';
 import AdminFieldInput from './AdminFieldInput';
 import {
+  albumHasSubAlbums,
+  buildAlbumMap,
+  formatAlbumListSubtitle,
+  getEligibleParentAlbums,
+} from '../../utils/galleryAlbumHierarchy';
+import {
   buildCollectionPayload,
   buildInitialFormState,
   getCollectionItemStatusLabel,
@@ -171,6 +177,10 @@ export default function CollectionCrudPanel({ collection, user }) {
     }
   }
 
+  const albumById = collection.key === 'gallery-albums' ? buildAlbumMap(items) : null;
+  const editingAlbumHasChildren =
+    collection.key === 'gallery-albums' && editingId ? albumHasSubAlbums(items, editingId) : false;
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const visibleItems = normalizedQuery
     ? items.filter(
@@ -259,7 +269,10 @@ export default function CollectionCrudPanel({ collection, user }) {
                       {item[collection.titleField] || item.id}
                     </p>
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {item[collection.subtitleField]} · {getCollectionItemStatusLabel(collection.key, item)}
+                      {collection.key === 'gallery-albums'
+                        ? formatAlbumListSubtitle(item, albumById)
+                        : item[collection.subtitleField]}{' '}
+                      · {getCollectionItemStatusLabel(collection.key, item)}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -330,20 +343,28 @@ export default function CollectionCrudPanel({ collection, user }) {
             </p>
           )}
           {collection.fields.map((field) => {
+            const isAlbumSelect = field.type === 'albumSelect';
             const extraOptions =
               field.type === 'memberSelect'
                 ? membersList
-                : field.allowCustomOption
-                  ? items.flatMap((item) => {
-                      const val = item?.[field.name];
-                      return Array.isArray(val) ? val : val ? [val] : [];
-                    })
-                  : [];
+                : isAlbumSelect
+                  ? getEligibleParentAlbums(items, editingId)
+                  : field.allowCustomOption
+                    ? items.flatMap((item) => {
+                        const val = item?.[field.name];
+                        return Array.isArray(val) ? val : val ? [val] : [];
+                      })
+                    : [];
+            const fieldConfig =
+              isAlbumSelect && editingAlbumHasChildren
+                ? { ...field, disabledReason: 'Cannot assign a parent while this album has sub-albums.' }
+                : field;
             return (
               <AdminFieldInput
                 key={field.name}
-                field={field}
+                field={fieldConfig}
                 value={formData[field.name]}
+                disabled={isAlbumSelect && editingAlbumHasChildren}
                 extraOptions={extraOptions}
                 onChange={handleFieldChange}
               />
