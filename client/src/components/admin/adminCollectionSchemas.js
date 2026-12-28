@@ -306,6 +306,7 @@ export const ADMIN_COLLECTIONS = [
     subtitleField: 'id',
     fields: [
       { name: 'albumName', label: 'Album Name', type: 'text', required: true },
+      { name: 'parentAlbumId', label: 'Parent Album (Optional)', type: 'albumSelect', required: false },
       { name: 'albumCoverPhoto', label: 'Album Cover Photo Path', type: 'text', required: true, allowUpload: true },
       { name: 'albumCoverAlt', label: 'Album Cover Alt Text', type: 'text', required: false },
     ],

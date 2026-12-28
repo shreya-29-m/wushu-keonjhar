@@ -1,5 +1,6 @@
 import Button from '../common/Button';
 import SiteImage from '../common/SiteImage';
+import { groupAlbumsByParent } from '../../utils/galleryAlbumHierarchy';
 import { getYouTubeThumbnailUrl } from '../../utils/videoUtils';
 import CloudinaryImageUpload from './CloudinaryImageUpload';
 import CloudinaryVideoUpload from './CloudinaryVideoUpload';
@@ -55,17 +56,46 @@ export default function GalleryMediaForm({
         <span className="font-label text-label-sm">
           Assign to Albums * (select one or multiple without duplicating)
         </span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded border border-light-outline-variant/60">
-          {albums.map((album) => (
-            <label key={album.id} className="flex items-center gap-2 font-body text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={draft.albumIds.includes(album.id)}
-                onChange={() => onToggleAlbum(album.id)}
-              />
-              <span>{album.albumName}</span>
-            </label>
-          ))}
+        <div className="space-y-1.5 p-2 rounded border border-light-outline-variant/60">
+          {(() => {
+            const { groups, orphans } = groupAlbumsByParent(albums);
+            return (
+              <>
+                {groups.map(({ parent, subAlbums }) => (
+                  <div key={parent.id} className="space-y-1">
+                    <label className="flex items-center gap-2 font-body text-xs font-medium cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={draft.albumIds.includes(parent.id)}
+                        onChange={() => onToggleAlbum(parent.id)}
+                      />
+                      <span>{parent.albumName}</span>
+                    </label>
+                    {subAlbums.map((sub) => (
+                      <label key={sub.id} className="flex items-center gap-2 pl-5 font-body text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={draft.albumIds.includes(sub.id)}
+                          onChange={() => onToggleAlbum(sub.id)}
+                        />
+                        <span>└ {sub.albumName}</span>
+                      </label>
+                    ))}
+                  </div>
+                ))}
+                {orphans.map((album) => (
+                  <label key={album.id} className="flex items-center gap-2 font-body text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={draft.albumIds.includes(album.id)}
+                      onChange={() => onToggleAlbum(album.id)}
+                    />
+                    <span>{album.albumName}</span>
+                  </label>
+                ))}
+              </>
+            );
+          })()}
         </div>
       </div>
 

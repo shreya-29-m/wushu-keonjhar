@@ -11,14 +11,14 @@ import {
 import Button from '../common/Button';
 import SiteImage from '../common/SiteImage';
 import { useToast } from '../../hooks/useToast';
+import {
+  buildAlbumMap,
+  flattenAlbumsForFilter,
+  formatAlbumHierarchyLabel,
+  normalizeItemAlbumIds,
+} from '../../utils/galleryAlbumHierarchy';
 import GalleryMediaForm from './GalleryMediaForm';
 import { hasPermission } from './adminSchemas';
-
-function normalizeItemAlbumIds(item) {
-  const list = Array.isArray(item?.albumIds) ? item.albumIds.filter(Boolean) : [];
-  if (list.length === 0 && item?.albumId) return [item.albumId];
-  return list;
-}
 
 function emptyDraft(defaultType = 'photo') {
   return {
@@ -78,11 +78,8 @@ export default function GalleryMediaPanel({ user }) {
     }
   }, [draft, user?.id, mediaDraftScope, editingId]);
 
-  const albumNameMap = useMemo(() => {
-    const map = new Map();
-    for (const album of albums) map.set(album.id, album.albumName);
-    return map;
-  }, [albums]);
+  const albumById = useMemo(() => buildAlbumMap(albums), [albums]);
+  const albumFilterOptions = useMemo(() => flattenAlbumsForFilter(albums), [albums]);
 
   const loadAll = useCallback(async () => {
     setError('');
@@ -252,9 +249,9 @@ export default function GalleryMediaPanel({ user }) {
             className="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-3 py-1.5 font-body text-body-sm"
           >
             <option value="all">All Albums</option>
-            {albums.map((album) => (
-              <option key={album.id} value={album.id}>
-                {album.albumName}
+            {albumFilterOptions.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -282,7 +279,7 @@ export default function GalleryMediaPanel({ user }) {
             {visibleItems.map((item) => {
               const permPrefix = item.mediaType === 'video' ? 'videos' : 'photos';
               const albumLabels = normalizeItemAlbumIds(item)
-                .map((id) => albumNameMap.get(id) || id)
+                .map((id) => formatAlbumHierarchyLabel(id, albumById))
                 .join(', ');
               return (
                 <li
