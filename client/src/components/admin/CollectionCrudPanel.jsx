@@ -106,6 +106,12 @@ export default function CollectionCrudPanel({ collection, user }) {
     setStatus('');
   }
 
+  function handleResetToCreate() {
+    setEditingId(null);
+    setRestoredDraft(false);
+    setFormData(buildInitialFormState(collection.fields));
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
@@ -187,16 +193,7 @@ export default function CollectionCrudPanel({ collection, user }) {
               {collection.label} ({visibleItems.length})
             </h2>
             {editingId && canCreate && (
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => {
-                  setEditingId(null);
-                  setRestoredDraft(false);
-                  setFormData(buildInitialFormState(collection.fields));
-                }}
-                className="px-3 py-1 text-label-sm"
-              >
+              <Button type="button" variant="primary" onClick={handleResetToCreate} className="px-3 py-1 text-label-sm">
                 + Create New
               </Button>
             )}
@@ -324,25 +321,9 @@ export default function CollectionCrudPanel({ collection, user }) {
           onSubmit={handleSubmit}
           className="lg:col-span-2 p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low space-y-gutter-sm self-start"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-              {editingId ? `Edit ${collection.label}` : `Create ${collection.label}`}
-            </h3>
-            {editingId && canCreate && (
-              <Button
-                type="button"
-                variant="surface"
-                onClick={() => {
-                  setEditingId(null);
-                  setRestoredDraft(false);
-                  setFormData(buildInitialFormState(collection.fields));
-                }}
-                className="px-2.5 py-1 text-label-sm"
-              >
-                + Create New
-              </Button>
-            )}
-          </div>
+          <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            {editingId ? `Edit ${collection.label}` : `Create ${collection.label}`}
+          </h3>
           {collection.key === 'dojos' && editingId && items.find((i) => i.id === editingId)?.internalCoachNote && (
             <p className="p-2 rounded bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Internal note: {items.find((i) => i.id === editingId)?.internalCoachNote}
@@ -373,15 +354,7 @@ export default function CollectionCrudPanel({ collection, user }) {
               {editingId ? 'Save Changes' : 'Create Entry'}
             </Button>
             {editingId && (
-              <Button
-                type="button"
-                variant="surface"
-                onClick={() => {
-                  setEditingId(null);
-                  setFormData(buildInitialFormState(collection.fields));
-                }}
-                className="px-3 py-2 text-label-md"
-              >
+              <Button type="button" variant="surface" onClick={handleResetToCreate} className="px-3 py-2 text-label-md">
                 Cancel
               </Button>
             )}
