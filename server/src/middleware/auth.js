@@ -228,15 +228,18 @@ export function createRequireAuth({ findUserById = (id) => AdminUser.findOne({ i
   };
 }
 
+export function hasPermission(user, permissionCode) {
+  if (!user) return false;
+  if (user.role === 'platform_admin') return true;
+  return Array.isArray(user.permissions) && user.permissions.includes(permissionCode);
+}
+
 export function requirePermission(permissionCode) {
   return function permissionGuard(req, res, next) {
     if (!req.user) {
       return res.status(401).json({ error: 'Authentication required.' });
     }
-    if (req.user.role === 'platform_admin') {
-      return next();
-    }
-    if (Array.isArray(req.user.permissions) && req.user.permissions.includes(permissionCode)) {
+    if (hasPermission(req.user, permissionCode)) {
       return next();
     }
     return res.status(403).json({ error: `Permission denied: requires ${permissionCode}.` });

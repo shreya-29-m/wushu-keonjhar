@@ -5,13 +5,9 @@ export function createAdminAuditRouter({ requireAuth, auditLogger } = {}) {
   const router = Router();
   router.use(requireAuth);
 
-  router.get('/audit-logs', requirePermission('audit.view'), async (req, res, next) => {
-    try {
-      const result = await auditLogger.list(req.query || {});
-      return res.json(result);
-    } catch (err) {
-      return next(err);
-    }
+  router.get('/audit-logs', requirePermission('audit.view'), async (req, res) => {
+    const result = await auditLogger.list(req.query || {});
+    return res.json(result);
   });
 
   router.all('/audit-logs', (_req, res) =>

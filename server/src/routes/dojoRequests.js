@@ -48,28 +48,21 @@ export function createDojoRequestsRouter({
 } = {}) {
   const router = Router();
 
-  router.post('/', rateLimiter, async (req, res, next) => {
-    try {
-      const normalized = normalizeDojoRequestPayload(req.body);
-      const validationError = validateEnquiryFields(normalized);
-      if (validationError) {
-        return res.status(400).json({ error: validationError });
-      }
-
-      const saved = await createRequest(normalized);
-      return res.status(201).json({
-        submitted: true,
-        id: saved.id,
-        status: saved.status || 'pending',
-        submittedAt: saved.submittedAt || new Date().toISOString(),
-        message: 'Thank you! Your dojo enquiry has been submitted for KDWA admin review.',
-      });
-    } catch (err) {
-      if (err?.name === 'ValidationError') {
-        return res.status(400).json({ error: err.message });
-      }
-      return next(err);
+  router.post('/', rateLimiter, async (req, res) => {
+    const normalized = normalizeDojoRequestPayload(req.body);
+    const validationError = validateEnquiryFields(normalized);
+    if (validationError) {
+      return res.status(400).json({ error: validationError });
     }
+
+    const saved = await createRequest(normalized);
+    return res.status(201).json({
+      submitted: true,
+      id: saved.id,
+      status: saved.status || 'pending',
+      submittedAt: saved.submittedAt || new Date().toISOString(),
+      message: 'Thank you! Your dojo enquiry has been submitted for KDWA admin review.',
+    });
   });
 
   return router;
