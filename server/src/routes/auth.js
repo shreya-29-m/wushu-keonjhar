@@ -31,6 +31,8 @@ export function createAuthRouter({
   findUserById = (id) => AdminUser.findOne({ id }).lean(),
   updatePasswordHash,
   updateUserFields,
+  incrementResetAttempt,
+  consumeResetPassword,
   sendEmail = null,
   auditLogger = null,
   loginRateLimiter,
@@ -67,6 +69,19 @@ export function createAuthRouter({
   const applyUserPatch = hasCustomUpdateFields
     ? updateUserFields
     : (id, patch) => AdminUser.updateOne({ id }, { $set: patch });
+  const testUserLocks = hasCustomUpdateFields ? new Map() : null;
+
+  function withTestUserLock(userId, fn) {
+    const prev = testUserLocks.get(userId) || Promise.resolve();
+    const next = prev.then(fn, fn);
+    testUserLocks.set(
+      userId,
+      next.finally(() => {
+        if (testUserLocks.get(userId) === next) testUserLocks.delete(userId);
+      }),
+    );
+    return next;
+  }
 
   async function isReusedPassword(newPassword, passwordHash) {
     if (!passwordHash || !newPassword) return false;
@@ -406,6 +421,93 @@ export function createAuthRouter({
     }
   });
 
+  async function runAtomicResetAttempt(userId) {
+    if (typeof incrementResetAttempt === 'function') {
+      return incrementResetAttempt(userId);
+    }
+    if (!hasCustomUpdateFields) {
+      const updated = await AdminUser.findOneAndUpdate(
+        {
+          id: userId,
+          passwordResetCodeHash: { $ne: '' },
+          passwordResetAttempts: { $lt: MAX_RESET_CODE_ATTEMPTS },
+        },
+        { $inc: { passwordResetAttempts: 1 } },
+        { returnDocument: 'after' },
+      ).lean();
+      if (!updated || Number(updated.passwordResetAttempts || 0) >= MAX_RESET_CODE_ATTEMPTS) {
+        await AdminUser.updateOne(
+          { id: userId, passwordResetAttempts: { $gte: MAX_RESET_CODE_ATTEMPTS } },
+          { $set: { passwordResetCodeHash: '', passwordResetExpiresAt: null, passwordResetAttempts: 0 } },
+        );
+      }
+      return updated;
+    }
+    return withTestUserLock(userId, async () => {
+      const latest = await findUserById(userId);
+      const currentAttempts = Number(latest?.passwordResetAttempts || 0);
+      if (!latest || !latest.passwordResetCodeHash || currentAttempts >= MAX_RESET_CODE_ATTEMPTS) {
+        await applyUserPatch(userId, {
+          passwordResetCodeHash: '',
+          passwordResetExpiresAt: null,
+          passwordResetAttempts: 0,
+        });
+        return null;
+      }
+      const nextAttempts = currentAttempts + 1;
+      const patch =
+        nextAttempts >= MAX_RESET_CODE_ATTEMPTS
+          ? { passwordResetCodeHash: '', passwordResetExpiresAt: null, passwordResetAttempts: 0 }
+          : { passwordResetAttempts: nextAttempts };
+      await applyUserPatch(userId, patch);
+      return { ...latest, passwordResetAttempts: nextAttempts };
+    });
+  }
+
+  async function runAtomicConsumeResetPassword(user, expectedCodeHash, nextHash) {
+    if (typeof consumeResetPassword === 'function') {
+      return consumeResetPassword({ user, expectedCodeHash, nextHash });
+    }
+    if (!hasCustomUpdateFields) {
+      return AdminUser.findOneAndUpdate(
+        {
+          id: user.id,
+          isActive: { $ne: false },
+          passwordResetCodeHash: expectedCodeHash,
+          passwordResetExpiresAt: { $gt: new Date() },
+          passwordResetAttempts: { $lt: MAX_RESET_CODE_ATTEMPTS },
+        },
+        {
+          $set: {
+            passwordHash: nextHash,
+            mustChangePassword: false,
+            passwordResetCodeHash: '',
+            passwordResetExpiresAt: null,
+            passwordResetAttempts: 0,
+          },
+          $inc: { tokenVersion: 1 },
+        },
+        { returnDocument: 'after' },
+      ).lean();
+    }
+    return withTestUserLock(user.id, async () => {
+      const latest = await findUserById(user.id);
+      if (
+        !latest ||
+        latest.isActive === false ||
+        !latest.passwordResetCodeHash ||
+        latest.passwordResetCodeHash !== expectedCodeHash ||
+        !latest.passwordResetExpiresAt ||
+        Date.now() > new Date(latest.passwordResetExpiresAt).getTime() ||
+        Number(latest.passwordResetAttempts || 0) >= MAX_RESET_CODE_ATTEMPTS
+      ) {
+        return null;
+      }
+      await savePassword(latest.id, nextHash, { currentTokenVersion: latest.tokenVersion, invalidateSessions: true });
+      return { ...latest, passwordResetCodeHash: '' };
+    });
+  }
+
   async function validateResetCode(user, code) {
     if (!user || user.isActive === false || !user.passwordResetCodeHash) {
       return { ok: false, error: 'Invalid or expired verification code.' };
@@ -428,13 +530,10 @@ export function createAuthRouter({
       return { ok: false, error: 'Too many invalid attempts. Please request a new verification code.' };
     }
     if (!timingSafeMatch(hashVerificationCode(code), user.passwordResetCodeHash)) {
-      const nextAttempts = attempts + 1;
-      await applyUserPatch(
-        user.id,
-        nextAttempts >= MAX_RESET_CODE_ATTEMPTS
-          ? { passwordResetCodeHash: '', passwordResetExpiresAt: null, passwordResetAttempts: 0 }
-          : { passwordResetAttempts: nextAttempts },
-      );
+      const updated = await runAtomicResetAttempt(user.id);
+      if (!updated || Number(updated.passwordResetAttempts || 0) >= MAX_RESET_CODE_ATTEMPTS) {
+        return { ok: false, error: 'Too many invalid attempts. Please request a new verification code.' };
+      }
       return { ok: false, error: 'Invalid verification code.' };
     }
     return { ok: true };
@@ -508,7 +607,18 @@ export function createAuthRouter({
       }
 
       const nextHash = await bcrypt.hash(newPassword, 10);
-      await savePassword(user.id, nextHash, { currentTokenVersion: user.tokenVersion, invalidateSessions: true });
+      const consumed = await runAtomicConsumeResetPassword(user, user.passwordResetCodeHash, nextHash);
+      if (!consumed) {
+        await auditLogger?.record({
+          actor: { id: user.id, name: user.name, email: user.email, role: user.role },
+          action: 'auth.password.reset_complete',
+          targetType: 'user',
+          targetId: user.id,
+          details: { reason: 'invalid_or_expired_code' },
+          status: 'failure',
+        });
+        return res.status(400).json({ error: 'Invalid or expired verification code.' });
+      }
       await auditLogger?.record({
         actor: { id: user.id, name: user.name, email: user.email, role: user.role },
         action: 'auth.password.reset_complete',
