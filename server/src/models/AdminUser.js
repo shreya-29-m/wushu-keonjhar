@@ -29,6 +29,7 @@ const adminUserSchema = new mongoose.Schema(
     pendingEmail: { type: String, default: '', trim: true, lowercase: true },
     emailChangeCodeHash: { type: String, default: '' },
     emailChangeExpiresAt: { type: Date, default: null },
+    emailChangeAttempts: { type: Number, default: 0 },
     passwordResetCodeHash: { type: String, default: '' },
     passwordResetExpiresAt: { type: Date, default: null },
     passwordResetAttempts: { type: Number, default: 0 },

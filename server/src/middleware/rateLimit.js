@@ -30,16 +30,19 @@ export function createFailedAttemptTracker({
   windowMs = 15 * 60 * 1000,
   max = 10,
   message = 'Too many login attempts. Please wait 15 minutes.',
+  keyFn = (req) => req.ip || req.socket?.remoteAddress || 'unknown',
 } = {}) {
   const failures = new Map();
 
   function getKey(req) {
-    return req.ip || req.socket?.remoteAddress || 'unknown';
+    const key = keyFn(req);
+    return key ? String(key) : '';
   }
 
   return {
     middleware(req, res, next) {
       const key = getKey(req);
+      if (!key) return next();
       const now = Date.now();
       const rec = failures.get(key);
       if (rec && now <= rec.resetAt && rec.count >= max) {
@@ -52,6 +55,7 @@ export function createFailedAttemptTracker({
     },
     recordFailure(req) {
       const key = getKey(req);
+      if (!key) return;
       const now = Date.now();
       const rec = failures.get(key);
       if (!rec || now > rec.resetAt) {
@@ -61,7 +65,8 @@ export function createFailedAttemptTracker({
       rec.count += 1;
     },
     reset(req) {
-      failures.delete(getKey(req));
+      const key = getKey(req);
+      if (key) failures.delete(key);
     },
   };
 }
