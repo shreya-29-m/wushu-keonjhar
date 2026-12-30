@@ -1,5 +1,6 @@
 import { GALLERY_ALBUMS, VIDEO_HIGHLIGHTS } from '../data/galleryData';
 import { fetchWithFallback } from '../lib/api';
+import { fetchPublicHome } from './siteConfigService';
 
 function normalizeItemAlbumIds(item, fallbackAlbumId = '') {
   const ids = [];
@@ -183,7 +184,7 @@ function normalizeVideoHighlight(vid) {
 
 export async function getVideoHighlights(options = {}) {
   const localHighlights = VIDEO_HIGHLIGHTS.filter((v) => v.alsoShowInHomeVideoHighlights);
-  const payload = await fetchWithFallback('/public/home', () => ({ videoHighlights: localHighlights }), options);
+  const payload = await fetchPublicHome(() => ({ videoHighlights: localHighlights }), options);
   const items = payload?.videoHighlights || localHighlights;
   return items.map(normalizeVideoHighlight);
 }

@@ -1,6 +1,7 @@
 import { FAQS } from '../data/faqsAndContactData';
 import { fetchWithFallback } from '../lib/api';
 import { collectOrderedUnique } from '../utils/filterUtils';
+import { fetchPublicHome } from './siteConfigService';
 
 const PREFERRED_FAQ_TOPICS = ['Admissions', 'Training & Gear', 'Competitions', 'Safety & Rules'];
 
@@ -9,10 +10,13 @@ export async function getFaqTopics(options = {}) {
   return ['All Topics', ...collectOrderedUnique(faqs, (item) => item?.topic, PREFERRED_FAQ_TOPICS)];
 }
 
-export async function getHomeFaqs(limit = 7) {
-  const payload = await fetchWithFallback('/public/home', () => ({
-    faqsPreview: FAQS.filter((f) => f.showOnHomePage).slice(0, limit),
-  }));
+export async function getHomeFaqs(limit = 7, options = {}) {
+  const payload = await fetchPublicHome(
+    () => ({
+      faqsPreview: FAQS.filter((f) => f.showOnHomePage).slice(0, limit),
+    }),
+    options,
+  );
   return (payload?.faqsPreview || FAQS).slice(0, limit);
 }
 

@@ -2,6 +2,7 @@ import { DOJO_ALL_OVERVIEW, DOJOS } from '../data/dojosData';
 import { GALLERY_ALBUMS } from '../data/galleryData';
 import { MEMBERS } from '../data/membersData';
 import { fetchWithFallback } from '../lib/api';
+import { fetchPublicHome } from './siteConfigService';
 
 function resolveFallbackDojos(onlyDojosPage = false) {
   const memberById = new Map(MEMBERS.map((m) => [m.id, m]));
@@ -63,27 +64,9 @@ export function selectTopLevelPreviewAlbums(albums = GALLERY_ALBUMS) {
   return albums.filter((a) => a && !a.parentAlbumId && a.isVisible !== false).slice(0, 2);
 }
 
-export async function getGalleryPreviewCards() {
+export async function getGalleryPreviewCards(options = {}) {
   const fallbackAlbums = selectTopLevelPreviewAlbums(GALLERY_ALBUMS);
-  const home = await fetchWithFallback('/public/home', () => ({ galleryPreviewAlbums: fallbackAlbums }));
+  const home = await fetchPublicHome(() => ({ galleryPreviewAlbums: fallbackAlbums }), options);
   const albums = Array.isArray(home?.galleryPreviewAlbums) ? home.galleryPreviewAlbums : fallbackAlbums;
   return albums.map(albumToPreviewCard);
-}
-
-export async function getDojosAndGalleryPreview() {
-  const [dojos, galleryCards] = await Promise.all([getDojos(), getGalleryPreviewCards()]);
-  const dojoPreviewCards = dojos.map((dojo) => ({
-    id: `preview-${dojo.id}`,
-    key: dojo.key,
-    tag: `Dojo · ${dojo.townArea}`,
-    title: dojo.dojoName,
-    meta: dojo.summarySchedule,
-    image: dojo.dojoPhoto,
-    alt: dojo.dojoAlt || dojo.dojoName,
-    isSecondaryTag: false,
-    href: `/dojos?dojo=${encodeURIComponent(dojo.id)}`,
-    objectTop: false,
-  }));
-
-  return [...dojoPreviewCards.slice(0, 2), ...galleryCards, ...dojoPreviewCards.slice(2)];
 }

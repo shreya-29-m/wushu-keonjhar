@@ -11,12 +11,8 @@ import { getMembers } from '../../services/memberService';
 import Button from '../common/Button';
 import { useToast } from '../../hooks/useToast';
 import AdminFieldInput from './AdminFieldInput';
-import {
-  albumHasSubAlbums,
-  buildAlbumMap,
-  formatAlbumListSubtitle,
-  getEligibleParentAlbums,
-} from '../../utils/galleryAlbumHierarchy';
+import { albumHasSubAlbums, buildAlbumMap, formatAlbumListSubtitle } from '../../utils/galleryAlbumHierarchy';
+import { filterCollectionItems, getCollectionFieldConfig, getCollectionFieldExtras } from './collectionCrudHelpers';
 import {
   buildCollectionPayload,
   buildInitialFormState,
@@ -181,18 +177,7 @@ export default function CollectionCrudPanel({ collection, user, fieldLimits = {}
   const editingAlbumHasChildren =
     collection.key === 'gallery-albums' && editingId ? albumHasSubAlbums(items, editingId) : false;
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const visibleItems = normalizedQuery
-    ? items.filter(
-        (item) =>
-          String(item[collection.titleField] || '')
-            .toLowerCase()
-            .includes(normalizedQuery) ||
-          String(item[collection.subtitleField] || '')
-            .toLowerCase()
-            .includes(normalizedQuery),
-      )
-    : items;
+  const visibleItems = filterCollectionItems(items, collection, searchQuery);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-gutter-lg">
@@ -344,21 +329,8 @@ export default function CollectionCrudPanel({ collection, user, fieldLimits = {}
           )}
           {collection.fields.map((field) => {
             const isAlbumSelect = field.type === 'albumSelect';
-            const extraOptions =
-              field.type === 'memberSelect'
-                ? membersList
-                : isAlbumSelect
-                  ? getEligibleParentAlbums(items, editingId)
-                  : field.allowCustomOption
-                    ? items.flatMap((item) => {
-                        const val = item?.[field.name];
-                        return Array.isArray(val) ? val : val ? [val] : [];
-                      })
-                    : [];
-            const fieldConfig =
-              isAlbumSelect && editingAlbumHasChildren
-                ? { ...field, disabledReason: 'Cannot assign a parent while this album has sub-albums.' }
-                : field;
+            const extraOptions = getCollectionFieldExtras(field, items, membersList, editingId);
+            const fieldConfig = getCollectionFieldConfig(field, editingAlbumHasChildren);
             return (
               <AdminFieldInput
                 key={field.name}

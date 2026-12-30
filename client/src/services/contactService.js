@@ -1,11 +1,12 @@
 import { INQUIRY_TOPICS } from '../data/faqsAndContactData';
-import { apiRequest, fetchWithFallback, isApiConfigured } from '../lib/api';
+import { apiRequest, isApiConfigured } from '../lib/api';
+import { fetchPublicHome } from './siteConfigService';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_EMAIL_LENGTH = 120;
 
-export async function getInquiryTopics() {
-  const home = await fetchWithFallback('/public/home', () => null);
+export async function getInquiryTopics(options = {}) {
+  const home = await fetchPublicHome(() => null, options);
   return home?.siteConfig?.inquiryTopics || INQUIRY_TOPICS;
 }
 

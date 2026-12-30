@@ -8,25 +8,29 @@ client/src/main.jsx
      -> Lazy:  NewsPage, EventsPage, DojosPage, GalleryPage,
                AchievementsPage, MembersPage, FaqsPage, ContactPage,
                admin/AdminLoginPage, admin/AdminDashboardPage, NotFoundPage
-     -> components/common/*, components/cards/* & components/admin/*
-     -> hooks/useAsyncData.js, useCarousel.js & usePublicResource.js
-     -> services/*.js -> lib/api.js (VITE_API_URL) with fallback to data/*.js
+     -> components/common/*, components/cards/*, components/gallery/*
+     -> components/admin/* (CollectionCrudPanel + collectionCrudHelpers, UsersPanel + UserForm,
+                            RolesPanel + RoleForm, GalleryMediaPanel + GalleryMediaForm + GalleryVideoSection)
+     -> hooks/useAsyncData.js, useAdminPermissions.js, useCarousel.js, useFormDraft.js, usePublicResource.js
+     -> services/*.js -> siteConfigService.fetchPublicHome() (shared GET /api/public/home deduplication)
+                      -> lib/api.js (VITE_API_URL + AbortController timeouts) with offline data/*.js fallback
 
 server/src/index.js
-  -> dotenv + connectDB(process.env.MONGODB_URI) -> app.listen(PORT)
+  -> dotenv + getEnvConfig() + validateStartupEnv() -> connectDB(envConfig.mongoUri) -> app.listen(envConfig.port)
 server/src/app.js
-  -> cors({ origin: process.env.CLIENT_URL })
-  -> express.json({ limit: '100kb' })
+  -> resolveTrustProxy(envConfig.trustProxy) + cors({ origin: envConfig.clientUrl })
+  -> express.json({ limit: '100kb' }) (with 7mb photo upload / 100mb raw video upload overrides)
   -> routes/health.js (GET /api/health)
   -> routes/public.js -> services/publicDataService.js (GET /api/public/*)
-  -> routes/contact.js + middleware/rateLimit.js (POST /api/contact)
-  -> routes/auth.js + middleware/auth.js (POST /api/auth/login, /change-password, GET /me)
-  -> routes/adminSiteConfig.js, adminContent.js, adminMessages.js (/api/admin/*)
-  -> middleware/errorHandler.js (notFound, errorHandler)
+  -> routes/contact.js + routes/dojoRequests.js + middleware/rateLimit.js
+  -> routes/auth.js + routes/authRecovery.js + utils/authSecurityHelpers.js (/api/auth/*)
+  -> routes/adminSiteConfig.js, adminContent.js, adminGalleryMedia.js, adminMessages.js,
+            adminDojoRequests.js, adminUsersRoles.js, adminRoles.js, adminAudit.js (/api/admin/*)
+  -> utils/permissionCatalog.js, utils/fieldLimits.js, middleware/errorHandler.js
 server/src/models/* & server/src/seed/*
-  -> 13 Mongoose schemas + idempotent baseline seed script (npm run seed)
-server/tests/*.test.js
-  -> 25 tests validating models and routes without requiring a live MongoDB connection
+  -> 16 Mongoose schemas + idempotent baseline seed & SiteConfig/Gallery migrations
+server/tests/*.test.js & server/tests/integration/*.test.js
+  -> Unit tests with shared helpers (server/tests/helpers/*) + real mongodb-memory-server integration suite
 ```
 
-The client reads public data from `/api/public/*` and posts inquiries to `POST /api/contact` when `VITE_API_URL` is configured, automatically falling back to static `data/` modules (and explicit Contact demo mode) when running without a backend server. Admin auth tokens use `kdwa-admin-token` and theme preference uses `kdwa-theme`.
+All API routes and required permission strings are cataloged in [M12-API-PERMISSIONS.md](../implementation/M12-API-PERMISSIONS.md). Admin auth tokens use `kdwa-admin-token` and theme preference uses `kdwa-theme`.

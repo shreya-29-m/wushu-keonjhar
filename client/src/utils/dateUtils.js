@@ -30,7 +30,7 @@ export function formatIsoDate(isoDate) {
   return `${p.dayPadded} ${MONTHS_SHORT[p.month - 1]} ${p.year}`;
 }
 
-export function formatIsoDayMonth(isoDate) {
+function formatIsoDayMonth(isoDate) {
   const p = parseIsoParts(isoDate);
   if (!p) return isoDate || '';
   return `${p.dayPadded} ${MONTHS_SHORT[p.month - 1]}`;

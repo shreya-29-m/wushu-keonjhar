@@ -2,6 +2,7 @@ import { NEWS_ITEMS } from '../data/newsData';
 import { fetchWithFallback } from '../lib/api';
 import { getMonthKey, getMonthLabel } from '../utils/dateUtils';
 import { collectOrderedUnique } from '../utils/filterUtils';
+import { fetchPublicHome } from './siteConfigService';
 
 const PREFERRED_NEWS_CATEGORIES = ['Facility', 'Training', 'Selection', 'Admissions', 'Championship', 'General'];
 
@@ -29,8 +30,7 @@ export async function getNewsFilters(options = {}) {
 
 export async function getLatestNews(limit = null, options = {}) {
   const fallbackLimit = limit ?? 4;
-  return fetchWithFallback(
-    '/public/home',
+  return fetchPublicHome(
     () =>
       [...NEWS_ITEMS]
         .filter((item) => item.whereToShow !== 'Live Update Only')

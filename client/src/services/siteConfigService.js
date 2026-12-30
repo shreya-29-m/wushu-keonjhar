@@ -18,7 +18,7 @@ import {
   NAV_LINKS,
 } from '../data/navigationData';
 import { ANNOUNCEMENTS, BRANDING, CONTACT_SECTION_CONFIG, FOOTER_DATA } from '../data/siteConfigData';
-import { fetchWithFallback } from '../lib/api';
+import { fetchWithFallback, isApiConfigured } from '../lib/api';
 
 let inFlightHomePromise = null;
 
@@ -40,6 +40,13 @@ async function loadHomeOrNull(options = {}) {
     inFlightHomePromise = requestPromise;
   }
   return inFlightHomePromise;
+}
+
+export async function fetchPublicHome(fallbackLoader, options = {}) {
+  if (!isApiConfigured(options.baseUrl)) {
+    return fallbackLoader();
+  }
+  return loadHomeOrNull(options);
 }
 
 function buildQuickLinks(primaryLinks = [], moreLinks = []) {
