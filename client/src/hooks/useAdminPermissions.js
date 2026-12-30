@@ -12,6 +12,7 @@ function normalizeCatalog(data) {
     grantablePermissions: Array.isArray(data?.grantablePermissions) ? data.grantablePermissions : [],
     categories: Array.isArray(data?.categories) ? data.categories : [],
     hierarchy: data?.hierarchy || DEFAULT_HIERARCHY,
+    fieldLimits: data?.fieldLimits && typeof data.fieldLimits === 'object' ? data.fieldLimits : {},
   };
 }
 

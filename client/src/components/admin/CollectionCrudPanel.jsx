@@ -25,7 +25,7 @@ import {
   readCollectionFormValues,
 } from './adminSchemas';
 
-export default function CollectionCrudPanel({ collection, user }) {
+export default function CollectionCrudPanel({ collection, user, fieldLimits = {} }) {
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -366,6 +366,8 @@ export default function CollectionCrudPanel({ collection, user }) {
                 value={formData[field.name]}
                 disabled={isAlbumSelect && editingAlbumHasChildren}
                 extraOptions={extraOptions}
+                fieldLimits={fieldLimits}
+                limitScope={collection.key}
                 onChange={handleFieldChange}
               />
             );

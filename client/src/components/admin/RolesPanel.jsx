@@ -227,6 +227,7 @@ export default function RolesPanel({ user, defaultShowForm = false, permissionsC
             <input
               type="text"
               required
+              maxLength={permState.fieldLimits?.roles?.name}
               disabled={Boolean(editingRole?.isSystem)}
               placeholder="e.g. News Editor, Gallery Manager"
               value={form.name}
@@ -243,6 +244,7 @@ export default function RolesPanel({ user, defaultShowForm = false, permissionsC
             <span className="font-label text-label-sm">Description (Optional)</span>
             <input
               type="text"
+              maxLength={permState.fieldLimits?.roles?.description}
               placeholder="Describe the purpose and scope of this role"
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}

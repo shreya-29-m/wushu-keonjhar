@@ -1,18 +1,21 @@
 import mongoose from 'mongoose';
+import { CMS_FIELD_LIMITS } from '../utils/fieldLimits.js';
+
+const LIMITS = CMS_FIELD_LIMITS.users;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const adminUserSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, trim: true },
-    name: { type: String, required: true, trim: true, maxlength: 100 },
+    name: { type: String, required: true, trim: true, maxlength: LIMITS.name },
     email: {
       type: String,
       required: true,
       unique: true,
       trim: true,
       lowercase: true,
-      maxlength: 120,
+      maxlength: LIMITS.email,
       match: [EMAIL_RE, 'email must be a valid email address.'],
     },
     passwordHash: { type: String, required: true },

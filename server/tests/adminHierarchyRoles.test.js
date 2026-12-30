@@ -540,6 +540,8 @@ test('Association Admin can create Content Editor & Gallery Manager while scoped
     const categorizedCodes = platformPermsBody.categories.flatMap((c) => c.items.map((i) => i.code));
     assert.equal(new Set(categorizedCodes).size, ASSIGNABLE_PERMISSION_CODES.size);
     assert.equal(platformPermsBody.hierarchy.isPlatformAdmin, true);
+    assert.equal(platformPermsBody.fieldLimits.news.headline, 160);
+    assert.equal(platformPermsBody.fieldLimits.siteConfig.aboutAssociation.purposeBody, 400);
 
     const assocPermsRes = await fetch(`${baseUrl}/api/admin/permissions`, {
       headers: { Authorization: `Bearer ${fullAssocToken}` },
@@ -547,6 +549,7 @@ test('Association Admin can create Content Editor & Gallery Manager while scoped
     assert.equal(assocPermsRes.status, 200);
     const assocPermsBody = await assocPermsRes.json();
     assert.equal(assocPermsBody.assignablePermissions.length, ASSIGNABLE_PERMISSION_CODES.size);
+    assert.equal(assocPermsBody.fieldLimits.roles.name, 80);
     assert.equal(assocPermsBody.hierarchy.isPlatformAdmin, false);
     assert.ok(assocPermsBody.grantablePermissions.includes('news.view'));
     assert.ok(!assocPermsBody.grantablePermissions.some((p) => p.startsWith('users.')));

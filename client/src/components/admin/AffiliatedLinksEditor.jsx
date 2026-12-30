@@ -1,4 +1,6 @@
+import { getFieldLimit } from '../../utils/fieldLimitHelpers';
 import Button from '../common/Button';
+import FieldLimitCounter from './FieldLimitCounter';
 
 const INPUT_CLASS =
   'w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-3 py-2 font-body text-body-sm';
@@ -12,8 +14,11 @@ function moveItem(items, index, delta) {
   return next;
 }
 
-export default function AffiliatedLinksEditor({ field, value, onChange, disabled = false }) {
+export default function AffiliatedLinksEditor({ field, value, onChange, disabled = false, fieldLimits = {} }) {
   const links = Array.isArray(value) ? value : [];
+  const nameMax = getFieldLimit(fieldLimits, 'affiliatedOrg', 'name').maxLength;
+  const roleMax = getFieldLimit(fieldLimits, 'affiliatedOrg', 'role').maxLength;
+  const urlMax = getFieldLimit(fieldLimits, 'affiliatedOrg', 'url').maxLength;
 
   function updateLink(index, patch) {
     onChange(
@@ -102,12 +107,13 @@ export default function AffiliatedLinksEditor({ field, value, onChange, disabled
                     id={`aff-${index}-name`}
                     type="text"
                     required
-                    maxLength={140}
+                    maxLength={nameMax}
                     disabled={disabled}
                     value={org.name || ''}
                     onChange={(e) => updateLink(index, { name: e.target.value })}
                     className={INPUT_CLASS}
                   />
+                  <FieldLimitCounter value={org.name} maxLength={nameMax} />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor={`aff-${index}-role`} className="font-label text-xs">
@@ -116,12 +122,13 @@ export default function AffiliatedLinksEditor({ field, value, onChange, disabled
                   <input
                     id={`aff-${index}-role`}
                     type="text"
-                    maxLength={180}
+                    maxLength={roleMax}
                     disabled={disabled}
                     value={org.role || ''}
                     onChange={(e) => updateLink(index, { role: e.target.value })}
                     className={INPUT_CLASS}
                   />
+                  <FieldLimitCounter value={org.role} maxLength={roleMax} />
                 </div>
               </div>
 
@@ -133,13 +140,14 @@ export default function AffiliatedLinksEditor({ field, value, onChange, disabled
                   id={`aff-${index}-url`}
                   type="url"
                   required
-                  maxLength={400}
+                  maxLength={urlMax}
                   disabled={disabled}
                   value={org.url || ''}
                   onChange={(e) => updateLink(index, { url: e.target.value })}
                   placeholder="https://example.org/"
                   className={INPUT_CLASS}
                 />
+                <FieldLimitCounter value={org.url} maxLength={urlMax} />
               </div>
             </div>
           ))}

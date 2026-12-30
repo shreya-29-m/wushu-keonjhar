@@ -1,5 +1,8 @@
 import mongoose from 'mongoose';
+import { CMS_FIELD_LIMITS } from '../utils/fieldLimits.js';
 import { isValidOptionalTime } from './validators.js';
+
+const LIMITS = CMS_FIELD_LIMITS.dojos;
 
 const { Schema } = mongoose;
 
@@ -7,16 +10,16 @@ const dojoSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, trim: true },
     key: { type: String, required: true, unique: true, trim: true },
-    dojoName: { type: String, required: true, trim: true, maxlength: 120 },
-    fullName: { type: String, required: true, trim: true, maxlength: 160 },
+    dojoName: { type: String, required: true, trim: true, maxlength: LIMITS.dojoName },
+    fullName: { type: String, required: true, trim: true, maxlength: LIMITS.fullName },
     townArea: {
       type: String,
       required: true,
       trim: true,
-      maxlength: 80,
+      maxlength: LIMITS.townArea,
     },
-    district: { type: String, default: '', trim: true, maxlength: 80 },
-    googleMapsLink: { type: String, default: '', trim: true, maxlength: 400 },
+    district: { type: String, default: '', trim: true, maxlength: LIMITS.district },
+    googleMapsLink: { type: String, default: '', trim: true, maxlength: LIMITS.googleMapsLink },
     headCoach: { type: Schema.Types.ObjectId, ref: 'Member', default: null },
     headCoachId: {
       type: String,
@@ -72,22 +75,22 @@ const dojoSchema = new Schema(
       },
     },
     dojoAlt: { type: String, default: '', trim: true },
-    fullAddress: { type: String, required: true, trim: true, maxlength: 300 },
-    nearbyLandmark: { type: String, default: '', trim: true, maxlength: 160 },
-    howToReach: { type: String, default: '', trim: true, maxlength: 300 },
-    contactPhone: { type: String, default: '', trim: true, maxlength: 30 },
-    contactEmail: { type: String, default: '', trim: true, maxlength: 120 },
-    assistantCoachName: { type: String, default: '', trim: true, maxlength: 100 },
-    studentCount: { type: Number, min: 0, max: 10000, default: null },
-    establishedYear: { type: Number, min: 1950, max: 2100, default: null },
+    fullAddress: { type: String, required: true, trim: true, maxlength: LIMITS.fullAddress },
+    nearbyLandmark: { type: String, default: '', trim: true, maxlength: LIMITS.nearbyLandmark },
+    howToReach: { type: String, default: '', trim: true, maxlength: LIMITS.howToReach },
+    contactPhone: { type: String, default: '', trim: true, maxlength: LIMITS.contactPhone },
+    contactEmail: { type: String, default: '', trim: true, maxlength: LIMITS.contactEmail },
+    assistantCoachName: { type: String, default: '', trim: true, maxlength: LIMITS.assistantCoachName },
+    studentCount: { type: Number, min: LIMITS.studentCount.min, max: LIMITS.studentCount.max, default: null },
+    establishedYear: { type: Number, min: LIMITS.establishedYear.min, max: LIMITS.establishedYear.max, default: null },
     trainingDays: { type: [String], default: [] },
     dojoLogo: { type: String, default: '', trim: true },
-    description: { type: String, default: '', trim: true, maxlength: 500 },
+    description: { type: String, default: '', trim: true, maxlength: LIMITS.description },
     shortMapLabel: {
       type: String,
       default: '',
       trim: true,
-      maxlength: 80,
+      maxlength: LIMITS.shortMapLabel,
       validate: {
         validator(v) {
           return this.isVisible === false || Boolean(String(v || '').trim());
@@ -95,13 +98,13 @@ const dojoSchema = new Schema(
         message: 'shortMapLabel is required when dojo is visible.',
       },
     },
-    internalCoachNote: { type: String, default: '', trim: true, maxlength: 300 },
+    internalCoachNote: { type: String, default: '', trim: true, maxlength: LIMITS.internalCoachNote },
     mapPinPos: {
       left: { type: String, default: '50%' },
       top: { type: String, default: '50%' },
     },
     pinLabel: { type: String, default: '', trim: true },
-    displayOrder: { type: Number, default: 99, min: 1 },
+    displayOrder: { type: Number, default: 99, min: LIMITS.displayOrder.min },
     showOnDojosPage: { type: Boolean, default: true },
     isVisible: { type: Boolean, default: true },
   },

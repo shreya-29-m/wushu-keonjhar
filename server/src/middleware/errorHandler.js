@@ -7,6 +7,24 @@ function resolveStatusCode(err) {
   return 500;
 }
 
+function formatValidationError(err) {
+  const entries = err?.errors && typeof err.errors === 'object' ? Object.entries(err.errors) : [];
+  if (entries.length === 0) return err?.message || 'Validation failed.';
+  const parts = entries.map(([field, detail]) => {
+    const kind = detail?.kind;
+    const max = detail?.properties?.maxlength ?? detail?.properties?.max;
+    const min = detail?.properties?.minlength ?? detail?.properties?.min;
+    if (kind === 'maxlength' && max !== undefined) return `${field}: must be at most ${max} characters.`;
+    if (kind === 'minlength' && min !== undefined) return `${field}: must be at least ${min} characters.`;
+    if (kind === 'max' && max !== undefined) return `${field}: must be at most ${max}.`;
+    if (kind === 'min' && min !== undefined) return `${field}: must be at least ${min}.`;
+    if (kind === 'required') return `${field}: is required.`;
+    const msg = String(detail?.message || 'invalid value.').replace(/^Path `[^`]+`\s*/i, '');
+    return `${field}: ${msg}`;
+  });
+  return parts.join(' ');
+}
+
 export function notFound(req, res) {
   res.status(404).json({
     error: `Route not found: ${req.method} ${req.originalUrl}`,
@@ -38,7 +56,7 @@ export function errorHandler(err, req, res, next) {
 
   if (err?.name === 'ValidationError') {
     return res.status(400).json({
-      error: err.message || 'Validation failed.',
+      error: formatValidationError(err),
     });
   }
 

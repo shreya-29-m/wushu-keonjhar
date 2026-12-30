@@ -48,7 +48,7 @@ function emptyDraft(defaultType = 'photo') {
   };
 }
 
-export default function GalleryMediaPanel({ user }) {
+export default function GalleryMediaPanel({ user, fieldLimits = {} }) {
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [albums, setAlbums] = useState([]);
@@ -379,6 +379,7 @@ export default function GalleryMediaPanel({ user }) {
           setDraft={setDraft}
           albums={albums}
           editingId={editingId}
+          fieldLimits={fieldLimits}
           canPhotosCreate={canPhotosCreate}
           canPhotosEdit={canPhotosEdit}
           canVideosCreate={canVideosCreate}

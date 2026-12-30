@@ -13,6 +13,7 @@ export default function GalleryMediaForm({
   setDraft,
   albums,
   editingId,
+  fieldLimits = {},
   canPhotosCreate,
   canPhotosEdit,
   canVideosCreate,
@@ -21,6 +22,7 @@ export default function GalleryMediaForm({
   onSubmit,
   onCancelEdit,
 }) {
+  const gmLimits = fieldLimits?.['gallery-media'] || {};
   return (
     <form
       onSubmit={onSubmit}
@@ -140,7 +142,7 @@ export default function GalleryMediaForm({
           id="gm-title"
           type="text"
           required
-          maxLength={120}
+          maxLength={gmLimits.title}
           value={draft.title}
           onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
           className={INPUT_CLASS}
@@ -154,7 +156,7 @@ export default function GalleryMediaForm({
         <input
           id="gm-alt"
           type="text"
-          maxLength={150}
+          maxLength={gmLimits.altText}
           value={draft.altText}
           onChange={(e) => setDraft((prev) => ({ ...prev, altText: e.target.value }))}
           placeholder="Short accessibility description"
@@ -183,7 +185,7 @@ export default function GalleryMediaForm({
           <input
             id="gm-caption"
             type="text"
-            maxLength={150}
+            maxLength={gmLimits.shortCaption}
             value={draft.shortCaption}
             onChange={(e) => setDraft((prev) => ({ ...prev, shortCaption: e.target.value }))}
             className={INPUT_CLASS}
@@ -369,7 +371,7 @@ export default function GalleryMediaForm({
             <textarea
               id="gm-desc"
               rows={3}
-              maxLength={600}
+              maxLength={gmLimits.desc}
               value={draft.desc || ''}
               onChange={(e) => setDraft((prev) => ({ ...prev, desc: e.target.value }))}
               placeholder="Summary shown inside the video popup modal"
