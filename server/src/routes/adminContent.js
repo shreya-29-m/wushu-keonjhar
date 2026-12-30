@@ -35,7 +35,7 @@ export const COLLECTION_DEFS = {
   testimonials: { Model: Testimonial, permPrefix: 'testimonials', sort: { displayOrder: 1 } },
 };
 
-function createDefaultStore(Model, sort) {
+export function createDefaultStore(Model, sort) {
   return {
     list: () => Model.find({}).sort(sort).lean(),
     findById: (id) => Model.findOne({ id }).lean(),

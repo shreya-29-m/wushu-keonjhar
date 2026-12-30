@@ -1,0 +1,240 @@
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, test } from 'node:test';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import AdminRole from '../../src/models/AdminRole.js';
+import AdminUser from '../../src/models/AdminUser.js';
+import Dojo from '../../src/models/Dojo.js';
+import GalleryAlbum from '../../src/models/GalleryAlbum.js';
+import GalleryMedia from '../../src/models/GalleryMedia.js';
+import Member from '../../src/models/Member.js';
+import NewsItem from '../../src/models/NewsItem.js';
+import SiteConfig from '../../src/models/SiteConfig.js';
+import { createDefaultStore } from '../../src/routes/adminContent.js';
+import { seedInitialPlatformAdmin } from '../../src/seed/seedAdmin.js';
+import { ensureBaselineData } from '../../src/seed/seedData.js';
+import {
+  runAfterDeleteCleanup,
+  runBeforeDeleteIntegrity,
+  validateGalleryAlbumForSave,
+} from '../../src/utils/adminIntegrity.js';
+import { createDefaultUsersRolesStore } from '../../src/utils/userRoleHelpers.js';
+
+let mongod;
+
+before(
+  async () => {
+    mongod = await MongoMemoryServer.create({ binary: { version: '7.0.14' } });
+    await mongoose.connect(mongod.getUri());
+  },
+  { timeout: 300000 },
+);
+
+beforeEach(async () => {
+  const collections = Object.values(mongoose.connection.collections);
+  await Promise.all(collections.map((c) => c.deleteMany({})));
+});
+
+after(async () => {
+  try {
+    await mongoose.disconnect();
+  } finally {
+    if (mongod) {
+      await mongod.stop();
+    }
+  }
+});
+
+test('createDefaultStore executes create, sorted list, update, setVisibility, and delete against real MongoDB', async () => {
+  const store = createDefaultStore(NewsItem, { publishDate: -1, createdAt: -1 });
+  await store.create({
+    id: 'news-1',
+    headline: 'First News',
+    publishDate: '2026-01-10',
+    whereToShow: 'Live Update + News Page',
+    shortSummary: 'Summary 1',
+  });
+  await store.create({
+    id: 'news-2',
+    headline: 'Second News',
+    publishDate: '2026-02-15',
+    whereToShow: 'Live Update + News Page',
+    shortSummary: 'Summary 2',
+  });
+
+  const listed = await store.list();
+  assert.deepEqual(
+    listed.map((i) => i.id),
+    ['news-2', 'news-1'],
+  );
+
+  const updated = await store.updateById('news-1', { headline: 'Updated First News' });
+  assert.equal(updated.headline, 'Updated First News');
+
+  const hidden = await store.setVisibility('news-1', false);
+  assert.equal(hidden.isVisible, false);
+
+  const deleted = await store.deleteById('news-1');
+  assert.equal(deleted.id, 'news-1');
+  assert.equal((await store.list()).length, 1);
+});
+
+test('createDefaultUsersRolesStore syncs user permissions on role update against real MongoDB', async () => {
+  const store = createDefaultUsersRolesStore();
+  await store.createRole({
+    id: 'role-editor',
+    name: 'Content Editor',
+    permissions: ['news.view', 'news.create'],
+  });
+  await store.createUser({
+    id: 'user-1',
+    name: 'Editor One',
+    email: 'editor1@keonjharwushu.org',
+    passwordHash: 'hashed-pw',
+    role: 'district_admin',
+    roleId: 'role-editor',
+    permissions: ['news.view', 'news.create'],
+  });
+
+  assert.equal(await store.countUsersWithRoleId('role-editor'), 1);
+
+  await store.updateRole('role-editor', { permissions: ['news.view', 'news.edit'] });
+  await store.syncUsersByRoleId('role-editor', ['news.view', 'news.edit'], ['news.view', 'news.create']);
+
+  const reloaded = await AdminUser.findOne({ id: 'user-1' }).lean();
+  assert.deepEqual(reloaded.permissions.sort(), ['news.edit', 'news.view']);
+
+  const updatedUser = await store.updateUser('user-1', { name: 'Editor Updated', isActive: false });
+  assert.equal(updatedUser.name, 'Editor Updated');
+  assert.equal(updatedUser.isActive, false);
+
+  const deletedUser = await store.deleteUser('user-1');
+  assert.equal(deletedUser.id, 'user-1');
+  assert.equal(await store.countUsersWithRoleId('role-editor'), 0);
+
+  const deletedRole = await store.deleteRole('role-editor');
+  assert.equal(deletedRole.id, 'role-editor');
+  assert.equal(await store.findRoleById('role-editor'), null);
+});
+
+test('ensureBaselineData and seedInitialPlatformAdmin are idempotent on repeat runs in MongoDB', async () => {
+  await ensureBaselineData();
+  const firstNewsCount = await NewsItem.countDocuments();
+  const firstConfigCount = await SiteConfig.countDocuments();
+  const firstRoleCount = await AdminRole.countDocuments();
+  assert.ok(firstNewsCount > 0);
+  assert.equal(firstConfigCount, 1);
+  assert.ok(firstRoleCount >= 3);
+
+  await ensureBaselineData();
+  assert.equal(await NewsItem.countDocuments(), firstNewsCount);
+  assert.equal(await SiteConfig.countDocuments(), 1);
+  assert.equal(await AdminRole.countDocuments(), firstRoleCount);
+
+  const env = {
+    PLATFORM_ADMIN_NAME: 'Platform Owner',
+    PLATFORM_ADMIN_EMAIL: 'owner@keonjharwushu.org',
+    PLATFORM_ADMIN_PASSWORD: 'StrongPassword123!',
+  };
+  const firstSeed = await seedInitialPlatformAdmin({ env });
+  assert.equal(firstSeed.created, true);
+  const secondSeed = await seedInitialPlatformAdmin({ env });
+  assert.equal(secondSeed.skipped, true);
+  assert.equal(await AdminUser.countDocuments({ role: 'platform_admin' }), 1);
+});
+
+test('runAfterDeleteCleanup unlinks Dojo and Member references and GalleryMedia syncs albumIds in MongoDB', async () => {
+  const coach = await Member.create({
+    id: 'member-coach',
+    fullName: 'Coach One',
+    roleCategory: 'District Coach',
+    officialTitle: 'Head Coach',
+    shortBio: 'Experienced coach',
+    profilePhoto: '/images/members/coach.webp',
+  });
+  const dojo = await Dojo.create({
+    id: 'dojo-1',
+    key: 'dojo-1',
+    dojoName: 'Keonjhar Dojo',
+    fullName: 'Keonjhar Central Dojo',
+    townArea: 'Keonjhar',
+    fullAddress: 'Main Road, Keonjhar',
+    headCoach: coach._id,
+    headCoachId: coach.id,
+    dojoPhoto: '/images/dojos/dojo-1.webp',
+    shortMapLabel: 'Central',
+    trainingStyles: ['Taolu'],
+  });
+  await Member.create({
+    id: 'member-assistant',
+    fullName: 'Assistant Two',
+    roleCategory: 'Assistant',
+    officialTitle: 'Assistant Coach',
+    shortBio: 'Assists training',
+    profilePhoto: '/images/members/asst.webp',
+    reportsTo: coach.id,
+    reportsToMember: coach._id,
+    assignedDojo: dojo.id,
+    dojoRef: dojo._id,
+  });
+
+  await assert.rejects(
+    () => runBeforeDeleteIntegrity('members', coach.toObject()),
+    (err) => err.statusCode === 409 && /Head Coach/i.test(err.message),
+  );
+
+  await runAfterDeleteCleanup('dojos', dojo.toObject());
+  const afterDojoDelete = await Member.findOne({ id: 'member-assistant' }).lean();
+  assert.equal(afterDojoDelete.assignedDojo, null);
+  assert.equal(afterDojoDelete.dojoRef, null);
+
+  await runAfterDeleteCleanup('members', coach.toObject());
+  const afterMemberDelete = await Member.findOne({ id: 'member-assistant' }).lean();
+  assert.equal(afterMemberDelete.reportsTo, null);
+  assert.equal(afterMemberDelete.reportsToMember, null);
+
+  const album = await GalleryAlbum.create({
+    id: 'album-1',
+    albumName: 'Championships',
+    albumCoverPhoto: '/images/gallery/cover.webp',
+  });
+  const subPayload = { id: 'album-sub', albumName: 'March 2026', parentAlbumId: album.id };
+  await validateGalleryAlbumForSave({ albumId: subPayload.id, payload: subPayload });
+  const subAlbum = await GalleryAlbum.create({
+    ...subPayload,
+    albumCoverPhoto: '/images/gallery/sub.webp',
+  });
+
+  await assert.rejects(
+    () =>
+      validateGalleryAlbumForSave({
+        albumId: 'album-grandchild',
+        payload: { id: 'album-grandchild', albumName: 'Grandchild', parentAlbumId: subAlbum.id },
+      }),
+    (err) => err.statusCode === 400 && /2 levels/i.test(err.message),
+  );
+
+  await assert.rejects(
+    () => runBeforeDeleteIntegrity('gallery-albums', album.toObject()),
+    (err) => err.statusCode === 409 && /sub-album/i.test(err.message),
+  );
+
+  const media = await GalleryMedia.create({
+    id: 'media-1',
+    album: subAlbum._id,
+    albumIds: [subAlbum.id],
+    mediaType: 'photo',
+    title: 'Action Shot',
+    captureDate: '2026-01-15',
+    mediaUrl: '/images/gallery/shot.webp',
+  });
+  assert.equal(media.albumId, subAlbum.id);
+
+  await assert.rejects(
+    () => runBeforeDeleteIntegrity('gallery-albums', subAlbum.toObject()),
+    (err) => err.statusCode === 409 && /item\(s\) are assigned/i.test(err.message),
+  );
+
+  await GalleryMedia.deleteOne({ id: media.id });
+  await runBeforeDeleteIntegrity('gallery-albums', subAlbum.toObject());
+});
