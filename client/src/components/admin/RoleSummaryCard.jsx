@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import Button from '../common/Button';
-import { ALL_ASSIGNABLE_PERMISSIONS, PERMISSION_CATEGORIES } from './adminPermissions';
 
 export default function RoleSummaryCard({
   role,
+  assignablePermissions = [],
+  categories = [],
   isPlatformCard = false,
   canEdit = false,
   canDelete = false,
@@ -17,13 +18,17 @@ export default function RoleSummaryCard({
 
   const isSystem = isPlatformCard || Boolean(role.isSystem || role.roleType === 'system');
   const assignedCount = role.peopleCount ?? 0;
-  const totalPerms = ALL_ASSIGNABLE_PERMISSIONS.length;
+  const totalPerms = assignablePermissions.length || role.permissions?.length || 0;
   const rolePermSet = new Set(role.permissions || []);
 
-  const permGroups = PERMISSION_CATEGORIES.map((cat) => {
-    const matched = cat.items.filter((i) => isPlatformCard || rolePermSet.has(i.code));
-    return matched.length ? { label: cat.label, count: matched.length, total: cat.items.length, items: matched } : null;
-  }).filter(Boolean);
+  const permGroups = (Array.isArray(categories) ? categories : [])
+    .map((cat) => {
+      const matched = (cat.items || []).filter((i) => isPlatformCard || rolePermSet.has(i.code));
+      return matched.length
+        ? { label: cat.label, count: matched.length, total: cat.items.length, items: matched }
+        : null;
+    })
+    .filter(Boolean);
 
   return (
     <li className="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low space-y-2">

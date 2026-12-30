@@ -1,4 +1,5 @@
 import { callerCanDelegatePermissions, canManageTargetAccount, requirePermission } from '../middleware/auth.js';
+import { buildPermissionsPayload } from '../utils/permissionCatalog.js';
 import {
   canAssignRoleToUser,
   isHigherSystemRole,
@@ -9,6 +10,10 @@ import {
 } from '../utils/userRoleHelpers.js';
 
 export function registerAdminRoleRoutes(router, { userRoleStore, recordAudit }) {
+  router.get('/permissions', (req, res) => {
+    return res.json(buildPermissionsPayload(req.user, callerCanDelegatePermissions));
+  });
+
   router.get('/roles', requirePermission('roles.view'), async (req, res) => {
     if (typeof userRoleStore.ensureSystemRoles === 'function') await userRoleStore.ensureSystemRoles();
     const roles = await userRoleStore.listRoles();

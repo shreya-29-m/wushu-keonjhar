@@ -1,10 +1,11 @@
 import Button from '../common/Button';
-import { ALL_ASSIGNABLE_PERMISSIONS, ASSOCIATION_ADMIN_ROLE_ID, summarizeRolePermissionDiff } from './adminPermissions';
+import { ASSOCIATION_ADMIN_ROLE_ID, summarizeRolePermissionDiff } from './adminPermissions';
 
 export default function UserAccountCard({
   account,
   currentUserId,
   assignedRole,
+  assignablePermissions = [],
   manageable,
   canEdit,
   canHide,
@@ -64,14 +65,14 @@ export default function UserAccountCard({
           </p>
           <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
             {isPlatform
-              ? `Effective Permissions: All (${ALL_ASSIGNABLE_PERMISSIONS.length} / ${ALL_ASSIGNABLE_PERMISSIONS.length} + Platform Controls)`
+              ? `Effective Permissions: All (${assignablePermissions.length} / ${assignablePermissions.length} + Platform Controls)`
               : assignedRole
-                ? `Effective Permissions: ${diff.effectiveCount} / ${ALL_ASSIGNABLE_PERMISSIONS.length} · Role Defaults: ${diff.roleDefaultCount}${
+                ? `Effective Permissions: ${diff.effectiveCount} / ${assignablePermissions.length} · Role Defaults: ${diff.roleDefaultCount}${
                     diff.added.length || diff.removed.length
                       ? ` (+${diff.added.length} / -${diff.removed.length} overrides)`
                       : ' (matches role defaults)'
                   }`
-                : `Effective Permissions: ${account.permissions?.length || 0} / ${ALL_ASSIGNABLE_PERMISSIONS.length}`}
+                : `Effective Permissions: ${account.permissions?.length || 0} / ${assignablePermissions.length}`}
           </p>
         </div>
 

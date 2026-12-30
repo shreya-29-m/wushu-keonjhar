@@ -1,14 +1,16 @@
 import { useState } from 'react';
+import useAdminPermissions from '../../hooks/useAdminPermissions';
 import { confirmEmailChange, requestEmailChange } from '../../services/adminService';
 import Button from '../common/Button';
 import { useToast } from '../../hooks/useToast';
-import { ALL_ASSIGNABLE_PERMISSIONS, getAdminRoleLabel } from './adminPermissions';
+import { getAdminRoleLabel } from './adminPermissions';
 
 const INPUT_CLASS =
   'w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-3 py-1.5 font-body text-body-sm';
 
-export default function MyAccountCard({ user, onOpenPassword, onUserUpdated, onClose }) {
+export default function MyAccountCard({ user, onOpenPassword, onUserUpdated, onClose, permissionsCatalog = null }) {
   const toast = useToast();
+  const { assignablePermissions } = useAdminPermissions(permissionsCatalog, user);
   const [newEmail, setNewEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [code, setCode] = useState('');
@@ -120,8 +122,12 @@ export default function MyAccountCard({ user, onOpenPassword, onUserUpdated, onC
       <div className="space-y-1.5">
         <p className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           {user.role === 'platform_admin'
-            ? `Effective Permissions: All (${ALL_ASSIGNABLE_PERMISSIONS.length} / ${ALL_ASSIGNABLE_PERMISSIONS.length} + Platform Controls)`
-            : `Effective Permissions (${perms.length} / ${ALL_ASSIGNABLE_PERMISSIONS.length})`}
+            ? assignablePermissions.length > 0
+              ? `Effective Permissions: All (${assignablePermissions.length} / ${assignablePermissions.length} + Platform Controls)`
+              : 'Effective Permissions: All (+ Platform Controls)'
+            : assignablePermissions.length > 0
+              ? `Effective Permissions (${perms.length} / ${assignablePermissions.length})`
+              : `Effective Permissions (${perms.length})`}
         </p>
         {user.role !== 'platform_admin' && (
           <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto p-2 rounded border border-light-outline-variant/60 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface">

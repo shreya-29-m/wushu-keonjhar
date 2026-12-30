@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  ALL_ASSIGNABLE_PERMISSIONS,
   clearVisiblePermissions,
   computePermissionCounts,
   filterPermissionCategories,
@@ -12,7 +11,9 @@ const COMPACT_BTN =
   'px-2 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant/60 dark:hover:bg-dark-surface-variant/40 font-label text-label-sm disabled:opacity-50';
 
 export default function PermissionSelector({
-  grantablePermissions = ALL_ASSIGNABLE_PERMISSIONS,
+  assignablePermissions = [],
+  grantablePermissions = [],
+  categories = [],
   selectedPermissions = [],
   onChange,
   assignedRole = null,
@@ -26,15 +27,16 @@ export default function PermissionSelector({
   const [collapsedMap, setCollapsedMap] = useState({});
 
   const grantableSet = useMemo(() => new Set(grantablePermissions), [grantablePermissions]);
-  const displayScope = showRestrictedDisabled ? ALL_ASSIGNABLE_PERMISSIONS : grantablePermissions;
+  const displayScope = showRestrictedDisabled ? assignablePermissions : grantablePermissions;
+  const totalAssignableCount = assignablePermissions.length || grantablePermissions.length;
 
   const filteredCategories = useMemo(
-    () => filterPermissionCategories(displayScope, searchQuery),
-    [displayScope, searchQuery],
+    () => filterPermissionCategories(displayScope, searchQuery, categories),
+    [displayScope, searchQuery, categories],
   );
   const counts = useMemo(
-    () => computePermissionCounts(selectedPermissions, grantablePermissions),
-    [selectedPermissions, grantablePermissions],
+    () => computePermissionCounts(selectedPermissions, grantablePermissions, categories),
+    [selectedPermissions, grantablePermissions, categories],
   );
   const roleDiff = useMemo(
     () => (showRoleSummary ? summarizeRolePermissionDiff(selectedPermissions, assignedRole) : null),
@@ -50,7 +52,7 @@ export default function PermissionSelector({
   );
   const selectedSet = useMemo(() => new Set(selectedPermissions), [selectedPermissions]);
   const isSearchActive = searchQuery.trim().length > 0;
-  const hasRestricted = grantablePermissions.length < ALL_ASSIGNABLE_PERMISSIONS.length;
+  const hasRestricted = assignablePermissions.length > 0 && grantablePermissions.length < assignablePermissions.length;
 
   function toggleCode(code) {
     if (disabled || !grantableSet.has(code)) return;
@@ -93,7 +95,7 @@ export default function PermissionSelector({
             <>
               <p className="font-medium text-light-on-surface dark:text-dark-on-surface">
                 Role: {assignedRole.name} ({roleDiff.roleDefaultCount} default) · Final Effective:{' '}
-                {roleDiff.effectiveCount} / {ALL_ASSIGNABLE_PERMISSIONS.length}
+                {roleDiff.effectiveCount} / {totalAssignableCount}
               </p>
               <p className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {roleDiff.added.length === 0 && roleDiff.removed.length === 0
@@ -104,7 +106,7 @@ export default function PermissionSelector({
           ) : (
             <p className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Custom permission assignment (no template role): Effective {roleDiff.effectiveCount} /{' '}
-              {ALL_ASSIGNABLE_PERMISSIONS.length}
+              {totalAssignableCount}
             </p>
           )}
         </div>

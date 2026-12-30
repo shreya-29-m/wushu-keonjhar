@@ -7,36 +7,47 @@ import ChangePasswordCard from '../components/admin/ChangePasswordCard';
 import MyAccountCard from '../components/admin/MyAccountCard';
 import PermissionSelector from '../components/admin/PermissionSelector';
 import RolesPanel from '../components/admin/RolesPanel';
-import { ALL_ASSIGNABLE_PERMISSIONS, PERMISSION_CATEGORIES } from '../components/admin/adminPermissions';
 import { getVisibleAdminTabs } from '../components/admin/adminSchemas';
 import { ToastProvider } from '../components/common/ToastContext';
 import { clearFormDraft, readFormDraft, sanitizeDraftData, writeFormDraft } from '../hooks/useFormDraft';
 
-describe('Phase 2 workflows: categories, audit UI, mandatory password, email change, drafts, and toasts', () => {
-  it('organizes all 81 permissions cleanly across the 7 logical categories', () => {
-    expect(PERMISSION_CATEGORIES.map((c) => c.label)).toEqual([
-      'User Accounts',
-      'Roles & Permissions',
-      'Website Content',
-      'Dojos & People',
-      'Gallery & Media',
-      'Website Settings',
-      'Audit Log',
-    ]);
-    const codes = PERMISSION_CATEGORIES.flatMap((c) => c.items.map((i) => i.code));
-    expect(new Set(codes).size).toBe(ALL_ASSIGNABLE_PERMISSIONS.length);
-    expect(codes).toContain('audit.view');
-  });
+const SAMPLE_CATEGORIES = [
+  {
+    id: 'website-content',
+    label: 'Website Content',
+    keywords: 'website content news',
+    items: [
+      { code: 'news.view', label: 'View News', searchText: 'website content news.view view news' },
+      { code: 'news.create', label: 'Create News', searchText: 'website content news.create create news' },
+    ],
+  },
+  {
+    id: 'audit-log',
+    label: 'Audit Log',
+    keywords: 'audit log',
+    items: [{ code: 'audit.view', label: 'View Audit Log', searchText: 'audit log audit.view view audit log' }],
+  },
+];
 
-  it('shows disabled restricted permissions with explanation and restricts audit-log tab to audit.view', () => {
+const SAMPLE_CATALOG = {
+  assignablePermissions: ['news.view', 'news.create', 'audit.view'],
+  grantablePermissions: ['news.view', 'news.create', 'audit.view'],
+  categories: SAMPLE_CATEGORIES,
+};
+
+describe('Phase 2 workflows: categories, audit UI, mandatory password, email change, drafts, and toasts', () => {
+  it('renders server-provided permission categories cleanly across selector and audit-log tab checks', () => {
     const html = renderToStaticMarkup(
       createElement(PermissionSelector, {
+        assignablePermissions: SAMPLE_CATALOG.assignablePermissions,
         grantablePermissions: ['news.view', 'news.create'],
+        categories: SAMPLE_CATEGORIES,
         selectedPermissions: ['news.view'],
         showRestrictedDisabled: true,
         onChange: () => {},
       }),
     );
+    expect(html).toContain('Website Content');
     expect(html).toContain('Disabled permissions are outside your authority');
     expect(html).toContain('disabled=""');
     expect(html).toContain('Selected Permissions: 1 / 2');
@@ -144,13 +155,18 @@ describe('Phase 2 workflows: categories, audit UI, mandatory password, email cha
     const accountHtml = renderToStaticMarkup(
       createElement(MyAccountCard, {
         user: { id: 'u1', name: 'Shreya', email: 'shreya@keonjharwushu.org', role: 'district_admin', permissions: [] },
+        permissionsCatalog: SAMPLE_CATALOG,
       }),
     );
     expect(accountHtml).toContain('Change Email');
     expect(accountHtml).toContain('Request Email Verification');
 
     const rolesHtml = renderToStaticMarkup(
-      createElement(RolesPanel, { user: { id: 'p1', role: 'platform_admin', permissions: [] }, defaultShowForm: true }),
+      createElement(RolesPanel, {
+        user: { id: 'p1', role: 'platform_admin', permissions: [] },
+        defaultShowForm: true,
+        permissionsCatalog: SAMPLE_CATALOG,
+      }),
     );
     expect(rolesHtml).toContain('Effective Permissions Summary');
 

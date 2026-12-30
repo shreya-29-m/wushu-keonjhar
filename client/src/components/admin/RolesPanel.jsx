@@ -1,15 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import useAdminPermissions from '../../hooks/useAdminPermissions';
 import { clearFormDraft, readFormDraft, writeFormDraft } from '../../hooks/useFormDraft';
 import { createAdminRole, deleteAdminRole, listAdminRoles, updateAdminRole } from '../../services/adminService';
 import Button from '../common/Button';
 import { useToast } from '../../hooks/useToast';
-import {
-  ALL_ASSIGNABLE_PERMISSIONS,
-  PERMISSION_CATEGORIES,
-  canAssignRoleOption,
-  canDelegatePermission,
-  hasPermission,
-} from './adminPermissions';
+import { canAssignRoleOption, canDelegatePermission, hasPermission } from './adminPermissions';
 import PermissionSelector from './PermissionSelector';
 import RoleSummaryCard from './RoleSummaryCard';
 
@@ -18,17 +13,10 @@ const INPUT_CLASS =
 
 const INITIAL_FORM = { name: '', description: '', permissions: [] };
 
-const PLATFORM_REFERENCE_ROLE = {
-  id: 'platform-admin-tier',
-  name: 'Platform Admin',
-  description: 'Highest server-controlled tier with full system access, platform settings, and recovery authority.',
-  isSystem: true,
-  roleType: 'system',
-  permissions: ALL_ASSIGNABLE_PERMISSIONS,
-};
-
-export default function RolesPanel({ user, defaultShowForm = false }) {
+export default function RolesPanel({ user, defaultShowForm = false, permissionsCatalog = null }) {
   const toast = useToast();
+  const permState = useAdminPermissions(permissionsCatalog, user);
+  const { assignablePermissions, grantablePermissions: grantablePerms, categories } = permState;
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -45,10 +33,14 @@ export default function RolesPanel({ user, defaultShowForm = false }) {
   const canCreate = hasPermission(user, 'roles.create');
   const canEdit = hasPermission(user, 'roles.edit');
   const canDelete = hasPermission(user, 'roles.delete');
-  const grantablePerms = useMemo(
-    () => ALL_ASSIGNABLE_PERMISSIONS.filter((p) => canDelegatePermission(user, p)),
-    [user],
-  );
+  const platformReferenceRole = {
+    id: 'platform-admin-tier',
+    name: 'Platform Admin',
+    description: 'Highest server-controlled tier with full system access, platform settings, and recovery authority.',
+    isSystem: true,
+    roleType: 'system',
+    permissions: assignablePermissions,
+  };
 
   const draftScope = editingRole ? `role-edit:${editingRole.id}` : 'role-create';
   const draftVersion = editingRole?.updatedAt || editingRole?.id || '';
@@ -184,10 +176,12 @@ export default function RolesPanel({ user, defaultShowForm = false }) {
   const systemRoles = roles.filter((r) => r.isSystem || r.roleType === 'system');
   const customRoles = roles.filter((r) => !r.isSystem && r.roleType !== 'system');
   const selectedSet = new Set(form.permissions || []);
-  const effectiveSummary = PERMISSION_CATEGORIES.map((cat) => {
-    const count = cat.items.filter((i) => selectedSet.has(i.code)).length;
-    return count > 0 ? `${cat.label}: ${count}` : null;
-  }).filter(Boolean);
+  const effectiveSummary = categories
+    .map((cat) => {
+      const count = (cat.items || []).filter((i) => selectedSet.has(i.code)).length;
+      return count > 0 ? `${cat.label}: ${count}` : null;
+    })
+    .filter(Boolean);
 
   if (showForm && (canCreate || editingRole)) {
     return (
@@ -260,7 +254,10 @@ export default function RolesPanel({ user, defaultShowForm = false }) {
         <PermissionSelector
           title="Role Permissions"
           fullPage
+          assignablePermissions={assignablePermissions}
           grantablePermissions={grantablePerms}
+          categories={categories}
+          disabled={permState.loading || Boolean(permState.error)}
           selectedPermissions={form.permissions}
           onChange={(nextPermissions) => setForm((f) => ({ ...f, permissions: nextPermissions }))}
         />
@@ -292,6 +289,7 @@ export default function RolesPanel({ user, defaultShowForm = false }) {
     );
   }
 
+  const permProps = { assignablePermissions, categories };
   return (
     <div className="space-y-gutter-md">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -300,7 +298,7 @@ export default function RolesPanel({ user, defaultShowForm = false }) {
             Roles & Permissions ({roles.length})
           </h2>
           <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Total assignable permissions: {ALL_ASSIGNABLE_PERMISSIONS.length}
+            Total assignable permissions: {assignablePermissions.length}
           </p>
         </div>
         {canCreate && (
@@ -309,6 +307,17 @@ export default function RolesPanel({ user, defaultShowForm = false }) {
           </Button>
         )}
       </div>
+      {permState.error && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 text-body-sm text-red-600 dark:text-red-400"
+        >
+          <span>{permState.error}</span>
+          <Button type="button" variant="surface" onClick={permState.retry} className="px-3 py-1 text-label-sm">
+            Retry
+          </Button>
+        </div>
+      )}
       {error && (
         <p role="alert" className="font-body text-body-sm text-red-600 dark:text-red-400">
           {error}
@@ -330,11 +339,14 @@ export default function RolesPanel({ user, defaultShowForm = false }) {
                 Predefined System Roles
               </h3>
               <ul className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-sm">
-                {user.role === 'platform_admin' && <RoleSummaryCard role={PLATFORM_REFERENCE_ROLE} isPlatformCard />}
+                {user.role === 'platform_admin' && (
+                  <RoleSummaryCard role={platformReferenceRole} {...permProps} isPlatformCard />
+                )}
                 {systemRoles.map((r) => (
                   <RoleSummaryCard
                     key={r.id}
                     role={r}
+                    {...permProps}
                     canEdit={canEdit && user.role === 'platform_admin'}
                     onEdit={startEditRole}
                   />
@@ -354,14 +366,18 @@ export default function RolesPanel({ user, defaultShowForm = false }) {
             ) : (
               <ul className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-sm">
                 {customRoles.map((r) => {
-                  const canManageRole = (r.permissions || []).every((p) => canDelegatePermission(user, p));
-                  const reassignTargets = roles.filter(
-                    (other) => other.id !== r.id && canAssignRoleOption(user, other),
+                  const canManageRole = (r.permissions || []).every((p) =>
+                    canDelegatePermission(user, p, grantablePerms),
                   );
+                  const reassignTargets = roles.filter(
+                    (other) => other.id !== r.id && canAssignRoleOption(user, other, grantablePerms),
+                  );
+                  const permProps = { assignablePermissions, categories };
                   return (
                     <RoleSummaryCard
                       key={r.id}
                       role={r}
+                      {...permProps}
                       canEdit={canEdit && canManageRole}
                       canDelete={canDelete && canManageRole}
                       reassignTargets={reassignTargets}
