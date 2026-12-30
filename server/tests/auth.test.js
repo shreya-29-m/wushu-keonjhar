@@ -3,13 +3,14 @@ import http from 'node:http';
 import test from 'node:test';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../src/app.js';
+import { createApp, resolveTrustProxy } from '../src/app.js';
 import { requirePermission, requirePlatformAdmin } from '../src/middleware/auth.js';
+import { createFailedAttemptTracker } from '../src/middleware/rateLimit.js';
 import AdminUser from '../src/models/AdminUser.js';
 
 const TEST_SECRET = 'kdwa-test-secret-key-for-unit-tests';
 
-async function startAuthTestServer() {
+async function startAuthTestServer({ trustProxy } = {}) {
   const passwordHash = await bcrypt.hash('WushuPass123!', 4);
   const users = new Map([
     [
@@ -61,7 +62,7 @@ async function startAuthTestServer() {
     },
   };
 
-  const app = createApp({ authDeps });
+  const app = createApp({ authDeps, trustProxy });
   return new Promise((resolve) => {
     const server = http.createServer(app);
     server.listen(0, '127.0.0.1', () => {
@@ -201,58 +202,101 @@ test('requirePermission and requirePlatformAdmin enforce role permissions cleanl
   assert.equal(runGuard(requirePlatformAdmin, owner).nextCalled, true);
 });
 
-test('POST /api/auth/login enforces 10 attempts per 15 minutes and trusts single proxy hop', async () => {
+test('TRUST_PROXY resolution defaults to false, supports boolean/numeric hops, and rejects invalid values', async () => {
+  assert.equal(resolveTrustProxy(undefined), false);
+  assert.equal(resolveTrustProxy(''), false);
+  assert.equal(resolveTrustProxy('false'), false);
+  assert.equal(resolveTrustProxy('true'), true);
+  assert.equal(resolveTrustProxy('1'), 1);
+  assert.equal(resolveTrustProxy('2'), 2);
+  assert.throws(() => resolveTrustProxy('invalid'), /Invalid TRUST_PROXY/);
+  assert.throws(() => resolveTrustProxy('-1'), /Invalid TRUST_PROXY/);
+  assert.throws(() => resolveTrustProxy('1.5'), /Invalid TRUST_PROXY/);
+
   const { app, server, baseUrl } = await startAuthTestServer();
+  assert.equal(app.get('trust proxy'), false);
+  try {
+    // With TRUST_PROXY unset (false), spoofed X-Forwarded-For headers are ignored by Express
+    for (let i = 1; i <= 5; i += 1) {
+      const res = await fetch(`${baseUrl}/api/auth/forgot-password/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `203.0.113.${i}` },
+        body: JSON.stringify({ email: 'nobody@keonjharwushu.org' }),
+      });
+      assert.equal(res.status, 200);
+    }
+    const sixthSpoofed = await fetch(`${baseUrl}/api/auth/forgot-password/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.99' },
+      body: JSON.stringify({ email: 'nobody@keonjharwushu.org' }),
+    });
+    assert.equal(sixthSpoofed.status, 429);
+  } finally {
+    server.close();
+  }
+});
+
+test('POST /api/auth/login enforces per-email lockout across IPs, isolates shared-IP users, and resets on success', async () => {
+  const { app, server, baseUrl } = await startAuthTestServer({ trustProxy: 1 });
   assert.equal(app.get('trust proxy'), 1);
 
   try {
+    // 10 failed attempts on editor@ from IP .10
     for (let i = 0; i < 10; i += 1) {
       const res = await fetch(`${baseUrl}/api/auth/login`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Forwarded-For': '203.0.113.10',
-        },
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
         body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'wrong' }),
       });
       assert.equal(res.status, 401);
     }
 
-    const eleventhRes = await fetch(`${baseUrl}/api/auth/login`, {
+    // 11th attempt on editor@ from same IP is blocked (429)
+    const sameIpBlocked = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Forwarded-For': '203.0.113.10',
-      },
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
       body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'WushuPass123!' }),
     });
-    assert.equal(eleventhRes.status, 429);
-    const limitBody = await eleventhRes.json();
-    assert.equal(limitBody.error, 'Too many login attempts. Please wait 15 minutes.');
+    assert.equal(sameIpBlocked.status, 429);
+    assert.equal((await sameIpBlocked.json()).error, 'Too many login attempts. Please wait 15 minutes.');
 
-    const otherIpRes = await fetch(`${baseUrl}/api/auth/login`, {
+    // Rotating X-Forwarded-For cannot bypass per-email lockout
+    const rotatedIpBlocked = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Forwarded-For': '203.0.113.11',
-      },
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.11' },
       body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'WushuPass123!' }),
     });
-    assert.equal(otherIpRes.status, 200);
+    assert.equal(rotatedIpBlocked.status, 429);
 
-    // 9 failed attempts + 1 successful login from a fresh IP must reset failure counter
+    // Different user sharing the same IP (.10) is NOT blocked
+    const sharedIpOtherUser = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
+      body: JSON.stringify({ email: 'platform@keonjharwushu.org', password: 'WushuPass123!' }),
+    });
+    assert.equal(sharedIpOtherUser.status, 200);
+
+    // Missing/malformed email is rejected safely without polluting email tracker
+    const malformedRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.12' },
+      body: JSON.stringify({ email: 'not-an-email', password: '' }),
+    });
+    assert.equal(malformedRes.status, 400);
+
+    // 9 failed attempts + 1 successful login resets email counter
     for (let i = 0; i < 9; i += 1) {
       const failRes = await fetch(`${baseUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.12' },
-        body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'wrong' }),
+        body: JSON.stringify({ email: 'platform@keonjharwushu.org', password: 'wrong' }),
       });
       assert.equal(failRes.status, 401);
     }
     const successResetRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.12' },
-      body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'WushuPass123!' }),
+      body: JSON.stringify({ email: 'platform@keonjharwushu.org', password: 'WushuPass123!' }),
     });
     assert.equal(successResetRes.status, 200);
 
@@ -260,13 +304,30 @@ test('POST /api/auth/login enforces 10 attempts per 15 minutes and trusts single
       const postResetFail = await fetch(`${baseUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.12' },
-        body: JSON.stringify({ email: 'editor@keonjharwushu.org', password: 'wrong' }),
+        body: JSON.stringify({ email: 'platform@keonjharwushu.org', password: 'wrong' }),
       });
       assert.equal(postResetFail.status, 401);
     }
   } finally {
     server.close();
   }
+});
+
+test('createFailedAttemptTracker expires lockout after windowMs', async () => {
+  const tracker = createFailedAttemptTracker({ windowMs: 25, max: 1, keyFn: (r) => r.body?.email || '' });
+  const req = { body: { email: 'a@b.com' } };
+  tracker.recordFailure(req);
+
+  let blockedStatus = 0;
+  tracker.middleware(req, { status: (c) => ({ json: () => (blockedStatus = c) }) }, () => {});
+  assert.equal(blockedStatus, 429);
+
+  await new Promise((r) => setTimeout(r, 40));
+  let passed = false;
+  tracker.middleware(req, { status: () => ({ json: () => {} }) }, () => {
+    passed = true;
+  });
+  assert.equal(passed, true);
 });
 
 test('POST /api/auth/platform-recovery enforces recovery key, target platform_admin role, and zero enumeration', async () => {

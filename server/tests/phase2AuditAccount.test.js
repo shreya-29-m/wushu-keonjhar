@@ -4,6 +4,7 @@ import test from 'node:test';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../src/app.js';
 import { ASSOCIATION_ADMIN_ROLE_ID, sanitizeAdminUser, signAuthToken } from '../src/middleware/auth.js';
+import AdminUser from '../src/models/AdminUser.js';
 import { createAuditLogger, sanitizeAuditDetails } from '../src/services/auditService.js';
 
 const TEST_SECRET = 'kdwa-phase2-audit-secret';
@@ -376,6 +377,202 @@ test('Email change enforces password, uniqueness, code expiry/reuse protection, 
     });
     assert.equal(reuseRes.status, 400);
   } finally {
+    server.close();
+  }
+});
+
+test('Email change enforces 5-attempt lockout, resets on new request, and prevents concurrent bypass', async () => {
+  const { server, users, sentEmails, baseUrl, assocToken } = await startPhase2Server();
+  const headers = { Authorization: `Bearer ${assocToken}`, 'Content-Type': 'application/json' };
+  try {
+    await fetch(`${baseUrl}/api/auth/request-email-change`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ currentPassword: 'InitialPass123!', newEmail: 'new1@keonjharwushu.org' }),
+    });
+    const code1 = sentEmails[0].text.match(/(\d{6})/)?.[1];
+    const wrong1 = code1 === '111111' ? '222222' : '111111';
+
+    for (let i = 1; i <= 4; i += 1) {
+      const fail = await fetch(`${baseUrl}/api/auth/confirm-email-change`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ code: wrong1 }),
+      });
+      assert.equal(fail.status, 400);
+      assert.equal(users.get('assoc-1').emailChangeAttempts, i);
+    }
+
+    // 5th wrong attempt triggers lockout & clears pending code; 6th with valid code fails
+    const fifth = await fetch(`${baseUrl}/api/auth/confirm-email-change`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ code: wrong1 }),
+    });
+    assert.equal(fifth.status, 400);
+    assert.match((await fifth.json()).error, /too many invalid attempts/i);
+    assert.equal(users.get('assoc-1').emailChangeCodeHash, '');
+    assert.equal(users.get('assoc-1').pendingEmail, '');
+
+    const sixth = await fetch(`${baseUrl}/api/auth/confirm-email-change`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ code: code1 }),
+    });
+    assert.equal(sixth.status, 400);
+
+    // Concurrent wrong attempts cannot bypass 5-attempt limit
+    await fetch(`${baseUrl}/api/auth/request-email-change`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ currentPassword: 'InitialPass123!', newEmail: 'new2@keonjharwushu.org' }),
+    });
+    assert.equal(users.get('assoc-1').emailChangeAttempts, 0);
+    const code2 = sentEmails[1].text.match(/(\d{6})/)?.[1];
+    const wrong2 = code2 === '333333' ? '444444' : '333333';
+
+    const concurrentFails = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        fetch(`${baseUrl}/api/auth/confirm-email-change`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ code: wrong2 }),
+        }),
+      ),
+    );
+    assert.ok(concurrentFails.every((r) => r.status === 400));
+    assert.equal(users.get('assoc-1').emailChangeCodeHash, '');
+
+    // Concurrent valid confirmations allow only 1 success
+    await fetch(`${baseUrl}/api/auth/request-email-change`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ currentPassword: 'InitialPass123!', newEmail: 'new3@keonjharwushu.org' }),
+    });
+    const code3 = sentEmails[2].text.match(/(\d{6})/)?.[1];
+
+    const concurrentConfirms = await Promise.all(
+      [1, 2, 3].map(() =>
+        fetch(`${baseUrl}/api/auth/confirm-email-change`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ code: code3 }),
+        }),
+      ),
+    );
+    assert.deepEqual(concurrentConfirms.map((r) => r.status).sort(), [200, 400, 400]);
+    assert.equal(users.get('assoc-1').email, 'new3@keonjharwushu.org');
+  } finally {
+    server.close();
+  }
+});
+
+test('Email change production path uses atomic MongoDB $inc and atomic single-use consume', async () => {
+  const origFindOne = AdminUser.findOne;
+  const origFindOneAndUpdate = AdminUser.findOneAndUpdate;
+  const origUpdateOne = AdminUser.updateOne;
+
+  let storedUser = {
+    id: 'mongo-ec-1',
+    name: 'Mongo Editor',
+    email: 'mongo-ec@keonjharwushu.org',
+    passwordHash: await bcrypt.hash('InitialPass123!', 4),
+    role: 'district_admin',
+    isActive: true,
+    tokenVersion: 0,
+    pendingEmail: '',
+    emailChangeCodeHash: '',
+    emailChangeExpiresAt: null,
+    emailChangeAttempts: 0,
+  };
+  const calls = [];
+
+  AdminUser.findOne = (query) => ({
+    lean: async () => (query.id === storedUser.id || query.email === storedUser.email ? { ...storedUser } : null),
+  });
+  AdminUser.updateOne = async (filter, update) => {
+    if (filter.id === storedUser.id && update.$set) {
+      storedUser = { ...storedUser, ...update.$set };
+    }
+    return { modifiedCount: 1 };
+  };
+  AdminUser.findOneAndUpdate = (filter, update) => ({
+    lean: async () => {
+      calls.push({ filter, update });
+      if (filter.id !== storedUser.id) return null;
+      if (
+        filter.emailChangeAttempts?.$lt !== undefined &&
+        storedUser.emailChangeAttempts >= filter.emailChangeAttempts.$lt
+      ) {
+        return null;
+      }
+      if (
+        typeof filter.emailChangeCodeHash === 'string' &&
+        storedUser.emailChangeCodeHash !== filter.emailChangeCodeHash
+      ) {
+        return null;
+      }
+      if (update.$inc?.emailChangeAttempts) {
+        storedUser = {
+          ...storedUser,
+          emailChangeAttempts: storedUser.emailChangeAttempts + update.$inc.emailChangeAttempts,
+        };
+      }
+      if (update.$set) {
+        storedUser = { ...storedUser, ...update.$set };
+      }
+      return { ...storedUser };
+    },
+  });
+
+  const sentEmails = [];
+  const app = createApp({
+    authDeps: {
+      jwtSecret: TEST_SECRET,
+      sendEmail: async (msg) => {
+        sentEmails.push(msg);
+      },
+    },
+  });
+  const server = app.listen(0);
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const token = signAuthToken(
+    { id: storedUser.id, role: storedUser.role, tokenVersion: 0 },
+    { jwtSecret: TEST_SECRET },
+  );
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+  try {
+    await fetch(`${baseUrl}/api/auth/request-email-change`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ currentPassword: 'InitialPass123!', newEmail: 'mongo-ec-new@keonjharwushu.org' }),
+    });
+    const code = sentEmails[0].text.match(/(\d{6})/)?.[1];
+    const wrong = code === '555555' ? '666666' : '555555';
+
+    const failRes = await fetch(`${baseUrl}/api/auth/confirm-email-change`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ code: wrong }),
+    });
+    assert.equal(failRes.status, 400);
+    assert.equal(calls[0].update.$inc.emailChangeAttempts, 1);
+    assert.equal(calls[0].filter.emailChangeAttempts.$lt, 5);
+
+    const okRes = await fetch(`${baseUrl}/api/auth/confirm-email-change`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ code }),
+    });
+    assert.equal(okRes.status, 200);
+    assert.equal(calls[1].update.$set.email, 'mongo-ec-new@keonjharwushu.org');
+    assert.equal(calls[1].update.$set.emailChangeCodeHash, '');
+    assert.equal(calls[1].update.$set.emailChangeAttempts, 0);
+  } finally {
+    AdminUser.findOne = origFindOne;
+    AdminUser.findOneAndUpdate = origFindOneAndUpdate;
+    AdminUser.updateOne = origUpdateOne;
     server.close();
   }
 });
