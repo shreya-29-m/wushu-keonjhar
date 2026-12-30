@@ -14,6 +14,7 @@ import UsersPanel from '../../components/admin/UsersPanel';
 import { getAdminRoleLabel } from '../../components/admin/adminPermissions';
 import { ADMIN_TAB_GROUPS, getVisibleAdminTabs } from '../../components/admin/adminSchemas';
 import Button from '../../components/common/Button';
+import useAdminPermissions from '../../hooks/useAdminPermissions';
 import { useToast } from '../../hooks/useToast';
 import { getCurrentAdmin, getStoredAdminToken, logoutAdmin, logoutAdminSession } from '../../services/adminService';
 
@@ -23,6 +24,7 @@ export default function AdminDashboardPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [user, setUser] = useState(null);
+  const { fieldLimits } = useAdminPermissions(null, user);
   const [loading, setLoading] = useState(() => Boolean(getStoredAdminToken()));
   const [error, setError] = useState('');
   const [activeTabId, setActiveTabId] = useState('');
@@ -224,17 +226,25 @@ export default function AdminDashboardPage() {
                 <SiteConfigPanel
                   key="about-page"
                   user={user}
+                  fieldLimits={fieldLimits}
                   sectionKeys={ABOUT_PAGE_SECTION_KEYS}
                   heading="About Page Management"
                   subtitle="Shared fields update both the Homepage About section and the public /about page."
                 />
               )}
-              {currentTab?.kind === 'site-config' && <SiteConfigPanel key="site-config" user={user} />}
+              {currentTab?.kind === 'site-config' && (
+                <SiteConfigPanel key="site-config" user={user} fieldLimits={fieldLimits} />
+              )}
               {currentTab?.kind === 'collection' && currentTab.collection.key === 'gallery-media' && (
-                <GalleryMediaPanel key="gallery-media" user={user} />
+                <GalleryMediaPanel key="gallery-media" user={user} fieldLimits={fieldLimits} />
               )}
               {currentTab?.kind === 'collection' && currentTab.collection.key !== 'gallery-media' && (
-                <CollectionCrudPanel key={currentTab.collection.key} collection={currentTab.collection} user={user} />
+                <CollectionCrudPanel
+                  key={currentTab.collection.key}
+                  collection={currentTab.collection}
+                  user={user}
+                  fieldLimits={fieldLimits}
+                />
               )}
               {currentTab?.kind === 'dojo-requests' && <DojoRequestsPanel user={user} />}
               {currentTab?.kind === 'messages' && <MessagesPanel user={user} />}

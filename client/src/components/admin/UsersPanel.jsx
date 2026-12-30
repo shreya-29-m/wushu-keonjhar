@@ -308,6 +308,7 @@ export default function UsersPanel({ user, permissionsCatalog = null }) {
               <input
                 type="text"
                 required
+                maxLength={permState.fieldLimits?.users?.name}
                 placeholder="Full Name"
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -319,6 +320,7 @@ export default function UsersPanel({ user, permissionsCatalog = null }) {
               <input
                 type="email"
                 required
+                maxLength={permState.fieldLimits?.users?.email}
                 placeholder="Email Address"
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
@@ -331,7 +333,7 @@ export default function UsersPanel({ user, permissionsCatalog = null }) {
                 <input
                   type="password"
                   required
-                  minLength={8}
+                  minLength={permState.fieldLimits?.users?.password?.min ?? 8}
                   placeholder="Initial Temporary Password"
                   value={form.password}
                   onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
@@ -356,7 +358,6 @@ export default function UsersPanel({ user, permissionsCatalog = null }) {
               </select>
             </label>
           </div>
-
           {permState.error && (
             <div
               role="alert"
@@ -368,7 +369,6 @@ export default function UsersPanel({ user, permissionsCatalog = null }) {
               </Button>
             </div>
           )}
-
           <PermissionSelector
             title="User Permissions"
             assignablePermissions={assignablePermissions}
@@ -380,7 +380,6 @@ export default function UsersPanel({ user, permissionsCatalog = null }) {
             showRoleSummary
             onChange={(nextPermissions) => setForm((f) => ({ ...f, permissions: nextPermissions }))}
           />
-
           <div className="flex gap-2">
             <Button type="submit" variant="primary" className="px-4 py-1.5 text-label-md">
               {editingId ? 'Save Changes' : 'Create User'}

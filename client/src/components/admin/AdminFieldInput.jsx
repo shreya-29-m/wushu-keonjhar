@@ -1,14 +1,25 @@
 import { useState } from 'react';
+import { getFieldLimit } from '../../utils/fieldLimitHelpers';
 import AboutBlocksEditor from './AboutBlocksEditor';
 import AffiliatedLinksEditor from './AffiliatedLinksEditor';
 import CloudinaryImageUpload from './CloudinaryImageUpload';
+import FieldLimitCounter from './FieldLimitCounter';
 import InquiryTopicsEditor from './InquiryTopicsEditor';
 
 const INPUT_CLASS =
   'w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-3 py-2 font-body text-body-sm';
 const CUSTOM_OPTION_VALUE = '__custom__';
 
-export default function AdminFieldInput({ field, value, onChange, disabled = false, extraOptions = [] }) {
+export default function AdminFieldInput({
+  field,
+  value,
+  onChange,
+  disabled = false,
+  extraOptions = [],
+  fieldLimits = {},
+  limitScope = '',
+}) {
+  const limit = getFieldLimit(fieldLimits, limitScope, field.name);
   const id = `admin-field-${field.name}`;
   const [addingCustom, setAddingCustom] = useState(false);
   const [customDraft, setCustomDraft] = useState('');
@@ -40,15 +51,39 @@ export default function AdminFieldInput({ field, value, onChange, disabled = fal
   }
 
   if (field.type === 'aboutBlocks') {
-    return <AboutBlocksEditor field={field} value={value} onChange={onChange} disabled={disabled} />;
+    return (
+      <AboutBlocksEditor
+        field={field}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        fieldLimits={fieldLimits}
+      />
+    );
   }
 
   if (field.type === 'affiliatedLinks') {
-    return <AffiliatedLinksEditor field={field} value={value} onChange={onChange} disabled={disabled} />;
+    return (
+      <AffiliatedLinksEditor
+        field={field}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        fieldLimits={fieldLimits}
+      />
+    );
   }
 
   if (field.type === 'inquiryTopics') {
-    return <InquiryTopicsEditor field={field} value={value} onChange={onChange} disabled={disabled} />;
+    return (
+      <InquiryTopicsEditor
+        field={field}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        fieldLimits={fieldLimits}
+      />
+    );
   }
 
   if (field.type === 'memberSelect') {
@@ -288,15 +323,19 @@ export default function AdminFieldInput({ field, value, onChange, disabled = fal
           )}
         </div>
       ) : field.type === 'textarea' || field.type === 'lines' ? (
-        <textarea
-          id={id}
-          rows={3}
-          value={Array.isArray(value) ? value.join('\n') : (value ?? '')}
-          required={field.required}
-          disabled={disabled}
-          onChange={(e) => onChange(field.name, field.type === 'lines' ? e.target.value.split('\n') : e.target.value)}
-          className={INPUT_CLASS}
-        />
+        <>
+          <textarea
+            id={id}
+            rows={3}
+            maxLength={field.type === 'textarea' ? limit.maxLength : undefined}
+            value={Array.isArray(value) ? value.join('\n') : (value ?? '')}
+            required={field.required}
+            disabled={disabled}
+            onChange={(e) => onChange(field.name, field.type === 'lines' ? e.target.value.split('\n') : e.target.value)}
+            className={INPUT_CLASS}
+          />
+          {field.type === 'textarea' && <FieldLimitCounter value={value} maxLength={limit.maxLength} />}
+        </>
       ) : (
         <>
           <input
@@ -304,6 +343,9 @@ export default function AdminFieldInput({ field, value, onChange, disabled = fal
             type={field.type || 'text'}
             list={Array.isArray(field.suggestions) && field.suggestions.length > 0 ? `${id}-suggestions` : undefined}
             placeholder={field.placeholder || undefined}
+            maxLength={field.type === 'number' || field.type === 'date' ? undefined : limit.maxLength}
+            min={field.type === 'number' ? limit.min : undefined}
+            max={field.type === 'number' ? limit.max : undefined}
             value={value ?? ''}
             required={field.required}
             disabled={disabled}
@@ -317,6 +359,9 @@ export default function AdminFieldInput({ field, value, onChange, disabled = fal
             }}
             className={INPUT_CLASS}
           />
+          {field.type !== 'number' && field.type !== 'date' && (
+            <FieldLimitCounter value={value} maxLength={limit.maxLength} />
+          )}
           {Array.isArray(field.suggestions) && field.suggestions.length > 0 && (
             <datalist id={`${id}-suggestions`}>
               {field.suggestions.map((opt) => (

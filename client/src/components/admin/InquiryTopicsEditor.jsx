@@ -1,4 +1,6 @@
+import { getFieldLimit } from '../../utils/fieldLimitHelpers';
 import Button from '../common/Button';
+import FieldLimitCounter from './FieldLimitCounter';
 
 const PROTECTED_DOJO_TOPIC_VALUE = 'get-dojo-featured';
 
@@ -14,8 +16,9 @@ function moveItem(items, index, delta) {
   return next;
 }
 
-export default function InquiryTopicsEditor({ field, value, onChange, disabled = false }) {
+export default function InquiryTopicsEditor({ field, value, onChange, disabled = false, fieldLimits = {} }) {
   const topics = Array.isArray(value) ? value : [];
+  const labelMax = getFieldLimit(fieldLimits, 'inquiryTopics', 'label').maxLength;
 
   function updateTopic(index, patch) {
     onChange(
@@ -111,12 +114,13 @@ export default function InquiryTopicsEditor({ field, value, onChange, disabled =
                     id={`topic-${index}-label`}
                     type="text"
                     required
-                    maxLength={100}
+                    maxLength={labelMax}
                     disabled={disabled}
                     value={topic.label || ''}
                     onChange={(e) => updateTopic(index, { label: e.target.value })}
                     className={INPUT_CLASS}
                   />
+                  <FieldLimitCounter value={topic.label} maxLength={labelMax} />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor={`topic-${index}-value`} className="font-label text-xs">

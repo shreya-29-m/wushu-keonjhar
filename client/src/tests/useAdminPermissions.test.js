@@ -104,12 +104,14 @@ describe('useAdminPermissions hook', () => {
       grantablePermissions: ['news.view'],
       categories: [{ id: 'website-content', label: 'Website Content', items: [] }],
       hierarchy: { associationAdminRoleId: 'role-association-admin', isPlatformAdmin: false },
+      fieldLimits: { news: { headline: 160 } },
     });
 
     const initial = useHookHarness();
     expect(initial.loading).toBe(true);
     expect(initial.grantablePermissions).toEqual([]);
     expect(initial.assignablePermissions).toEqual([]);
+    expect(initial.fieldLimits).toEqual({});
     expect(initial.error).toBe('');
 
     await Promise.resolve();
@@ -118,6 +120,7 @@ describe('useAdminPermissions hook', () => {
     expect(loaded.error).toBe('');
     expect(loaded.grantablePermissions).toEqual(['news.view']);
     expect(loaded.assignablePermissions).toEqual(['news.view', 'users.create']);
+    expect(loaded.fieldLimits).toEqual({ news: { headline: 160 } });
     expect(mockGetAdminPermissions).toHaveBeenCalledTimes(1);
   });
 
@@ -127,30 +130,35 @@ describe('useAdminPermissions hook', () => {
         assignablePermissions: ['news.view'],
         grantablePermissions: ['news.view'],
         categories: [],
+        fieldLimits: { news: { headline: 160 } },
       })
       .mockRejectedValueOnce(new Error('Network down'))
       .mockResolvedValueOnce({
         assignablePermissions: ['news.view', 'events.view'],
         grantablePermissions: ['news.view', 'events.view'],
         categories: [],
+        fieldLimits: { news: { headline: 160 }, events: { eventTitle: 160 } },
       });
 
     useHookHarness(null, { id: 'u1', role: 'district_admin', permissions: ['news.view'] });
     await Promise.resolve();
     const first = useHookHarness(null, { id: 'u1', role: 'district_admin', permissions: ['news.view'] });
     expect(first.grantablePermissions).toEqual(['news.view']);
+    expect(first.fieldLimits).toEqual({ news: { headline: 160 } });
 
     // Retry triggers a fresh request and fails -> clears previous permissions
     const retryFailPromise = first.retry();
     const duringRetry = useHookHarness(null, { id: 'u1', role: 'district_admin', permissions: ['news.view'] });
     expect(duringRetry.loading).toBe(true);
     expect(duringRetry.grantablePermissions).toEqual([]);
+    expect(duringRetry.fieldLimits).toEqual({});
     await retryFailPromise;
 
     const failed = useHookHarness(null, { id: 'u1', role: 'district_admin', permissions: ['news.view'] });
     expect(failed.loading).toBe(false);
     expect(failed.error).toBe('Network down');
     expect(failed.grantablePermissions).toEqual([]);
+    expect(failed.fieldLimits).toEqual({});
 
     // Retry again -> recovers
     await failed.retry();

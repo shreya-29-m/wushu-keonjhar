@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
+import { CMS_FIELD_LIMITS } from '../utils/fieldLimits.js';
 import { inferMediaProvider, inferVideoSource, normalizeAlbumIds } from '../utils/galleryHelpers.js';
 import { isValidHttpUrl, isValidOptionalYouTubeUrl, ISO_DATE_RE } from './validators.js';
+
+const LIMITS = CMS_FIELD_LIMITS['gallery-media'];
 
 const { Schema } = mongoose;
 
@@ -11,14 +14,14 @@ const galleryMediaSchema = new Schema(
     albumId: { type: String, default: '', trim: true },
     albumIds: { type: [String], default: [] },
     mediaType: { type: String, required: true, enum: ['photo', 'video'] },
-    title: { type: String, required: true, trim: true, maxlength: 160 },
-    altText: { type: String, default: '', trim: true, maxlength: 160 },
+    title: { type: String, required: true, trim: true, maxlength: LIMITS.title },
+    altText: { type: String, default: '', trim: true, maxlength: LIMITS.altText },
     captureDate: {
       type: String,
       required: true,
       match: [ISO_DATE_RE, 'captureDate must use ISO YYYY-MM-DD format.'],
     },
-    shortCaption: { type: String, default: '', trim: true, maxlength: 200 },
+    shortCaption: { type: String, default: '', trim: true, maxlength: LIMITS.shortCaption },
     mediaUrl: { type: String, required: true, trim: true },
     mediaProvider: {
       type: String,
@@ -59,7 +62,7 @@ const galleryMediaSchema = new Schema(
     duration: { type: String, default: '', trim: true },
     category: { type: String, default: '', trim: true },
     shortTitle: { type: String, default: '', trim: true },
-    desc: { type: String, default: '', trim: true, maxlength: 600 },
+    desc: { type: String, default: '', trim: true, maxlength: LIMITS.desc },
     isVisible: { type: Boolean, default: true },
   },
   { timestamps: true },

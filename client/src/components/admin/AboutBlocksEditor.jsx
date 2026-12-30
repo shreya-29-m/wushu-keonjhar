@@ -1,4 +1,6 @@
+import { getFieldLimit } from '../../utils/fieldLimitHelpers';
 import Button from '../common/Button';
+import FieldLimitCounter from './FieldLimitCounter';
 
 const INPUT_CLASS =
   'w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-3 py-2 font-body text-body-sm';
@@ -12,9 +14,11 @@ function moveItem(items, index, delta) {
   return next;
 }
 
-export default function AboutBlocksEditor({ field, value, onChange, disabled = false }) {
+export default function AboutBlocksEditor({ field, value, onChange, disabled = false, fieldLimits = {} }) {
   const blocks = Array.isArray(value) ? value : [];
   const prefix = field.itemPrefix || 'about-block';
+  const subtitleMax = getFieldLimit(fieldLimits, 'aboutContentBlock', 'subtitle').maxLength;
+  const titleMax = getFieldLimit(fieldLimits, 'aboutContentBlock', 'title').maxLength;
 
   function updateBlock(index, patch) {
     onChange(
@@ -103,12 +107,13 @@ export default function AboutBlocksEditor({ field, value, onChange, disabled = f
                   <input
                     id={`${field.name}-${index}-subtitle`}
                     type="text"
-                    maxLength={120}
+                    maxLength={subtitleMax}
                     disabled={disabled}
                     value={block.subtitle || ''}
                     onChange={(e) => updateBlock(index, { subtitle: e.target.value })}
                     className={INPUT_CLASS}
                   />
+                  <FieldLimitCounter value={block.subtitle} maxLength={subtitleMax} />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor={`${field.name}-${index}-title`} className="font-label text-xs">
@@ -118,12 +123,13 @@ export default function AboutBlocksEditor({ field, value, onChange, disabled = f
                     id={`${field.name}-${index}-title`}
                     type="text"
                     required
-                    maxLength={160}
+                    maxLength={titleMax}
                     disabled={disabled}
                     value={block.title || ''}
                     onChange={(e) => updateBlock(index, { title: e.target.value })}
                     className={INPUT_CLASS}
                   />
+                  <FieldLimitCounter value={block.title} maxLength={titleMax} />
                 </div>
               </div>
 

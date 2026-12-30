@@ -8,7 +8,7 @@ import AdminFieldInput from './AdminFieldInput';
 import { SITE_CONFIG_SECTIONS, canAccessSiteConfigSection } from './adminSchemas';
 import { siteConfigFormToPayload, siteConfigSectionToForm } from './siteConfigSchemas';
 
-export default function SiteConfigPanel({ user, sectionKeys = null, heading = '', subtitle = '' }) {
+export default function SiteConfigPanel({ user, sectionKeys = null, heading = '', subtitle = '', fieldLimits = {} }) {
   const toast = useToast();
   const sectionFilterKey = Array.isArray(sectionKeys) ? sectionKeys.join(',') : '';
   const allowedKeys = sectionFilterKey ? new Set(sectionFilterKey.split(',')) : null;
@@ -179,6 +179,8 @@ export default function SiteConfigPanel({ user, sectionKeys = null, heading = ''
               field={field}
               value={draft?.[field.name]}
               disabled={!canEdit}
+              fieldLimits={fieldLimits}
+              limitScope={currentSection.key}
               onChange={(name, value) =>
                 setDraft((prev) => {
                   const next = { ...prev, [name]: value };

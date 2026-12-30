@@ -104,6 +104,20 @@ test('errorHandler handles client errors, redacts 500 errors, and delegates when
   assert.equal(validationRes.statusCode, 400);
   assert.deepEqual(validationRes.payload, { error: 'headline is required.' });
 
+  const detailedValidationRes = createMockRes(false);
+  const detailedErr = Object.assign(new Error('NewsItem validation failed: raw internal text'), {
+    name: 'ValidationError',
+    errors: {
+      headline: { kind: 'maxlength', properties: { maxlength: 160 } },
+      messageBody: { kind: 'minlength', properties: { minlength: 10 } },
+    },
+  });
+  errorHandler(detailedErr, {}, detailedValidationRes, () => {});
+  assert.equal(detailedValidationRes.statusCode, 400);
+  assert.deepEqual(detailedValidationRes.payload, {
+    error: 'headline: must be at most 160 characters. messageBody: must be at least 10 characters.',
+  });
+
   const serverRes = createMockRes(false);
   const outOfRangeRes = createMockRes(false);
   const originalConsoleError = console.error;

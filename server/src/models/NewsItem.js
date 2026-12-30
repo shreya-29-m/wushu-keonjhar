@@ -1,10 +1,13 @@
 import mongoose from 'mongoose';
+import { CMS_FIELD_LIMITS } from '../utils/fieldLimits.js';
 import { ISO_DATE_RE, isValidActionDestination } from './validators.js';
+
+const LIMITS = CMS_FIELD_LIMITS.news;
 
 const newsItemSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, trim: true },
-    headline: { type: String, required: true, trim: true, maxlength: 160 },
+    headline: { type: String, required: true, trim: true, maxlength: LIMITS.headline },
     publishDate: {
       type: String,
       required: true,
@@ -29,17 +32,17 @@ const newsItemSchema = new mongoose.Schema(
       },
       default: '',
       trim: true,
-      maxlength: 600,
+      maxlength: LIMITS.shortSummary,
     },
-    fullContent: { type: String, default: '', trim: true, maxlength: 4000 },
+    fullContent: { type: String, default: '', trim: true, maxlength: LIMITS.fullContent },
     coverPhoto: { type: String, default: '', trim: true },
     coverAlt: { type: String, default: '', trim: true },
     objectTop: { type: Boolean, default: false },
-    actionButtonText: { type: String, default: '', trim: true, maxlength: 50 },
+    actionButtonText: { type: String, default: '', trim: true, maxlength: LIMITS.actionButtonText },
     actionButtonDestination: {
       type: String,
       trim: true,
-      maxlength: 400,
+      maxlength: LIMITS.actionButtonDestination,
       default: '',
       validate: {
         validator: isValidActionDestination,

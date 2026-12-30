@@ -1,12 +1,14 @@
 import mongoose from 'mongoose';
+import { CMS_FIELD_LIMITS } from '../utils/fieldLimits.js';
 import { isValidHttpUrl } from './validators.js';
 
 const { Schema } = mongoose;
+const SC = CMS_FIELD_LIMITS.siteConfig;
 
 const navLinkSchema = new Schema(
   {
     id: { type: String, required: true, trim: true },
-    label: { type: String, required: true, trim: true, maxlength: 40 },
+    label: { type: String, required: true, trim: true, maxlength: SC.navbar.navLinkLabel },
     to: { type: String, required: true, trim: true },
     showInPrimary: { type: Boolean, default: true },
     showInFooter: { type: Boolean, default: false },
@@ -17,9 +19,9 @@ const navLinkSchema = new Schema(
 const pvmItemSchema = new Schema(
   {
     id: { type: String, required: true, trim: true },
-    title: { type: String, required: true, trim: true, maxlength: 40 },
+    title: { type: String, required: true, trim: true, maxlength: SC.pvmItem.title },
     accent: { type: String, enum: ['primary', 'secondary'], default: 'primary' },
-    body: { type: String, required: true, trim: true, maxlength: 400 },
+    body: { type: String, required: true, trim: true, maxlength: SC.pvmItem.body },
   },
   { _id: false },
 );
@@ -28,7 +30,7 @@ const inquiryTopicSchema = new Schema(
   {
     id: { type: String, required: true, trim: true },
     value: { type: String, required: true, trim: true },
-    label: { type: String, required: true, trim: true, maxlength: 100 },
+    label: { type: String, required: true, trim: true, maxlength: SC.inquiryTopics.label },
   },
   { _id: false },
 );
@@ -36,8 +38,8 @@ const inquiryTopicSchema = new Schema(
 const aboutContentBlockSchema = new Schema(
   {
     id: { type: String, required: true, trim: true },
-    subtitle: { type: String, default: '', trim: true, maxlength: 120 },
-    title: { type: String, required: true, trim: true, maxlength: 160 },
+    subtitle: { type: String, default: '', trim: true, maxlength: SC.aboutContentBlock.subtitle },
+    title: { type: String, required: true, trim: true, maxlength: SC.aboutContentBlock.title },
     body: { type: [String], default: [] },
     points: { type: [String], default: [] },
   },
@@ -47,13 +49,13 @@ const aboutContentBlockSchema = new Schema(
 const affiliatedOrgSchema = new Schema(
   {
     id: { type: String, required: true, trim: true },
-    name: { type: String, required: true, trim: true, maxlength: 140 },
-    role: { type: String, default: '', trim: true, maxlength: 180 },
+    name: { type: String, required: true, trim: true, maxlength: SC.affiliatedOrg.name },
+    role: { type: String, default: '', trim: true, maxlength: SC.affiliatedOrg.role },
     url: {
       type: String,
       required: true,
       trim: true,
-      maxlength: 400,
+      maxlength: SC.affiliatedOrg.url,
       validate: {
         validator: isValidHttpUrl,
         message: 'Affiliated organization URL must start with https:// or http://.',
@@ -72,71 +74,96 @@ const siteConfigSchema = new Schema(
         heading: { type: String, default: 'Supported By:', trim: true },
       },
       homeCardCounts: {
-        latestNews: { type: Number, default: 4, min: 1, max: 12 },
-        upcomingEvents: { type: Number, default: 4, min: 1, max: 12 },
-        videoHighlights: { type: Number, default: 3, min: 1, max: 12 },
-        faqsPreview: { type: Number, default: 7, min: 1, max: 20 },
+        latestNews: {
+          type: Number,
+          default: 4,
+          min: SC.platformSettings.latestNewsCount.min,
+          max: SC.platformSettings.latestNewsCount.max,
+        },
+        upcomingEvents: {
+          type: Number,
+          default: 4,
+          min: SC.platformSettings.upcomingEventsCount.min,
+          max: SC.platformSettings.upcomingEventsCount.max,
+        },
+        videoHighlights: {
+          type: Number,
+          default: 3,
+          min: SC.platformSettings.videoHighlightsCount.min,
+          max: SC.platformSettings.videoHighlightsCount.max,
+        },
+        faqsPreview: {
+          type: Number,
+          default: 7,
+          min: SC.platformSettings.faqsPreviewCount.min,
+          max: SC.platformSettings.faqsPreviewCount.max,
+        },
       },
     },
     branding: {
       associationLogo: { type: String, default: '', trim: true },
-      associationLogoAlt: { type: String, default: '', trim: true, maxlength: 160 },
-      associationShortName: { type: String, required: true, trim: true, maxlength: 60 },
-      associationSubtitle: { type: String, required: true, trim: true, maxlength: 60 },
-      associationFullName: { type: String, required: true, trim: true, maxlength: 120 },
+      associationLogoAlt: { type: String, default: '', trim: true, maxlength: SC.branding.associationLogoAlt },
+      associationShortName: { type: String, required: true, trim: true, maxlength: SC.branding.associationShortName },
+      associationSubtitle: { type: String, required: true, trim: true, maxlength: SC.branding.associationSubtitle },
+      associationFullName: { type: String, required: true, trim: true, maxlength: SC.branding.associationFullName },
     },
     navbar: {
       primaryLinks: { type: [navLinkSchema], default: [] },
       moreLinks: { type: [navLinkSchema], default: [] },
       aboutDropdownLinks: { type: [navLinkSchema], default: undefined },
-      moreButtonLabel: { type: String, default: undefined, trim: true, maxlength: 30 },
+      moreButtonLabel: { type: String, default: undefined, trim: true, maxlength: SC.navbar.moreButtonLabel },
     },
     footer: {
-      shortIntro: { type: String, required: true, trim: true, maxlength: 400 },
-      quickLinksTitle: { type: String, default: 'Quick Links', trim: true, maxlength: 60 },
-      contactOfficeTitle: { type: String, default: 'Contact Office', trim: true, maxlength: 60 },
-      copyrightLine: { type: String, required: true, trim: true, maxlength: 200 },
+      shortIntro: { type: String, required: true, trim: true, maxlength: SC.footer.shortIntro },
+      quickLinksTitle: { type: String, default: 'Quick Links', trim: true, maxlength: SC.footer.quickLinksTitle },
+      contactOfficeTitle: {
+        type: String,
+        default: 'Contact Office',
+        trim: true,
+        maxlength: SC.footer.contactOfficeTitle,
+      },
+      copyrightLine: { type: String, required: true, trim: true, maxlength: SC.footer.copyrightLine },
     },
     heroBanner: {
-      mainHeadline: { type: String, required: true, trim: true, maxlength: 160 },
-      shortIntro: { type: String, required: true, trim: true, maxlength: 500 },
+      mainHeadline: { type: String, required: true, trim: true, maxlength: SC.heroBanner.mainHeadline },
+      shortIntro: { type: String, required: true, trim: true, maxlength: SC.heroBanner.shortIntro },
       backgroundPhoto: { type: String, required: true, trim: true },
       backgroundAlt: { type: String, default: '', trim: true },
-      firstButtonText: { type: String, required: true, trim: true, maxlength: 50 },
+      firstButtonText: { type: String, required: true, trim: true, maxlength: SC.heroBanner.firstButtonText },
       firstButtonDestination: { type: String, required: true, trim: true },
-      secondButtonText: { type: String, required: true, trim: true, maxlength: 50 },
+      secondButtonText: { type: String, required: true, trim: true, maxlength: SC.heroBanner.secondButtonText },
       secondButtonDestination: { type: String, required: true, trim: true },
     },
     activeAthletesCounter: {
-      activeAthletesCount: { type: Number, required: true, min: 0 },
+      activeAthletesCount: { type: Number, required: true, min: SC.activeAthletesCounter.activeAthletesCount.min },
       showPlusSignNextToNumber: { type: Boolean, default: true },
-      label: { type: String, default: 'Active Athletes', trim: true, maxlength: 60 },
+      label: { type: String, default: 'Active Athletes', trim: true, maxlength: SC.activeAthletesCounter.label },
     },
     aboutWushu: {
-      sectionHeading: { type: String, required: true, trim: true, maxlength: 100 },
-      simpleExplanation: { type: String, required: true, trim: true, maxlength: 800 },
+      sectionHeading: { type: String, required: true, trim: true, maxlength: SC.aboutWushu.sectionHeading },
+      simpleExplanation: { type: String, required: true, trim: true, maxlength: SC.aboutWushu.simpleExplanation },
       sidePhoto: { type: String, required: true, trim: true },
       sidePhotoAlt: { type: String, default: '', trim: true },
-      style1Title: { type: String, required: true, trim: true, maxlength: 100 },
-      style1Explanation: { type: String, required: true, trim: true, maxlength: 500 },
-      style2Title: { type: String, required: true, trim: true, maxlength: 100 },
-      style2Explanation: { type: String, required: true, trim: true, maxlength: 500 },
+      style1Title: { type: String, required: true, trim: true, maxlength: SC.aboutWushu.style1Title },
+      style1Explanation: { type: String, required: true, trim: true, maxlength: SC.aboutWushu.style1Explanation },
+      style2Title: { type: String, required: true, trim: true, maxlength: SC.aboutWushu.style2Title },
+      style2Explanation: { type: String, required: true, trim: true, maxlength: SC.aboutWushu.style2Explanation },
       detailSections: { type: [aboutContentBlockSchema], default: undefined },
     },
     aboutAssociation: {
-      establishedTag: { type: String, required: true, trim: true, maxlength: 80 },
-      sectionHeading: { type: String, required: true, trim: true, maxlength: 100 },
-      associationIntro: { type: String, required: true, trim: true, maxlength: 800 },
+      establishedTag: { type: String, required: true, trim: true, maxlength: SC.aboutAssociation.establishedTag },
+      sectionHeading: { type: String, required: true, trim: true, maxlength: SC.aboutAssociation.sectionHeading },
+      associationIntro: { type: String, required: true, trim: true, maxlength: SC.aboutAssociation.associationIntro },
       sidePhoto: { type: String, required: true, trim: true },
       sidePhotoAlt: { type: String, default: '', trim: true },
-      photoCaptionTitle: { type: String, default: '', trim: true, maxlength: 100 },
-      photoCaption: { type: String, default: '', trim: true, maxlength: 100 },
+      photoCaptionTitle: { type: String, default: '', trim: true, maxlength: SC.aboutAssociation.photoCaptionTitle },
+      photoCaption: { type: String, default: '', trim: true, maxlength: SC.aboutAssociation.photoCaption },
       pvmItems: { type: [pvmItemSchema], default: [] },
       detailSections: { type: [aboutContentBlockSchema], default: undefined },
       affiliatedLinks: { type: [affiliatedOrgSchema], default: undefined },
     },
     contactOffice: {
-      officeTitle: { type: String, required: true, trim: true, maxlength: 100 },
+      officeTitle: { type: String, required: true, trim: true, maxlength: SC.contactOffice.officeTitle },
       officeAddressLines: {
         type: [String],
         required: true,
@@ -145,10 +172,10 @@ const siteConfigSchema = new Schema(
           message: 'At least one non-empty office address line is required.',
         },
       },
-      officialEmail: { type: String, required: true, trim: true, maxlength: 120 },
-      officialPhone: { type: String, required: true, trim: true, maxlength: 30 },
-      officeHours: { type: String, required: true, trim: true, maxlength: 120 },
-      mapPinLabel: { type: String, default: '', trim: true, maxlength: 80 },
+      officialEmail: { type: String, required: true, trim: true, maxlength: SC.contactOffice.officialEmail },
+      officialPhone: { type: String, required: true, trim: true, maxlength: SC.contactOffice.officialPhone },
+      officeHours: { type: String, required: true, trim: true, maxlength: SC.contactOffice.officeHours },
+      mapPinLabel: { type: String, default: '', trim: true, maxlength: SC.contactOffice.mapPinLabel },
       mapAriaLabel: { type: String, default: 'Keonjhar Indoor Stadium location map', trim: true },
       backgroundPhoto: { type: String, default: '', trim: true },
       formTitle: { type: String, default: 'Send a Message', trim: true },

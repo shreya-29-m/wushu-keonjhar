@@ -1,3 +1,5 @@
+import { CMS_FIELD_LIMITS } from './fieldLimits.js';
+
 export const ASSOCIATION_ADMIN_ROLE_ID = 'role-association-admin';
 export const NON_DELEGABLE_PREFIXES = ['users.', 'roles.', 'audit.'];
 
@@ -284,5 +286,6 @@ export function buildPermissionsPayload(caller, callerCanDelegateFn) {
       associationAdminRoleId: ASSOCIATION_ADMIN_ROLE_ID,
       isPlatformAdmin: caller?.role === 'platform_admin',
     },
+    fieldLimits: CMS_FIELD_LIMITS,
   };
 }
