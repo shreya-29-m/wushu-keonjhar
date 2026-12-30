@@ -2,13 +2,13 @@
 
 > **Hierarchy:** `Milestones → Tasks → Subtasks → Sub-subtasks`
 > **Convention:** `M<milestone>-T<task>` · Subtask: `M<milestone>-T<task>.<subtask>` · Sub-subtask: `M<milestone>-T<task>.<subtask>.<subsubtask>`
-> **Immediate Priority:** **M1–M11** are complete; proceed next to launch readiness and verified KDWA content/asset replacement (`docs/LAUNCH_READINESS.md`, `docs/IMAGE_PLACEHOLDERS.md`).
+> **Immediate Priority:** **M1–M12** (public site, CMS, security hardening, nested gallery, centralized permissions/limits, integration tests, and maintainability cleanup) are implemented. See [M12-API-PERMISSIONS.md](M12-API-PERMISSIONS.md) for the complete API & permissions matrix, and proceed next to live launch readiness (`docs/LAUNCH_READINESS.md`, `docs/IMAGE_PLACEHOLDERS.md`).
 
 ---
 
 ## Project Overview
-- **Frontend (`client/`, `localhost:5173`):** React 19 + Vite 8 + Tailwind CSS v3. Home page (`M1-T1`–`M1-T4`), client routing (`M1-T5`), all eight visitor subpages (`M2`–`M9`), live API client (`VITE_API_URL`, `client/src/lib/api.js`) with offline fallback (`M10-T6`), and `/admin/login` + `/admin` CMS dashboard (`M11-T3`) are implemented with `React.lazy`, `PageLayout`, and `NotFoundPage`.
-- **Backend (`server/`, `localhost:4000`):** Express 5 + Mongoose 9 + `dotenv` + `cors` + `bcryptjs` + `jsonwebtoken` installed; `src/app.js` and `src/index.js` split, `cors({ origin: process.env.CLIENT_URL })`, `express.json({ limit: '100kb' })`, centralized `notFound`/`errorHandler`, Mongoose models (`M10-T2`–`M10-T3`), `/api/public/*` + idempotent `npm run seed` (`M10-T4`), rate-limited `POST /api/contact` (`M10-T5`), JWT `/api/auth/*` + permission guards (`M11-T1`), and protected `/api/admin/*` CRUD/SiteConfig/Messages endpoints (`M11-T2`) are implemented with `25` passing isolated `node:test` checks.
+- **Frontend (`client/`, `localhost:5173`):** React 19 + Vite 8 + Tailwind CSS v3 with `React.lazy` subpages, strict API error/Retry handling (`useAsyncData`), shared `/public/home` in-flight deduplication (`fetchPublicHome`), nested gallery album URL navigation, decomposed modular CMS panels (`UsersPanel`/`UserForm`, `RolesPanel`/`RoleForm`, `GalleryMediaPanel`/`GalleryMediaForm`/`GalleryVideoSection`), Cloudinary uploads with 120s timeout + client image resizing, and Vitest + `@testing-library/react` tests.
+- **Backend (`server/`, `localhost:4000`):** Express 5 + Mongoose 9 with centralized startup validation (`server/src/config/env.js`), 16 Mongoose schemas, `/api/public/*`, `/api/contact`, `/api/dojo-requests`, atomic auth recovery & email-change lockouts (`/api/auth/*`), canonical server permission catalog + field limits (`/api/admin/permissions`), modular `/api/admin/*` routes, `node:test` unit suites, and `mongodb-memory-server` integration tests.
 - **Specification:** `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` + Stitch 8-screen prototype.
 
 ---

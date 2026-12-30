@@ -1,6 +1,6 @@
-# Known Issues
+# Known Issues & Operational Notes
 
-1. Contact inquiry submission posts to `POST /api/contact` when `VITE_API_URL` is configured, and falls back explicitly to static demo mode (`{ sent: false, demo: true }`) when unconfigured or offline.
-2. `VIDEO_HIGHLIGHTS` entries currently have empty `videoUrl` values until verified KDWA YouTube URLs are supplied.
-3. Live MongoDB execution (`npm --prefix server run dev` / `npm --prefix server run seed`) requires `MONGODB_URI`, `CLIENT_URL`, and `JWT_SECRET` in `server/.env`; automated CI runs isolated tests without a live database.
-4. Placeholder images, member names/bios, contact details, and remaining non-Olympic sponsor logos remain tracked in `docs/IMAGE_PLACEHOLDERS.md` and `docs/LAUNCH_READINESS.md` awaiting verified KDWA content and formal permissions (plus Cloudinary upload integration once production credentials are set).
+1. Contact & Dojo Request submissions post to `POST /api/contact` and `POST /api/dojo-requests` when `VITE_API_URL` is configured, and explicitly report static demo mode when `VITE_API_URL` is unset.
+2. Live backend execution (`npm --prefix server run dev` / `npm --prefix server run seed`) requires valid `MONGODB_URI` and a 32+ character `JWT_SECRET` (validated on startup by `server/src/config/env.js`); optional Cloudinary (`CLOUDINARY_*`), email recovery (`RESEND_API_KEY`, `RESEND_FROM`), and platform recovery (`PLATFORM_RECOVERY_KEY`) enable their respective admin features when set.
+3. Integration tests (`npm --prefix server run test:integration`) use `mongodb-memory-server` (pinned to MongoDB `7.0.14`); the first local or uncached CI run downloads the MongoDB binary before executing.
+4. Production launch checklist items (final KDWA photography, YouTube links, sponsor/person approvals, live Render + Vercel deployment verification, GitHub branch protection) remain tracked in `docs/LAUNCH_READINESS.md` and `docs/IMAGE_PLACEHOLDERS.md`.

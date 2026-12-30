@@ -18,35 +18,8 @@ import {
   normalizeItemAlbumIds,
 } from '../../utils/galleryAlbumHierarchy';
 import GalleryMediaForm from './GalleryMediaForm';
+import { buildMediaEditDraft, emptyMediaDraft, filterGalleryMediaItems } from './galleryMediaHelpers';
 import { hasPermission } from './adminSchemas';
-
-function emptyDraft(defaultType = 'photo') {
-  return {
-    mediaType: defaultType,
-    albumIds: [],
-    title: '',
-    altText: '',
-    captureDate: new Date().toISOString().slice(0, 10),
-    shortCaption: '',
-    mediaUrl: '',
-    mediaProvider: 'local',
-    cloudinaryPublicId: '',
-    cloudinaryAssetId: '',
-    videoSource: 'youtube',
-    videoUrl: '',
-    videoCloudinaryPublicId: '',
-    videoCloudinaryAssetId: '',
-    thumbnailUrl: '',
-    generatedThumbnailUrl: '',
-    customThumbnailUrl: '',
-    thumbnailCloudinaryPublicId: '',
-    thumbnailCloudinaryAssetId: '',
-    shortTitle: '',
-    duration: '',
-    category: '',
-    desc: '',
-  };
-}
 
 export default function GalleryMediaPanel({ user, fieldLimits = {} }) {
   const toast = useToast();
@@ -68,7 +41,7 @@ export default function GalleryMediaPanel({ user, fieldLimits = {} }) {
 
   const defaultMediaType = canPhotosCreate || !canVideosCreate ? 'photo' : 'video';
   const [draft, setDraft] = useState(
-    () => readFormDraft({ userId: user?.id, scopeKey: 'gallery-media:new' }) || emptyDraft(defaultMediaType),
+    () => readFormDraft({ userId: user?.id, scopeKey: 'gallery-media:new' }) || emptyMediaDraft(defaultMediaType),
   );
   const mediaDraftScope = editingId ? `gallery-media:edit:${editingId}` : 'gallery-media:new';
 
@@ -121,22 +94,10 @@ export default function GalleryMediaPanel({ user, fieldLimits = {} }) {
     };
   }, [user]);
 
-  const visibleItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return items.filter((item) => {
-      const assigned = normalizeItemAlbumIds(item);
-      const okAlbum = albumFilter === 'all' || assigned.includes(albumFilter);
-      const okSearch =
-        !q ||
-        String(item.title || '')
-          .toLowerCase()
-          .includes(q) ||
-        String(item.shortCaption || '')
-          .toLowerCase()
-          .includes(q);
-      return okAlbum && okSearch;
-    });
-  }, [items, albumFilter, searchQuery]);
+  const visibleItems = useMemo(
+    () => filterGalleryMediaItems(items, albumFilter, searchQuery),
+    [items, albumFilter, searchQuery],
+  );
 
   function handleToggleAlbum(albumId) {
     setDraft((prev) => {
@@ -153,33 +114,7 @@ export default function GalleryMediaPanel({ user, fieldLimits = {} }) {
     setConfirmDeleteId('');
     setStatus('');
     setError('');
-    const inferredSource =
-      item.videoSource || (item.videoCloudinaryPublicId ? 'cloudinary' : item.videoUrl ? 'youtube' : 'youtube');
-    setDraft({
-      mediaType: item.mediaType || 'photo',
-      albumIds: normalizeItemAlbumIds(item),
-      title: item.title || '',
-      altText: item.altText || '',
-      captureDate: item.captureDate || '',
-      shortCaption: item.shortCaption || '',
-      mediaUrl: item.mediaUrl || '',
-      mediaProvider: item.mediaProvider || 'local',
-      cloudinaryPublicId: item.cloudinaryPublicId || '',
-      cloudinaryAssetId: item.cloudinaryAssetId || '',
-      videoSource: inferredSource,
-      videoUrl: item.videoUrl || '',
-      videoCloudinaryPublicId: item.videoCloudinaryPublicId || '',
-      videoCloudinaryAssetId: item.videoCloudinaryAssetId || '',
-      thumbnailUrl: item.thumbnailUrl || item.mediaUrl || '',
-      generatedThumbnailUrl: item.generatedThumbnailUrl || (!item.customThumbnailUrl ? item.mediaUrl || '' : ''),
-      customThumbnailUrl: item.customThumbnailUrl || '',
-      thumbnailCloudinaryPublicId: item.thumbnailCloudinaryPublicId || '',
-      thumbnailCloudinaryAssetId: item.thumbnailCloudinaryAssetId || '',
-      shortTitle: item.shortTitle || '',
-      duration: item.duration || '',
-      category: item.category || '',
-      desc: item.desc || '',
-    });
+    setDraft(buildMediaEditDraft(item));
   }
 
   async function handleSave(e) {
@@ -205,7 +140,7 @@ export default function GalleryMediaPanel({ user, fieldLimits = {} }) {
       }
       clearFormDraft({ userId: user?.id, scopeKey: mediaDraftScope });
       setEditingId('');
-      setDraft(emptyDraft(defaultMediaType));
+      setDraft(emptyMediaDraft(defaultMediaType));
       await loadAll();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to save media item.';
@@ -388,7 +323,7 @@ export default function GalleryMediaPanel({ user, fieldLimits = {} }) {
           onSubmit={handleSave}
           onCancelEdit={() => {
             setEditingId('');
-            setDraft(emptyDraft(defaultMediaType));
+            setDraft(emptyMediaDraft(defaultMediaType));
           }}
         />
       )}

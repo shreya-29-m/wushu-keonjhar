@@ -114,30 +114,3 @@ export const DOJOS = [
     showOnDojosPage: true,
   },
 ];
-
-export const GALLERY_PREVIEW_CARDS = [
-  {
-    id: 'preview-morning-taiji',
-    key: 'anandapur',
-    tag: 'Activity · Gallery',
-    title: 'Morning Park Taiji',
-    meta: 'Community Fitness & Stances',
-    image: IMAGES.camp,
-    alt: 'Morning Park Taiji & Wellness session',
-    isSecondaryTag: true,
-    href: '/gallery',
-    objectTop: false,
-  },
-  {
-    id: 'preview-school-outreach',
-    key: 'joda',
-    tag: 'Activity · Gallery',
-    title: 'School Outreach Demo',
-    meta: 'Youth Self-Defense & Squad',
-    image: IMAGES.squad,
-    alt: 'Keonjhar School Self-Defense & Youth Outreach',
-    isSecondaryTag: true,
-    href: '/gallery',
-    objectTop: true,
-  },
-];

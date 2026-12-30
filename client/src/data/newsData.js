@@ -8,13 +8,6 @@ export const NEWS_CATEGORIES = [
   { id: 'Admissions', label: 'Admissions' },
 ];
 
-export const NEWS_DATE_FILTERS = [
-  { id: 'all', label: 'All Dates' },
-  { id: '2026-12', label: 'Dec 2026' },
-  { id: '2026-11', label: 'Nov 2026' },
-  { id: '2026-10', label: 'Oct 2026' },
-];
-
 export const NEWS_ITEMS = [
   {
     id: 'news-winter-camp-2026',

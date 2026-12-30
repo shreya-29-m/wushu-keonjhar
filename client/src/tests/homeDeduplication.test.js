@@ -1,4 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getInquiryTopics } from '../services/contactService';
+import { getGalleryPreviewCards } from '../services/dojoService';
+import { getUpcomingEvents } from '../services/eventService';
+import { getHomeFaqs } from '../services/faqService';
+import { getVideoHighlights } from '../services/galleryService';
+import { getLatestNews } from '../services/newsService';
 import {
   clearHomeCache,
   getAnnouncements,
@@ -164,5 +170,47 @@ describe('siteConfigService Home API request deduplication', () => {
       });
     }
     await Promise.all([reqB, sharedWithB, reqC]);
+  });
+
+  it('shares a single GET /public/home request across all home section services', async () => {
+    const crossServiceHome = {
+      ...MOCK_HOME,
+      siteConfig: {
+        ...MOCK_HOME.siteConfig,
+        inquiryTopics: [{ id: 't1', value: 'admissions', label: 'Admissions' }],
+      },
+      galleryPreviewAlbums: [{ id: 'alb-1', albumName: 'Championships', albumCoverPhoto: '/a.jpg', items: [] }],
+      upcomingEvents: [{ id: 'ev-1', eventTitle: 'Spring Camp', startDate: '2026-08-01', endDate: '2026-08-02' }],
+      faqsPreview: [{ id: 'faq-1', question: 'Age?', answer: '6+' }],
+      videoHighlights: [{ id: 'vid-1', title: 'Highlight', videoUrl: 'https://youtu.be/dQw4w9WgXcQ' }],
+      latestNews: [{ id: 'news-1', headline: 'Camp Update', publishDate: '2026-08-01' }],
+    };
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => crossServiceHome,
+    }));
+    globalThis.fetch = fetchMock;
+
+    const [branding, topics, previewCards, events, faqs, videos, news] = await Promise.all([
+      getBranding(),
+      getInquiryTopics(),
+      getGalleryPreviewCards(),
+      getUpcomingEvents(),
+      getHomeFaqs(3),
+      getVideoHighlights(),
+      getLatestNews(4),
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(branding.associationShortName).toBe('KDWA');
+    expect(topics[0].id).toBe('t1');
+    expect(previewCards[0].title).toBe('Championships');
+    expect(events[0].eventTitle).toBe('Spring Camp');
+    expect(faqs[0].id).toBe('faq-1');
+    expect(videos[0].title).toBe('Highlight');
+    expect(news[0].headline).toBe('Camp Update');
   });
 });

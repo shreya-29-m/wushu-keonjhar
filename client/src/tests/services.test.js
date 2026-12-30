@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getAchievementFilters, getAchievements, getMedalSummary } from '../services/achievementService';
 import { getInquiryTopics, submitInquiry } from '../services/contactService';
-import {
-  getDojoDetailsMap,
-  getDojos,
-  getDojosAndGalleryPreview,
-  getGalleryPreviewCards,
-} from '../services/dojoService';
+import { getDojoDetailsMap, getDojos, getGalleryPreviewCards } from '../services/dojoService';
 import {
   buildCalendarMonthsFromEvents,
   getCalendarMonths,
@@ -129,12 +124,6 @@ describe('KDWA service layer', () => {
       expect(detailsMap[dojo.key]).toBeDefined();
       expect(detailsMap[dojo.key].name).toBe(dojo.fullName);
     }
-
-    const preview = await getDojosAndGalleryPreview();
-    expect(preview.length).toBeGreaterThan(allDojos.length);
-    const dojoPreviews = preview.filter((c) => !c.isSecondaryTag);
-    expect(dojoPreviews.length).toBe(allDojos.length);
-    expect(dojoPreviews.every((c) => c.href.startsWith('/dojos?dojo='))).toBe(true);
 
     const galleryOnly = await getGalleryPreviewCards();
     expect(galleryOnly.length).toBeGreaterThan(0);

@@ -1,5 +1,6 @@
 import { EVENTS } from '../data/eventsData';
 import { fetchWithFallback } from '../lib/api';
+import { fetchPublicHome } from './siteConfigService';
 import { formatIsoDateRange, getMonthKey, getMonthLabel, getTodayIsoDate, isEventCompleted } from '../utils/dateUtils';
 import { collectOrderedUnique } from '../utils/filterUtils';
 
@@ -40,11 +41,9 @@ function getFallbackUpcomingEvents({ todayIso = getTodayIsoDate(), limit = 4 } =
 }
 
 export async function getUpcomingEvents(options = {}) {
-  return fetchWithFallback(
-    '/public/home',
-    () => ({ upcomingEvents: getFallbackUpcomingEvents(options) }),
-    options,
-  ).then((res) => (Array.isArray(res) ? res : res?.upcomingEvents || []));
+  return fetchPublicHome(() => ({ upcomingEvents: getFallbackUpcomingEvents(options) }), options).then((res) =>
+    Array.isArray(res) ? res : res?.upcomingEvents || [],
+  );
 }
 
 export async function getEvents({ query = '', eventType = 'all', ageCategory = 'all' } = {}, options = {}) {
