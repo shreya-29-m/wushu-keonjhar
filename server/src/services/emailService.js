@@ -1,9 +1,12 @@
+import { getEnvConfig } from '../config/env.js';
+
 const RESEND_API_URL = 'https://api.resend.com/emails';
 
 export function getResendConfig(env = process.env) {
+  const cfg = getEnvConfig(env);
   return {
-    apiKey: String(env.RESEND_API_KEY || '').trim(),
-    fromEmail: String(env.RESEND_FROM_EMAIL || 'Keonjhar Wushu Admin <onboarding@resend.dev>').trim(),
+    apiKey: cfg.resendApiKey,
+    fromEmail: cfg.resendFromEmail || 'Keonjhar Wushu Admin <onboarding@resend.dev>',
   };
 }
 

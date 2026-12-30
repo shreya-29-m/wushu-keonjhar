@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import { getEnvConfig, resolveTrustProxy } from './config/env.js';
 import { createRequireAuth } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { createAdminAuditRouter } from './routes/adminAudit.js';
@@ -16,32 +17,13 @@ import healthRouter from './routes/health.js';
 import { createPublicRouter } from './routes/public.js';
 import { createAuditLogger } from './services/auditService.js';
 
-export function resolveTrustProxy(rawValue = process.env.TRUST_PROXY) {
-  if (rawValue === undefined || rawValue === null) return false;
-  if (typeof rawValue === 'boolean') return rawValue;
-  if (typeof rawValue === 'number') {
-    if (!Number.isInteger(rawValue) || rawValue < 0) {
-      throw new Error(`Invalid TRUST_PROXY value "${rawValue}". Expected true, false, or a non-negative integer.`);
-    }
-    return rawValue;
-  }
-  const trimmed = String(rawValue).trim();
-  if (!trimmed) return false;
-  const lower = trimmed.toLowerCase();
-  if (lower === 'false') return false;
-  if (lower === 'true') return true;
-  if (/^\d+$/.test(trimmed)) {
-    return Number.parseInt(trimmed, 10);
-  }
-  throw new Error(
-    `Invalid TRUST_PROXY value "${rawValue}". Expected "true", "false", or a non-negative integer hop count.`,
-  );
-}
+export { resolveTrustProxy };
 
 export function createApp({ publicService, contactDeps, dojoRequestDeps, authDeps, adminDeps = {}, trustProxy } = {}) {
+  const envConfig = getEnvConfig(process.env);
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', resolveTrustProxy(trustProxy !== undefined ? trustProxy : process.env.TRUST_PROXY));
+  app.set('trust proxy', trustProxy !== undefined ? resolveTrustProxy(trustProxy) : envConfig.trustProxy);
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -51,7 +33,7 @@ export function createApp({ publicService, contactDeps, dojoRequestDeps, authDep
   const requireAuth = createRequireAuth(authDeps);
   const auditLogger = adminDeps.auditLogger || createAuditLogger();
 
-  app.use(cors({ origin: process.env.CLIENT_URL }));
+  app.use(cors({ origin: envConfig.clientUrl }));
   app.use('/api/admin/media/upload-photo', express.json({ limit: '7mb' }));
   app.use(
     '/api/admin/media/upload-video',

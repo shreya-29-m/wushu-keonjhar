@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { getEnvConfig } from '../config/env.js';
 import AdminUser from '../models/AdminUser.js';
 import {
   ASSIGNABLE_PERMISSION_CODES,
@@ -9,7 +10,7 @@ import {
 export { ASSIGNABLE_PERMISSION_CODES, ASSOCIATION_ADMIN_ROLE_ID };
 
 export function getJwtSecret(overrideSecret) {
-  const secret = overrideSecret ?? process.env.JWT_SECRET;
+  const secret = overrideSecret ?? getEnvConfig().jwtSecret;
   if (!secret) {
     throw new Error('JWT_SECRET is not configured.');
   }
@@ -102,7 +103,7 @@ export function signAuthToken(user, { jwtSecret, expiresIn } = {}) {
       tokenVersion: Number(user.tokenVersion || 0),
     },
     secret,
-    { expiresIn: expiresIn || process.env.JWT_EXPIRES_IN || '8h' },
+    { expiresIn: expiresIn || getEnvConfig().jwtExpiresIn },
   );
 }
 

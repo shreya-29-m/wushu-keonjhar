@@ -1,15 +1,22 @@
 import 'dotenv/config';
 import app from './app.js';
 import { connectDB } from './config/db.js';
+import { validateStartupEnv } from './config/env.js';
 import { ensureBaselineData } from './seed/seedData.js';
 
-const port = process.env.PORT || 4000;
+let envConfig;
+try {
+  envConfig = validateStartupEnv(process.env);
+} catch (err) {
+  console.error('Environment validation failed:', err.message);
+  process.exit(1);
+}
 
-connectDB(process.env.MONGODB_URI)
+connectDB(envConfig.mongodbUri)
   .then(async () => {
     await ensureBaselineData();
-    app.listen(port, () => {
-      console.log(`Server running on http://localhost:${port}`);
+    app.listen(envConfig.port, () => {
+      console.log(`Server running on http://localhost:${envConfig.port}`);
     });
   })
   .catch((err) => {
