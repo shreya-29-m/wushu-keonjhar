@@ -8,9 +8,7 @@ import RoleSummaryCard from '../components/admin/RoleSummaryCard';
 import RolesPanel from '../components/admin/RolesPanel';
 import UsersPanel from '../components/admin/UsersPanel';
 import {
-  ALL_ASSIGNABLE_PERMISSIONS,
   ASSOCIATION_ADMIN_ROLE_ID,
-  PERMISSION_CATEGORIES,
   canAssignRoleOption,
   canDelegatePermission,
   canManageTargetAccount,
@@ -22,37 +20,71 @@ import {
   summarizeRolePermissionDiff,
 } from '../components/admin/adminPermissions';
 import { getVisibleAdminTabs } from '../components/admin/adminSchemas';
+import { getAdminPermissions } from '../services/adminService';
+
+const makeCat = (id, label, codes) => ({
+  id,
+  label,
+  keywords: label.toLowerCase(),
+  items: codes.map((code) => ({ code, label: code, searchText: `${label} ${code}`.toLowerCase() })),
+});
+
+const TEST_CATEGORIES = [
+  makeCat('website-content', 'Website Content', [
+    'news.view',
+    'news.create',
+    'news.edit',
+    'news.hide',
+    'news.delete',
+    'events.view',
+    'events.create',
+  ]),
+  makeCat('dojos-people', 'Dojos & People', ['dojos.view', 'dojos.edit']),
+  makeCat('gallery-media', 'Gallery & Media', ['gallery.view', 'gallery.create', 'photos.view']),
+  makeCat('user-accounts', 'User Accounts', ['users.view', 'users.create']),
+  makeCat('roles-permissions', 'Roles & Permissions', ['roles.view']),
+  makeCat('website-settings', 'Website Settings', ['branding.edit']),
+  makeCat('audit-log', 'Audit Log', ['audit.view']),
+];
+
+const TEST_PERMISSIONS = TEST_CATEGORIES.flatMap((c) => c.items.map((i) => i.code));
+
+const PLATFORM_CATALOG = {
+  assignablePermissions: TEST_PERMISSIONS,
+  grantablePermissions: TEST_PERMISSIONS,
+  categories: TEST_CATEGORIES,
+  hierarchy: { associationAdminRoleId: ASSOCIATION_ADMIN_ROLE_ID, isPlatformAdmin: true },
+};
+
+const ASSOC_CATALOG = {
+  assignablePermissions: TEST_PERMISSIONS,
+  grantablePermissions: ['news.view', 'news.create'],
+  categories: TEST_CATEGORIES,
+  hierarchy: { associationAdminRoleId: ASSOCIATION_ADMIN_ROLE_ID, isPlatformAdmin: false },
+};
 
 describe('Admin hierarchy, roles, and permission matrix helpers', () => {
-  it('maps 100% of ALL_ASSIGNABLE_PERMISSIONS cleanly into unique categories', () => {
-    const categorizedCodes = PERMISSION_CATEGORIES.flatMap((cat) => cat.items.map((item) => item.code));
-    expect(new Set(categorizedCodes).size).toBe(ALL_ASSIGNABLE_PERMISSIONS.length);
-    for (const perm of ALL_ASSIGNABLE_PERMISSIONS) {
-      expect(categorizedCodes).toContain(perm);
-    }
-  });
-
   it('filters permissions accurately by module, action, or keyword search', () => {
-    const newsMatches = filterPermissionCategories(ALL_ASSIGNABLE_PERMISSIONS, 'news');
+    const newsMatches = filterPermissionCategories(TEST_PERMISSIONS, 'news', TEST_CATEGORIES);
     expect(newsMatches).toHaveLength(1);
     expect(newsMatches[0].id).toBe('website-content');
     expect(newsMatches[0].visibleItems).toHaveLength(5);
 
-    const galleryMatches = filterPermissionCategories(ALL_ASSIGNABLE_PERMISSIONS, 'gallery');
+    const galleryMatches = filterPermissionCategories(TEST_PERMISSIONS, 'gallery', TEST_CATEGORIES);
     expect(galleryMatches).toHaveLength(1);
     expect(galleryMatches[0].id).toBe('gallery-media');
-    expect(galleryMatches[0].visibleItems).toHaveLength(15);
+    expect(galleryMatches[0].visibleItems).toHaveLength(3);
 
-    const editMatches = filterPermissionCategories(ALL_ASSIGNABLE_PERMISSIONS, 'edit');
+    const editMatches = filterPermissionCategories(TEST_PERMISSIONS, 'edit', TEST_CATEGORIES);
     expect(editMatches.every((cat) => cat.visibleItems.every((i) => i.code.endsWith('.edit')))).toBe(true);
 
-    const deleteMatches = filterPermissionCategories(ALL_ASSIGNABLE_PERMISSIONS, 'delete');
+    const deleteMatches = filterPermissionCategories(TEST_PERMISSIONS, 'delete', TEST_CATEGORIES);
     expect(deleteMatches.every((cat) => cat.visibleItems.every((i) => i.code.endsWith('.delete')))).toBe(true);
   });
 
   it('preserves hidden selections when selecting or clearing visible search results', () => {
     const initial = ['branding.edit', 'news.view', 'news.edit', 'events.create'];
-    const newsVisible = filterPermissionCategories(ALL_ASSIGNABLE_PERMISSIONS, 'news')[0].visibleItems.map(
+    const newsVisible = filterPermissionCategories(TEST_PERMISSIONS, 'news', TEST_CATEGORIES)[0].visibleItems.map(
       (i) => i.code,
     );
 
@@ -66,11 +98,15 @@ describe('Admin hierarchy, roles, and permission matrix helpers', () => {
   });
 
   it('computes live overall, category, and role-override permission counts without double counting', () => {
-    const counts = computePermissionCounts(['news.view', 'news.edit', 'events.view'], ALL_ASSIGNABLE_PERMISSIONS);
+    const counts = computePermissionCounts(
+      ['news.view', 'news.edit', 'events.view'],
+      TEST_PERMISSIONS,
+      TEST_CATEGORIES,
+    );
     expect(counts.selectedCount).toBe(3);
-    expect(counts.totalCount).toBe(ALL_ASSIGNABLE_PERMISSIONS.length);
-    expect(counts.byCategory['website-content']).toEqual({ selected: 3, total: 34 });
-    expect(counts.byCategory['dojos-people']).toEqual({ selected: 0, total: 10 });
+    expect(counts.totalCount).toBe(TEST_PERMISSIONS.length);
+    expect(counts.byCategory['website-content']).toEqual({ selected: 3, total: 7 });
+    expect(counts.byCategory['dojos-people']).toEqual({ selected: 0, total: 2 });
 
     const role = { id: 'role-news', name: 'News Editor', permissions: ['news.view', 'news.create', 'news.edit'] };
     const diff = summarizeRolePermissionDiff(['news.view', 'news.edit', 'events.view'], role);
@@ -111,21 +147,22 @@ describe('Admin hierarchy, roles, and permission matrix helpers', () => {
       permissions: ['gallery.view', 'photos.view'],
     };
 
-    expect(canAssignRoleOption(platformOwner, sysAssocRole)).toBe(true);
-    expect(canAssignRoleOption(assocAdmin, sysAssocRole)).toBe(false);
-    expect(canAssignRoleOption(assocAdmin, customNewsRole)).toBe(true);
-    expect(canAssignRoleOption(assocAdmin, lowerGalleryRole)).toBe(false);
+    expect(canAssignRoleOption(platformOwner, sysAssocRole, TEST_PERMISSIONS)).toBe(true);
+    expect(canAssignRoleOption(assocAdmin, sysAssocRole, ['news.view'])).toBe(false);
+    expect(canAssignRoleOption(assocAdmin, customNewsRole, ['news.view'])).toBe(true);
+    expect(canAssignRoleOption(assocAdmin, lowerGalleryRole, ['news.view'])).toBe(false);
     expect(
       canAssignRoleOption(
         { ...assocAdmin, permissions: ['gallery.view', 'photos.view', 'users.create'] },
         lowerGalleryRole,
+        ['gallery.view', 'photos.view'],
       ),
     ).toBe(true);
 
-    expect(canDelegatePermission(platformOwner, 'users.create')).toBe(true);
-    expect(canDelegatePermission(assocAdmin, 'users.create')).toBe(false);
-    expect(canDelegatePermission(assocAdmin, 'roles.view')).toBe(false);
-    expect(canDelegatePermission(assocAdmin, 'news.edit')).toBe(true);
+    expect(canDelegatePermission(platformOwner, 'users.create', TEST_PERMISSIONS)).toBe(true);
+    expect(canDelegatePermission(assocAdmin, 'users.create', ['news.edit'])).toBe(false);
+    expect(canDelegatePermission(assocAdmin, 'roles.view', ['news.edit'])).toBe(false);
+    expect(canDelegatePermission(assocAdmin, 'news.edit', ['news.edit'])).toBe(true);
 
     expect(canManageTargetAccount(platformOwner, peerAssoc)).toBe(true);
     expect(canManageTargetAccount(assocAdmin, peerAssoc)).toBe(false);
@@ -142,24 +179,36 @@ describe('Admin hierarchy, roles, and permission matrix helpers', () => {
   it('renders PermissionSelector, UsersPanel, and RolesPanel with hierarchy UI and live counts', () => {
     const selectorHtml = renderToStaticMarkup(
       createElement(PermissionSelector, {
-        grantablePermissions: ALL_ASSIGNABLE_PERMISSIONS,
+        assignablePermissions: TEST_PERMISSIONS,
+        grantablePermissions: TEST_PERMISSIONS,
+        categories: TEST_CATEGORIES,
         selectedPermissions: ['news.view', 'events.view'],
         assignedRole: { id: 'role-1', name: 'Editor', permissions: ['news.view', 'news.create'] },
         showRoleSummary: true,
         onChange: () => {},
       }),
     );
-    expect(selectorHtml).toContain(`Selected Permissions: 2 / ${ALL_ASSIGNABLE_PERMISSIONS.length}`);
-    expect(selectorHtml).toContain('Website Content: 2/34');
+    expect(selectorHtml).toContain(`Selected Permissions: 2 / ${TEST_PERMISSIONS.length}`);
+    expect(selectorHtml).toContain('Website Content: 2/7');
     expect(selectorHtml).toContain('Search permissions');
     expect(selectorHtml).toContain('Select Category');
     expect(selectorHtml).toContain('Deselect All');
     expect(selectorHtml).toContain('+1 added, -1 removed');
 
+    const failClosedHtml = renderToStaticMarkup(
+      createElement(PermissionSelector, {
+        selectedPermissions: ['news.view'],
+        onChange: () => {},
+      }),
+    );
+    expect(failClosedHtml).toContain('Selected Permissions: 0 / 0');
+
     const platformUser = { id: 'p1', role: 'platform_admin', permissions: [] };
-    const usersHtml = renderToStaticMarkup(createElement(UsersPanel, { user: platformUser }));
+    const usersHtml = renderToStaticMarkup(
+      createElement(UsersPanel, { user: platformUser, permissionsCatalog: PLATFORM_CATALOG }),
+    );
     expect(usersHtml).toContain('Role Type');
-    expect(usersHtml).toContain(`Selected Permissions: 0 / ${ALL_ASSIGNABLE_PERMISSIONS.length}`);
+    expect(usersHtml).toContain(`Selected Permissions: 0 / ${TEST_PERMISSIONS.length}`);
     expect(usersHtml).toContain('Hierarchy: Platform Admin');
 
     const assocAdminUser = {
@@ -168,7 +217,9 @@ describe('Admin hierarchy, roles, and permission matrix helpers', () => {
       roleId: ASSOCIATION_ADMIN_ROLE_ID,
       permissions: ['news.view', 'news.create', 'users.view', 'users.create'],
     };
-    const assocUsersHtml = renderToStaticMarkup(createElement(UsersPanel, { user: assocAdminUser }));
+    const assocUsersHtml = renderToStaticMarkup(
+      createElement(UsersPanel, { user: assocAdminUser, permissionsCatalog: ASSOC_CATALOG }),
+    );
     expect(assocUsersHtml).toContain('Selected Permissions: 0 / 2');
     expect(assocUsersHtml).toContain('users.create — Not authorized to grant');
 
@@ -181,12 +232,16 @@ describe('Admin hierarchy, roles, and permission matrix helpers', () => {
     expect(bothTabs).toContain('users');
     expect(bothTabs).toContain('roles');
 
-    const rolesListHtml = renderToStaticMarkup(createElement(RolesPanel, { user: platformUser }));
+    const rolesListHtml = renderToStaticMarkup(
+      createElement(RolesPanel, { user: platformUser, permissionsCatalog: PLATFORM_CATALOG }),
+    );
     expect(rolesListHtml).toContain('+ Add Role');
 
-    const rolesHtml = renderToStaticMarkup(createElement(RolesPanel, { user: platformUser, defaultShowForm: true }));
+    const rolesHtml = renderToStaticMarkup(
+      createElement(RolesPanel, { user: platformUser, defaultShowForm: true, permissionsCatalog: PLATFORM_CATALOG }),
+    );
     expect(rolesHtml).toContain('Create Custom Role');
-    expect(rolesHtml).toContain(`Selected Permissions: 0 / ${ALL_ASSIGNABLE_PERMISSIONS.length}`);
+    expect(rolesHtml).toContain(`Selected Permissions: 0 / ${TEST_PERMISSIONS.length}`);
 
     const systemRoleCardHtml = renderToStaticMarkup(
       createElement(RoleSummaryCard, {
@@ -198,12 +253,14 @@ describe('Admin hierarchy, roles, and permission matrix helpers', () => {
           peopleCount: 2,
           permissions: ['news.view', 'events.view'],
         },
+        assignablePermissions: TEST_PERMISSIONS,
+        categories: TEST_CATEGORIES,
         canEdit: true,
       }),
     );
     expect(systemRoleCardHtml).toContain('System / Predefined');
     expect(systemRoleCardHtml).toContain('Protected System Role');
-    expect(systemRoleCardHtml).toContain(`Assigned Users: 2 · Permissions: 2 / ${ALL_ASSIGNABLE_PERMISSIONS.length}`);
+    expect(systemRoleCardHtml).toContain(`Assigned Users: 2 · Permissions: 2 / ${TEST_PERMISSIONS.length}`);
 
     const customRoleCardHtml = renderToStaticMarkup(
       createElement(RoleSummaryCard, {
@@ -215,6 +272,8 @@ describe('Admin hierarchy, roles, and permission matrix helpers', () => {
           peopleCount: 1,
           permissions: ['news.view', 'news.edit'],
         },
+        assignablePermissions: TEST_PERMISSIONS,
+        categories: TEST_CATEGORIES,
         canEdit: true,
         canDelete: true,
         reassignTargets: [{ id: 'role-other', name: 'Other Role', permissions: ['events.view'] }],
@@ -295,10 +354,34 @@ describe('Admin hierarchy, roles, and permission matrix helpers', () => {
     expect(limitedSidebar).toContain('Change Password');
     expect(limitedSidebar).toContain('Sign Out');
 
-    const accountHtml = renderToStaticMarkup(createElement(MyAccountCard, { user: assocUser }));
+    const accountHtml = renderToStaticMarkup(
+      createElement(MyAccountCard, { user: assocUser, permissionsCatalog: PLATFORM_CATALOG }),
+    );
     expect(accountHtml).toContain('Shreya Mahato');
     expect(accountHtml).toContain('shreya@keonjharwushu.org');
     expect(accountHtml).toContain('Association Admin');
-    expect(accountHtml).toContain(`Effective Permissions (6 / ${ALL_ASSIGNABLE_PERMISSIONS.length})`);
+    expect(accountHtml).toContain(`Effective Permissions (6 / ${TEST_PERMISSIONS.length})`);
+  });
+
+  it('fetches permissions from /admin/permissions via getAdminPermissions', async () => {
+    const calls = [];
+    const fetchImpl = async (url, opts) => {
+      calls.push({ url: String(url), opts });
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: async () => PLATFORM_CATALOG,
+      };
+    };
+    const result = await getAdminPermissions({
+      baseUrl: 'https://api.example.test',
+      token: 'tok-123',
+      fetchImpl,
+    });
+    expect(result.assignablePermissions).toEqual(TEST_PERMISSIONS);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('https://api.example.test/admin/permissions');
+    expect(calls[0].opts.headers.Authorization).toBe('Bearer tok-123');
   });
 });

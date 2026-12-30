@@ -263,6 +263,10 @@ export async function listAdminRoles(options = {}) {
   return apiRequest('/admin/roles', authOptions(options));
 }
 
+export async function getAdminPermissions(options = {}) {
+  return apiRequest('/admin/permissions', authOptions(options));
+}
+
 export async function createAdminRole(payload, options = {}) {
   return apiRequest('/admin/roles', { method: 'POST', body: payload, ...authOptions(options) });
 }

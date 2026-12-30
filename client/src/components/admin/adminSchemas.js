@@ -1,20 +1,8 @@
 import { ADMIN_COLLECTIONS } from './adminCollectionSchemas';
-import {
-  ALL_ASSIGNABLE_PERMISSIONS,
-  canAccessSiteConfigSection,
-  canManageTargetAccount,
-  hasPermission,
-} from './adminPermissions';
+import { canAccessSiteConfigSection, canManageTargetAccount, hasPermission } from './adminPermissions';
 import { SITE_CONFIG_SECTIONS } from './siteConfigSchemas';
 
-export {
-  ADMIN_COLLECTIONS,
-  ALL_ASSIGNABLE_PERMISSIONS,
-  SITE_CONFIG_SECTIONS,
-  canAccessSiteConfigSection,
-  canManageTargetAccount,
-  hasPermission,
-};
+export { ADMIN_COLLECTIONS, SITE_CONFIG_SECTIONS, canAccessSiteConfigSection, canManageTargetAccount, hasPermission };
 
 function readNestedValue(obj, path) {
   if (!obj || typeof obj !== 'object') return undefined;

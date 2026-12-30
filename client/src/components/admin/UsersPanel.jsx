@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import useAdminPermissions from '../../hooks/useAdminPermissions';
 import { clearFormDraft, readFormDraft, writeFormDraft } from '../../hooks/useFormDraft';
 import {
   adminResetUserPassword,
@@ -12,13 +13,7 @@ import {
 } from '../../services/adminService';
 import Button from '../common/Button';
 import { useToast } from '../../hooks/useToast';
-import {
-  ALL_ASSIGNABLE_PERMISSIONS,
-  canAssignRoleOption,
-  canDelegatePermission,
-  canManageTargetAccount,
-  hasPermission,
-} from './adminPermissions';
+import { canAssignRoleOption, canManageTargetAccount, hasPermission } from './adminPermissions';
 import PermissionSelector from './PermissionSelector';
 import UserAccountCard from './UserAccountCard';
 
@@ -27,8 +22,16 @@ const INPUT_CLASS =
 
 const INITIAL_FORM = { name: '', email: '', password: '', roleId: '', permissions: [] };
 
-export default function UsersPanel({ user }) {
+export default function UsersPanel({ user, permissionsCatalog = null }) {
   const toast = useToast();
+  const permState = useAdminPermissions(permissionsCatalog, user);
+  const { assignablePermissions, grantablePermissions: grantablePerms, categories } = permState;
+  const resetDraft = () => {
+    clearFormDraft({ userId: user?.id, scopeKey: draftScope });
+    setRestoredDraft(false);
+    setEditingId('');
+    setForm(INITIAL_FORM);
+  };
   const [users, setUsers] = useState([]);
   const [assignableRoles, setAssignableRoles] = useState([]);
   const [allRoles, setAllRoles] = useState([]);
@@ -50,11 +53,6 @@ export default function UsersPanel({ user }) {
   const canEdit = hasPermission(user, 'users.edit');
   const canHide = hasPermission(user, 'users.hide');
   const canDelete = hasPermission(user, 'users.delete');
-
-  const grantablePerms = useMemo(
-    () => ALL_ASSIGNABLE_PERMISSIONS.filter((p) => canDelegatePermission(user, p)),
-    [user],
-  );
   const grantableSet = useMemo(() => new Set(grantablePerms), [grantablePerms]);
 
   const draftScope = editingId ? `user-edit:${editingId}` : 'user-create';
@@ -73,8 +71,8 @@ export default function UsersPanel({ user }) {
   }, [allRoles, assignableRoles]);
 
   const filteredRoleOptions = useMemo(
-    () => assignableRoles.filter((r) => canAssignRoleOption(user, r)),
-    [assignableRoles, user],
+    () => assignableRoles.filter((r) => canAssignRoleOption(user, r, grantablePerms)),
+    [assignableRoles, user, grantablePerms],
   );
 
   const refresh = useCallback(async () => {
@@ -230,6 +228,7 @@ export default function UsersPanel({ user }) {
                 account={u}
                 currentUserId={user.id}
                 assignedRole={u.roleId ? roleMap.get(u.roleId) || null : null}
+                assignablePermissions={assignablePermissions}
                 manageable={canManageTargetAccount(user, u)}
                 canEdit={canEdit}
                 canHide={canHide}
@@ -358,9 +357,24 @@ export default function UsersPanel({ user }) {
             </label>
           </div>
 
+          {permState.error && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 text-xs text-red-600 dark:text-red-400"
+            >
+              <span>{permState.error}</span>
+              <Button type="button" variant="surface" onClick={permState.retry} className="px-2.5 py-1 text-label-sm">
+                Retry
+              </Button>
+            </div>
+          )}
+
           <PermissionSelector
             title="User Permissions"
+            assignablePermissions={assignablePermissions}
             grantablePermissions={grantablePerms}
+            categories={categories}
+            disabled={permState.loading || Boolean(permState.error)}
             selectedPermissions={form.permissions}
             assignedRole={assignedFormRole}
             showRoleSummary
@@ -372,17 +386,7 @@ export default function UsersPanel({ user }) {
               {editingId ? 'Save Changes' : 'Create User'}
             </Button>
             {editingId && (
-              <Button
-                type="button"
-                variant="surface"
-                onClick={() => {
-                  clearFormDraft({ userId: user?.id, scopeKey: draftScope });
-                  setRestoredDraft(false);
-                  setEditingId('');
-                  setForm(INITIAL_FORM);
-                }}
-                className="px-3 py-1.5 text-label-md"
-              >
+              <Button type="button" variant="surface" onClick={resetDraft} className="px-3 py-1.5 text-label-md">
                 Cancel
               </Button>
             )}

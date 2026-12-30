@@ -524,6 +524,34 @@ test('Association Admin can create Content Editor & Gallery Manager while scoped
       body: JSON.stringify({ name: 'Denied Role', permissions: ['news.view'] }),
     });
     assert.equal(roleCreateDenied.status, 403);
+
+    // 7. GET /api/admin/permissions requires auth, returns full canonical catalog, and computes grantablePermissions server-side
+    const unauthPerms = await fetch(`${baseUrl}/api/admin/permissions`);
+    assert.equal(unauthPerms.status, 401);
+
+    const platformPermsRes = await fetch(`${baseUrl}/api/admin/permissions`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    });
+    assert.equal(platformPermsRes.status, 200);
+    const platformPermsBody = await platformPermsRes.json();
+    assert.equal(platformPermsBody.assignablePermissions.length, ASSIGNABLE_PERMISSION_CODES.size);
+    assert.equal(platformPermsBody.grantablePermissions.length, ASSIGNABLE_PERMISSION_CODES.size);
+    assert.equal(platformPermsBody.categories.length, 7);
+    const categorizedCodes = platformPermsBody.categories.flatMap((c) => c.items.map((i) => i.code));
+    assert.equal(new Set(categorizedCodes).size, ASSIGNABLE_PERMISSION_CODES.size);
+    assert.equal(platformPermsBody.hierarchy.isPlatformAdmin, true);
+
+    const assocPermsRes = await fetch(`${baseUrl}/api/admin/permissions`, {
+      headers: { Authorization: `Bearer ${fullAssocToken}` },
+    });
+    assert.equal(assocPermsRes.status, 200);
+    const assocPermsBody = await assocPermsRes.json();
+    assert.equal(assocPermsBody.assignablePermissions.length, ASSIGNABLE_PERMISSION_CODES.size);
+    assert.equal(assocPermsBody.hierarchy.isPlatformAdmin, false);
+    assert.ok(assocPermsBody.grantablePermissions.includes('news.view'));
+    assert.ok(!assocPermsBody.grantablePermissions.some((p) => p.startsWith('users.')));
+    assert.ok(!assocPermsBody.grantablePermissions.some((p) => p.startsWith('roles.')));
+    assert.ok(!assocPermsBody.grantablePermissions.some((p) => p.startsWith('audit.')));
   } finally {
     server.close();
   }
