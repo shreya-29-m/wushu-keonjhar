@@ -87,95 +87,74 @@ export function createAdminDojoRequestsRouter({
   const router = Router();
   router.use(requireAuth);
 
-  router.get('/dojo-requests', requirePermission('dojos.view'), async (req, res, next) => {
-    try {
-      return res.json(await dojoRequestStore.list());
-    } catch (err) {
-      return next(err);
-    }
+  router.get('/dojo-requests', requirePermission('dojos.view'), async (_req, res) => {
+    return res.json(await dojoRequestStore.list());
   });
 
-  router.put('/dojo-requests/:id', requirePermission('dojos.edit'), async (req, res, next) => {
-    try {
-      const clean = { ...req.body };
-      delete clean._id;
-      delete clean.id;
-      delete clean.submittedAt;
-      const updated = await dojoRequestStore.updateById(req.params.id, clean);
-      if (!updated) return res.status(404).json({ error: 'Dojo enquiry not found.' });
-      await auditLogger?.record({
-        actor: req.user,
-        action: 'dojo_request.update',
-        targetType: 'dojo-request',
-        targetId: req.params.id,
-      });
-      return res.json(updated);
-    } catch (err) {
-      if (err?.name === 'ValidationError') return res.status(400).json({ error: err.message });
-      return next(err);
-    }
+  router.put('/dojo-requests/:id', requirePermission('dojos.edit'), async (req, res) => {
+    const clean = { ...req.body };
+    delete clean._id;
+    delete clean.id;
+    delete clean.submittedAt;
+    const updated = await dojoRequestStore.updateById(req.params.id, clean);
+    if (!updated) return res.status(404).json({ error: 'Dojo enquiry not found.' });
+    await auditLogger?.record({
+      actor: req.user,
+      action: 'dojo_request.update',
+      targetType: 'dojo-request',
+      targetId: req.params.id,
+    });
+    return res.json(updated);
   });
 
-  router.patch('/dojo-requests/:id/status', requirePermission('dojos.edit'), async (req, res, next) => {
-    try {
-      const status = String(req.body?.status || '');
-      if (!['pending', 'reviewed', 'approved', 'rejected'].includes(status)) {
-        return res.status(400).json({ error: 'Status must be pending, reviewed, approved, or rejected.' });
-      }
-      const updated = await dojoRequestStore.setStatus(req.params.id, {
-        status,
-        adminNotes: String(req.body?.adminNotes || '').trim(),
-        reviewedBy: req.user?.email || '',
-      });
-      if (!updated) return res.status(404).json({ error: 'Dojo enquiry not found.' });
-      await auditLogger?.record({
-        actor: req.user,
-        action: 'dojo_request.status',
-        targetType: 'dojo-request',
-        targetId: req.params.id,
-        details: { status },
-      });
-      return res.json(updated);
-    } catch (err) {
-      return next(err);
+  router.patch('/dojo-requests/:id/status', requirePermission('dojos.edit'), async (req, res) => {
+    const status = String(req.body?.status || '');
+    if (!['pending', 'reviewed', 'approved', 'rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Status must be pending, reviewed, approved, or rejected.' });
     }
+    const updated = await dojoRequestStore.setStatus(req.params.id, {
+      status,
+      adminNotes: String(req.body?.adminNotes || '').trim(),
+      reviewedBy: req.user?.email || '',
+    });
+    if (!updated) return res.status(404).json({ error: 'Dojo enquiry not found.' });
+    await auditLogger?.record({
+      actor: req.user,
+      action: 'dojo_request.status',
+      targetType: 'dojo-request',
+      targetId: req.params.id,
+      details: { status },
+    });
+    return res.json(updated);
   });
 
-  router.post('/dojo-requests/:id/publish', requirePermission('dojos.create'), async (req, res, next) => {
-    try {
-      const existing = await dojoRequestStore.findById(req.params.id);
-      if (!existing) return res.status(404).json({ error: 'Dojo enquiry not found.' });
-      if (existing.status !== 'approved') {
-        return res.status(400).json({ error: 'Only approved dojo enquiries can be published to the website.' });
-      }
-      const dojo = await dojoRequestStore.publishToDojo(existing);
-      await auditLogger?.record({
-        actor: req.user,
-        action: 'dojo_request.publish',
-        targetType: 'dojo-request',
-        targetId: req.params.id,
-        details: { dojoId: dojo.id },
-      });
-      return res.status(201).json({ published: true, dojo });
-    } catch (err) {
-      return next(err);
+  router.post('/dojo-requests/:id/publish', requirePermission('dojos.create'), async (req, res) => {
+    const existing = await dojoRequestStore.findById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Dojo enquiry not found.' });
+    if (existing.status !== 'approved') {
+      return res.status(400).json({ error: 'Only approved dojo enquiries can be published to the website.' });
     }
+    const dojo = await dojoRequestStore.publishToDojo(existing);
+    await auditLogger?.record({
+      actor: req.user,
+      action: 'dojo_request.publish',
+      targetType: 'dojo-request',
+      targetId: req.params.id,
+      details: { dojoId: dojo.id },
+    });
+    return res.status(201).json({ published: true, dojo });
   });
 
-  router.delete('/dojo-requests/:id', requirePermission('dojos.delete'), async (req, res, next) => {
-    try {
-      const deleted = await dojoRequestStore.deleteById(req.params.id);
-      if (!deleted) return res.status(404).json({ error: 'Dojo enquiry not found.' });
-      await auditLogger?.record({
-        actor: req.user,
-        action: 'dojo_request.delete',
-        targetType: 'dojo-request',
-        targetId: req.params.id,
-      });
-      return res.json({ deleted: true, id: req.params.id });
-    } catch (err) {
-      return next(err);
-    }
+  router.delete('/dojo-requests/:id', requirePermission('dojos.delete'), async (req, res) => {
+    const deleted = await dojoRequestStore.deleteById(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'Dojo enquiry not found.' });
+    await auditLogger?.record({
+      actor: req.user,
+      action: 'dojo_request.delete',
+      targetType: 'dojo-request',
+      targetId: req.params.id,
+    });
+    return res.json({ deleted: true, id: req.params.id });
   });
 
   return router;

@@ -4,7 +4,7 @@ import test from 'node:test';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { createApp, resolveTrustProxy } from '../src/app.js';
-import { requirePermission, requirePlatformAdmin } from '../src/middleware/auth.js';
+import { hasPermission, requirePermission, requirePlatformAdmin } from '../src/middleware/auth.js';
 import { createFailedAttemptTracker } from '../src/middleware/rateLimit.js';
 import AdminUser from '../src/models/AdminUser.js';
 
@@ -195,6 +195,10 @@ test('requirePermission and requirePlatformAdmin enforce role permissions cleanl
   const editor = { id: 'u1', role: 'district_admin', permissions: ['news.view', 'news.create'] };
   const owner = { id: 'u2', role: 'platform_admin', permissions: [] };
 
+  assert.equal(hasPermission(null, 'news.create'), false);
+  assert.equal(hasPermission(editor, 'news.create'), true);
+  assert.equal(hasPermission(editor, 'news.delete'), false);
+  assert.equal(hasPermission(owner, 'news.delete'), true);
   assert.equal(runGuard(requirePermission('news.create'), editor).nextCalled, true);
   assert.equal(runGuard(requirePermission('news.delete'), editor).statusCode, 403);
   assert.equal(runGuard(requirePermission('news.delete'), owner).nextCalled, true);

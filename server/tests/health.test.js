@@ -98,6 +98,12 @@ test('errorHandler handles client errors, redacts 500 errors, and delegates when
   assert.equal(clientRes.statusCode, 422);
   assert.deepEqual(clientRes.payload, { error: 'Validation failed.' });
 
+  const validationRes = createMockRes(false);
+  const mongooseValidationErr = Object.assign(new Error('headline is required.'), { name: 'ValidationError' });
+  errorHandler(mongooseValidationErr, {}, validationRes, () => {});
+  assert.equal(validationRes.statusCode, 400);
+  assert.deepEqual(validationRes.payload, { error: 'headline is required.' });
+
   const serverRes = createMockRes(false);
   const outOfRangeRes = createMockRes(false);
   const originalConsoleError = console.error;
