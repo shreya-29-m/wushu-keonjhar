@@ -2,6 +2,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
+import { getEnvConfig } from '../config/env.js';
 import Achievement from '../models/Achievement.js';
 import AdminRole from '../models/AdminRole.js';
 import Dojo from '../models/Dojo.js';
@@ -207,7 +208,7 @@ export async function ensureBaselineData(models = {}) {
 
 async function runCli() {
   dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true });
-  await connectDB(process.env.MONGODB_URI);
+  await connectDB(getEnvConfig().mongodbUri);
   try {
     const summary = await seedDatabase();
     console.log('Idempotent seed completed:', summary);

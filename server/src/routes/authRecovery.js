@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { getEnvConfig } from '../config/env.js';
 import {
   DUMMY_PASSWORD_HASH,
   EMAIL_RE,
@@ -206,7 +207,7 @@ export function registerAuthRecoveryRoutes(
 
   router.post('/platform-recovery', recoveryRateLimiter, async (req, res, next) => {
     try {
-      const configuredKey = String(platformRecoveryKey ?? process.env.PLATFORM_RECOVERY_KEY ?? '').trim();
+      const configuredKey = String(platformRecoveryKey ?? getEnvConfig().platformRecoveryKey).trim();
       if (configuredKey.length < 16) {
         return res.status(503).json({ error: 'Platform Admin recovery is not configured on this server.' });
       }

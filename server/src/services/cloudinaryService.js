@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getEnvConfig } from '../config/env.js';
 import { extractYouTubeVideoId } from '../models/validators.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -32,11 +33,12 @@ export function getGeneratedVideoThumbnailUrl({
 }
 
 export function getCloudinaryConfig(env = process.env) {
+  const { cloudinary } = getEnvConfig(env);
   return {
-    cloudName: String(env.CLOUDINARY_CLOUD_NAME || '').trim(),
-    apiKey: String(env.CLOUDINARY_API_KEY || '').trim(),
-    apiSecret: String(env.CLOUDINARY_API_SECRET || '').trim(),
-    defaultFolder: String(env.CLOUDINARY_UPLOAD_FOLDER || 'kdwa-gallery').trim() || 'kdwa-gallery',
+    cloudName: cloudinary.cloudName,
+    apiKey: cloudinary.apiKey,
+    apiSecret: cloudinary.apiSecret,
+    defaultFolder: cloudinary.uploadFolder,
   };
 }
 

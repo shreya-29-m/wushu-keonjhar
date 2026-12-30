@@ -20,8 +20,26 @@ import {
 import { ANNOUNCEMENTS, BRANDING, CONTACT_SECTION_CONFIG, FOOTER_DATA } from '../data/siteConfigData';
 import { fetchWithFallback } from '../lib/api';
 
+let inFlightHomePromise = null;
+
+export function clearHomeCache() {
+  inFlightHomePromise = null;
+}
+
 async function loadHomeOrNull(options = {}) {
-  return fetchWithFallback('/public/home', () => null, options);
+  const hasCustomOptions = Boolean(options?.fetchImpl || options?.baseUrl || options?.signal);
+  if (hasCustomOptions) {
+    return fetchWithFallback('/public/home', () => null, options);
+  }
+  if (!inFlightHomePromise) {
+    const requestPromise = fetchWithFallback('/public/home', () => null, options).finally(() => {
+      if (inFlightHomePromise === requestPromise) {
+        inFlightHomePromise = null;
+      }
+    });
+    inFlightHomePromise = requestPromise;
+  }
+  return inFlightHomePromise;
 }
 
 function buildQuickLinks(primaryLinks = [], moreLinks = []) {
@@ -32,6 +50,7 @@ function buildQuickLinks(primaryLinks = [], moreLinks = []) {
 }
 
 export function notifyBrandingUpdated() {
+  clearHomeCache();
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new Event('kdwa:branding-updated'));
   }

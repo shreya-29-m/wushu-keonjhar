@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
+import { getEnvConfig } from '../config/env.js';
 import AdminUser from '../models/AdminUser.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -81,7 +82,7 @@ export async function seedInitialPlatformAdmin({ env = process.env, AdminUserMod
 
 async function runCli() {
   dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true });
-  await connectDB(process.env.MONGODB_URI);
+  await connectDB(getEnvConfig().mongodbUri);
   try {
     const result = await seedInitialPlatformAdmin();
     console.log('Platform Admin bootstrap result:', result);
