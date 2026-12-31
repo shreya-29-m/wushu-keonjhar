@@ -14,7 +14,10 @@ import { applyMissingSiteConfigDefaults } from '../utils/siteConfigHelpers.js';
 
 function createDefaultRepos() {
   return {
-    getSiteConfig: () => SiteConfig.findOne({ singletonKey: 'default' }).lean(),
+    getSiteConfig: () =>
+      SiteConfig.findOne({ singletonKey: 'default' })
+        .select('-baselineSeedState -baselineSeedOwner -baselineSeedLeaseUntil -baselineSeededAt')
+        .lean(),
     getTestimonials: () => Testimonial.find({ isVisible: true }).sort({ displayOrder: 1, createdAt: 1 }).lean(),
     getNews: () => NewsItem.find({ isVisible: true }).sort({ publishDate: -1 }).lean(),
     getEvents: () => EventItem.find({ isVisible: true }).sort({ startDate: 1 }).lean(),

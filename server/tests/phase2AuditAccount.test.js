@@ -576,3 +576,52 @@ test('Email change production path uses atomic MongoDB $inc and atomic single-us
     server.close();
   }
 });
+
+test('POST /api/auth/request-email-change rejects with HTTP 503 and persists nothing when email transport is unconfigured', async () => {
+  const savedPatches = [];
+  const storedUser = {
+    id: 'ec-no-mail-1',
+    name: 'No Mail Admin',
+    email: 'old@keonjharwushu.org',
+    passwordHash: bcrypt.hashSync('InitialPass123!', 4),
+    role: 'district_admin',
+    isActive: true,
+    tokenVersion: 0,
+    pendingEmail: '',
+    emailChangeCodeHash: '',
+  };
+  const origKey = process.env.RESEND_API_KEY;
+  delete process.env.RESEND_API_KEY;
+
+  const app = createApp({
+    authDeps: {
+      jwtSecret: TEST_SECRET,
+      findUserById: async (id) => (id === storedUser.id ? { ...storedUser } : null),
+      findUserByEmail: async () => null,
+      updateUserFields: async (id, patch) => {
+        savedPatches.push({ id, patch });
+      },
+    },
+  });
+  const server = app.listen(0);
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const token = signAuthToken(
+    { id: storedUser.id, role: storedUser.role, tokenVersion: 0 },
+    { jwtSecret: TEST_SECRET },
+  );
+
+  try {
+    const res = await fetch(`${baseUrl}/api/auth/request-email-change`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: 'InitialPass123!', newEmail: 'new@keonjharwushu.org' }),
+    });
+    assert.equal(res.status, 503);
+    const body = await res.json();
+    assert.equal(body.verificationCodePreview, undefined);
+    assert.equal(savedPatches.length, 0);
+  } finally {
+    if (origKey !== undefined) process.env.RESEND_API_KEY = origKey;
+    server.close();
+  }
+});

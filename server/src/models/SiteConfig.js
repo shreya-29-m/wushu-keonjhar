@@ -190,6 +190,10 @@ const siteConfigSchema = new Schema(
       ctaTo: { type: String, default: '/members', trim: true },
     },
     inquiryTopics: { type: [inquiryTopicSchema], default: undefined },
+    baselineSeedState: { type: String, enum: ['pending', 'in_progress', 'completed'], default: 'pending' },
+    baselineSeedOwner: { type: String, default: null },
+    baselineSeedLeaseUntil: { type: Date, default: null },
+    baselineSeededAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
