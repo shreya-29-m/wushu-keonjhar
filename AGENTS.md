@@ -21,8 +21,8 @@ Official public-facing website and future CMS platform for the **Keonjhar Distri
 - `client/src/hooks/` — Reusable React hooks (`useAsyncData`, `useCarousel`, `usePublicResource`).
 - `client/public/images/` — Compressed local WebP image assets.
 - `client/scripts/` — Repo quality scripts (`check-file-size.js`).
-- `server/src/` — Express backend (`app.js`, `index.js`, `config/db.js`, `middleware/`, `models/`, `routes/`, `seed/`, `services/`), plus `server/tests/`.
-- `docs/implementation/` — Milestone & task breakdown (`M1`–`M11`).
+- `server/src/` — Express backend (`app.js`, `index.js`, `config/`, `middleware/`, `models/`, `routes/`, `seed/`, `services/`, `utils/`), plus `server/tests/` (unit + `integration/`).
+- `docs/implementation/` — Milestone & task breakdown (`M1`–`M12`) and `M12-API-PERMISSIONS.md`.
 - `docs/agent-handover/` — Current project handover & status docs (kept in sync with `main`).
 
 ## 4. Commands
@@ -46,14 +46,17 @@ Verify against `package.json` before running:
 - **Server (`server/`):**
   - `npm run dev` / `npm start` — Start Express server (`http://localhost:4000`)
   - `npm run seed` — Idempotently populate baseline Keonjhar records into MongoDB
+  - `npm run seed:admin` — Provision the initial `platform_admin` account once from `PLATFORM_ADMIN_*` env vars
   - `npm run lint` — Run `oxlint src tests`
   - `npm run format` / `npm run format:check` — Prettier formatting checks
+  - `npm run check:size` — Fail if any `.js` file in `server/src/` exceeds 400 lines
   - `npm test` — Run `node --test tests/*.test.js` without requiring a live MongoDB connection
-  - `npm run ci` — Run `lint`, `format:check`, and `test` in sequence
+  - `npm run test:integration` — Run `mongodb-memory-server` integration tests in `tests/integration/*.test.js`
+  - `npm run ci` — Run `lint`, `format:check`, `check:size`, and `test` in sequence
 
 ## 5. Requirements & Implementation Plan
 - **Data Fields & Permissions:** `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md`.
-- **Milestone Plan:** `docs/implementation/README.md` (`M1`–`M11`).
+- **Milestone Plan & API Matrix:** `docs/implementation/README.md` (`M1`–`M12`) and `docs/implementation/M12-API-PERMISSIONS.md`.
 
 ## 6. AI Implementation Workflow
 1. Read `docs/implementation/README.md` and the target task file `docs/implementation/M<n>/M<n>-T<k>.md`.
@@ -79,8 +82,11 @@ Verify against `package.json` before running:
 - **Images & logos:** No external image links (e.g., `googleusercontent.com`). Store compressed WebP images in `client/public/images/<section>/` (< 200 KB; hero < 150 KB), resolve paths via `mediaService.getImageUrl()`, and render through `SiteImage` (`loading="lazy"`, `decoding="async"`, `priority` for hero). Never display a logo or symbol of an organisation that hasn't given permission, even as a placeholder.
 - **Contact form demo mode:** Never show a "received" success message unless the server confirmed persistence. In static/demo mode, display `"Demo mode: this message is not sent anywhere yet."`
 - **Accessibility & reduced motion:** Respect `prefers-reduced-motion` in CSS and `useCarousel.js`. Provide a pause control for auto-moving tickers. Use native `<dialog>` (`showModal()`) for shared `Modal` focus management and `Escape` handling.
-- **Permissions:** Use canonical `page.action` codes defined in `docs/requirements/KEONJHAR_DATA_FIELDS_AND_PERMISSIONS.md` Section 6 without inventing unapproved fields or approval workflows.
-- **Server conventions (M10+):** Split `src/app.js` and `src/index.js`, mount `cors({ origin: process.env.CLIENT_URL })`, set `express.json({ limit: '100kb' })`, use uppercase `PORT`, `MONGODB_URI`, `CLIENT_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN` in `.env.example`, and keep all files in `client/src/` and `server/src/` `<= 400` lines. The server must run `lint`, `format:check`, and `test` in `npm run ci`.
+- **Permissions & hierarchy:** Enforce canonical `page.action` codes (`server/src/utils/permissionCatalog.js`) via `requirePermission` / `hasPermission`, never hardcode role-name checks on content routes, never allow self-edit or managing higher/peer accounts, and never allow delegating permissions the caller lacks (only `platform_admin` can grant `users.*`, `roles.*`, or `audit.*`).
+- **Visibility & session rules:** `PUT /api/admin/:collection/:id` must strip `isVisible`; only `PATCH .../visibility` with `.hide` permission can show or hide items. Logout, password change, forgot-password reset, and admin password reset must increment `tokenVersion` to invalidate old JWTs. Password-reset and email-change verification codes require atomic MongoDB `$inc` 5-attempt lockouts and single-use consumption; `POST /api/auth/request-email-change` must reject with HTTP `503` when email transport is unconfigured.
+- **Validation & relationship integrity:** Keep server `CMS_FIELD_LIMITS` (`server/src/utils/fieldLimits.js`) authoritative and exposed via `GET /api/admin/permissions`. Resolve Dojo Head Coach names dynamically from `Member` via `headCoachId` (no `headCoachName` on `Dojo`; keep published dojo enquiries hidden until complete), enforce 2-level `GalleryAlbum` nesting, and preserve delete integrity guards (`adminIntegrity.js`).
+- **Upload security:** Keep Cloudinary upload folders server-controlled (`CLOUDINARY_UPLOAD_FOLDER`), ignore client `folder` / `X-Folder` values, return HTTP `400` on malformed `X-File-Name` headers, and verify `assetSafety.js` references before deleting Cloudinary assets.
+- **Server conventions & testing:** Split `src/app.js` and `src/index.js`, validate startup config in `src/config/env.js` (`JWT_SECRET` 32+ chars, valid `MONGODB_URI`, `TRUST_PROXY` hop config), mount `cors({ origin: envConfig.clientUrl })`, set `express.json({ limit: '100kb' })`, keep all files in `client/src/` and `server/src/` `<= 400` lines (`check:size`), and keep both unit tests and `mongodb-memory-server` integration tests (`npm --prefix server run test:integration`) passing.
 
 ## 9. Definition of Done
 A task is complete only when:
