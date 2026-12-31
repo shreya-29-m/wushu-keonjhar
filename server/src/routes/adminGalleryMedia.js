@@ -39,6 +39,17 @@ function hasAnyPerm(user, codes) {
   return codes.some((code) => user.permissions.includes(code));
 }
 
+function parseVideoFileNameHeader(rawHeader) {
+  const value = String(rawHeader || 'kdwa-video.mp4').trim() || 'kdwa-video.mp4';
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    const err = new Error('Invalid X-File-Name header encoding.');
+    err.statusCode = 400;
+    throw err;
+  }
+}
+
 export function createAdminGalleryMediaRouter({
   requireAuth,
   cloudinaryDeps = {},
@@ -106,7 +117,6 @@ export function createAdminGalleryMediaRouter({
       const uploaded = await uploadFn({
         dataUrl: req.body?.dataUrl,
         fileName: req.body?.fileName,
-        folder: req.body?.folder,
       });
       await auditLogger?.record({
         actor: req.user,
@@ -133,14 +143,12 @@ export function createAdminGalleryMediaRouter({
       const rawMime = String(req.headers['x-mime-type'] || req.headers['content-type'] || '')
         .split(';')[0]
         .trim();
-      const fileName = decodeURIComponent(String(req.headers['x-file-name'] || 'kdwa-video.mp4'));
-      const folder = String(req.headers['x-folder'] || '').trim();
+      const fileName = parseVideoFileNameHeader(req.headers['x-file-name']);
 
       const uploaded = await uploadVideoFn({
         buffer,
         mimeType: rawMime,
         fileName,
-        folder,
       });
       await auditLogger?.record({
         actor: req.user,

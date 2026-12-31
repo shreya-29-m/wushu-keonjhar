@@ -262,3 +262,39 @@ test('Multi-album Cloudinary photos work end-to-end across upload, album filteri
     close();
   }
 });
+
+test('POST /api/admin/media/upload-photo ignores client-supplied folder and uses server default', async () => {
+  let receivedFolder = 'unset';
+  const app = createApp({
+    authDeps: {
+      jwtSecret: TEST_SECRET,
+      findUserById: async (id) =>
+        id === 'photo-admin' ? { id, role: 'district_admin', permissions: ['photos.create'] } : null,
+    },
+    adminDeps: {
+      cloudinaryDeps: {
+        uploadPhotoToCloudinary: async ({ folder }) => {
+          receivedFolder = folder;
+          return {
+            mediaUrl: 'https://res.cloudinary.com/kdwa-cloud/image/upload/v1/kdwa-gallery/test.webp',
+            cloudinaryPublicId: 'kdwa-gallery/test',
+            mediaProvider: 'cloudinary',
+          };
+        },
+      },
+    },
+  });
+  const { baseUrl, close } = await startTestServer(app);
+  try {
+    const token = signAuthToken({ id: 'photo-admin', role: 'district_admin' }, { jwtSecret: TEST_SECRET });
+    const res = await fetch(`${baseUrl}/api/admin/media/upload-photo`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl: TINY_PNG_DATA_URL, fileName: 'test.png', folder: 'attacker-folder' }),
+    });
+    assert.equal(res.status, 201);
+    assert.equal(receivedFolder, undefined);
+  } finally {
+    close();
+  }
+});

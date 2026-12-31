@@ -247,6 +247,13 @@ export function createAuthRouter({
         return res.status(409).json({ error: 'An account with this email already exists.' });
       }
 
+      if (!emailSender) {
+        return res.status(503).json({
+          error:
+            'Email verification service is not configured on this server. Set RESEND_API_KEY and RESEND_FROM_EMAIL.',
+        });
+      }
+
       const code = String(crypto.randomInt(100000, 1000000));
       const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
       await applyUserPatch(user.id, {
@@ -256,13 +263,11 @@ export function createAuthRouter({
         emailChangeAttempts: 0,
       });
 
-      if (emailSender) {
-        await emailSender({
-          to: newEmail,
-          subject: 'Confirm your email change — Keonjhar Wushu Admin',
-          text: `Your email verification code is ${code}. It expires in 15 minutes.`,
-        });
-      }
+      await emailSender({
+        to: newEmail,
+        subject: 'Confirm your email change — Keonjhar Wushu Admin',
+        text: `Your email verification code is ${code}. It expires in 15 minutes.`,
+      });
 
       await auditLogger?.record({
         actor: req.user,
@@ -277,8 +282,7 @@ export function createAuthRouter({
         requested: true,
         pendingEmail: newEmail,
         expiresAt: expiresAt.toISOString(),
-        deliveryMode: emailSender ? 'email' : 'local-preview',
-        ...(emailSender ? {} : { verificationCodePreview: code }),
+        deliveryMode: 'email',
       });
     } catch (err) {
       return next(err);

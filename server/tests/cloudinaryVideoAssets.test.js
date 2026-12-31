@@ -254,3 +254,70 @@ test('Cloudinary video upload, YouTube & Cloudinary videos, independent thumbnai
     close();
   }
 });
+
+test('POST /api/admin/media/upload-video ignores client X-Folder and rejects malformed X-File-Name with HTTP 400', async () => {
+  const tinyMp4 = Buffer.from('000000206674797069736f6d', 'hex');
+  let receivedFolder = 'unset';
+  const app = createApp({
+    authDeps: {
+      jwtSecret: TEST_SECRET,
+      findUserById: async (id) =>
+        id === 'vid-admin' ? { id, role: 'district_admin', permissions: ['videos.create'] } : null,
+    },
+    adminDeps: {
+      cloudinaryDeps: {
+        uploadVideoToCloudinary: async ({ folder }) => {
+          receivedFolder = folder;
+          return {
+            videoUrl: 'https://res.cloudinary.com/kdwa-cloud/video/upload/v1/kdwa-gallery/videos/clip.mp4',
+            videoSource: 'cloudinary',
+            videoCloudinaryPublicId: 'kdwa-gallery/videos/clip',
+          };
+        },
+      },
+    },
+  });
+  const { baseUrl, close } = await startTestServer(app);
+  const vidToken = signAuthToken({ id: 'vid-admin', role: 'district_admin' }, { jwtSecret: TEST_SECRET });
+
+  try {
+    const folderAttempt = await fetch(`${baseUrl}/api/admin/media/upload-video`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${vidToken}`,
+        'Content-Type': 'video/mp4',
+        'X-File-Name': 'valid-clip.mp4',
+        'X-Folder': 'attacker-folder',
+      },
+      body: tinyMp4,
+    });
+    assert.equal(folderAttempt.status, 201);
+    assert.equal(receivedFolder, undefined);
+
+    const badPercent = await fetch(`${baseUrl}/api/admin/media/upload-video`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${vidToken}`,
+        'Content-Type': 'video/mp4',
+        'X-File-Name': 'clip%ZZ.mp4',
+      },
+      body: tinyMp4,
+    });
+    assert.equal(badPercent.status, 400);
+    assert.match((await badPercent.json()).error, /Invalid X-File-Name/i);
+
+    const badUtf8 = await fetch(`${baseUrl}/api/admin/media/upload-video`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${vidToken}`,
+        'Content-Type': 'video/mp4',
+        'X-File-Name': '%E0%A4%A.mp4',
+      },
+      body: tinyMp4,
+    });
+    assert.equal(badUtf8.status, 400);
+    assert.match((await badUtf8.json()).error, /Invalid X-File-Name/i);
+  } finally {
+    close();
+  }
+});

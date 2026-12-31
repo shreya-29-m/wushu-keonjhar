@@ -10,9 +10,11 @@ import GalleryMedia from '../../src/models/GalleryMedia.js';
 import Member from '../../src/models/Member.js';
 import NewsItem from '../../src/models/NewsItem.js';
 import SiteConfig from '../../src/models/SiteConfig.js';
+import Sponsor from '../../src/models/Sponsor.js';
 import { createDefaultStore } from '../../src/routes/adminContent.js';
 import { seedInitialPlatformAdmin } from '../../src/seed/seedAdmin.js';
-import { ensureBaselineData } from '../../src/seed/seedData.js';
+import { ensureBaselineData, seedDatabase } from '../../src/seed/seedData.js';
+import { runWithBaselineSeedLease } from '../../src/seed/seedLease.js';
 import {
   runAfterDeleteCleanup,
   runBeforeDeleteIntegrity,
@@ -141,6 +143,148 @@ test('ensureBaselineData and seedInitialPlatformAdmin are idempotent on repeat r
   const secondSeed = await seedInitialPlatformAdmin({ env });
   assert.equal(secondSeed.skipped, true);
   assert.equal(await AdminUser.countDocuments({ role: 'platform_admin' }), 1);
+});
+
+test('ensureBaselineData uses owner-token lease to prevent empty-collection reseeding, handle concurrency, renew, and recover expired leases', async () => {
+  // 1. Concurrent startups on fresh DB succeed cleanly and mark baselineSeedState completed
+  await Promise.all([ensureBaselineData(), ensureBaselineData()]);
+  const configAfterInit = await SiteConfig.findOne({ singletonKey: 'default' }).lean();
+  assert.equal(configAfterInit.baselineSeedState, 'completed');
+  assert.ok(configAfterInit.baselineSeededAt);
+  const initialSponsorCount = await Sponsor.countDocuments();
+  assert.ok(initialSponsorCount > 0);
+
+  // 2. Deleting ALL documents from Sponsors does NOT cause reseeding on restart
+  await Sponsor.deleteMany({});
+  assert.equal(await Sponsor.countDocuments(), 0);
+  await ensureBaselineData();
+  assert.equal(await Sponsor.countDocuments(), 0);
+
+  // 3. Intentional manual seedDatabase() still restores deleted baseline items
+  await seedDatabase();
+  assert.equal(await Sponsor.countDocuments(), initialSponsorCount);
+
+  // 4. Failed seed releases lock back to pending so retry succeeds
+  await SiteConfig.updateOne(
+    { singletonKey: 'default' },
+    { $set: { baselineSeedState: 'pending', baselineSeedOwner: null, baselineSeedLeaseUntil: null } },
+  );
+  await assert.rejects(
+    () =>
+      runWithBaselineSeedLease(SiteConfig, async () => {
+        throw new Error('Simulated partial seed failure');
+      }),
+    /Simulated partial seed failure/,
+  );
+  const afterFail = await SiteConfig.findOne({ singletonKey: 'default' }).lean();
+  assert.equal(afterFail.baselineSeedState, 'pending');
+  assert.equal(afterFail.baselineSeedOwner, null);
+
+  // 5. Expired lease recovery + stale owner cannot overwrite new owner
+  await SiteConfig.updateOne(
+    { singletonKey: 'default' },
+    {
+      $set: {
+        baselineSeedState: 'in_progress',
+        baselineSeedOwner: 'stale-instance-token',
+        baselineSeedLeaseUntil: new Date(Date.now() - 5000),
+      },
+    },
+  );
+  await ensureBaselineData();
+  const afterRecover = await SiteConfig.findOne({ singletonKey: 'default' }).lean();
+  assert.equal(afterRecover.baselineSeedState, 'completed');
+  assert.equal(afterRecover.baselineSeedOwner, null);
+
+  // 6. Active lease renewal prevents takeover while waitTimeoutMs times out cleanly
+  await SiteConfig.updateOne(
+    { singletonKey: 'default' },
+    { $set: { baselineSeedState: 'pending', baselineSeedOwner: null, baselineSeedLeaseUntil: null } },
+  );
+  const longSeed = runWithBaselineSeedLease(
+    SiteConfig,
+    async () => {
+      await new Promise((r) => setTimeout(r, 220));
+      return 'seeded';
+    },
+    { leaseMs: 90, waitTimeoutMs: 1000, pollIntervalMs: 25 },
+  );
+  await new Promise((r) => setTimeout(r, 30));
+  await assert.rejects(
+    () =>
+      runWithBaselineSeedLease(SiteConfig, async () => 'should-not-run', {
+        leaseMs: 90,
+        waitTimeoutMs: 60,
+        pollIntervalMs: 20,
+      }),
+    /Timed out waiting for baseline seed initialization/,
+  );
+  assert.equal(await longSeed, 'seeded');
+});
+
+test('stale seed owner cannot complete or release an active newer owner lease in MongoDB', async () => {
+  let releaseOwnerA;
+  let ownerAEntered;
+  let releaseOwnerB;
+  let ownerBEntered;
+  const ownerAStarted = new Promise((resolve) => {
+    ownerAEntered = resolve;
+  });
+  const ownerBStarted = new Promise((resolve) => {
+    ownerBEntered = resolve;
+  });
+
+  const ownerAPromise = runWithBaselineSeedLease(
+    SiteConfig,
+    async () => {
+      ownerAEntered();
+      await new Promise((resolve) => {
+        releaseOwnerA = resolve;
+      });
+      return 'owner-a';
+    },
+    { leaseMs: 120, waitTimeoutMs: 1000, pollIntervalMs: 25 },
+  );
+
+  await ownerAStarted;
+  // Simulate Owner A's lease expiring due to a stall before Owner B starts
+  await SiteConfig.updateOne(
+    { singletonKey: 'default' },
+    { $set: { baselineSeedLeaseUntil: new Date(Date.now() - 1000) } },
+  );
+
+  const ownerBPromise = runWithBaselineSeedLease(
+    SiteConfig,
+    async () => {
+      ownerBEntered();
+      await new Promise((resolve) => {
+        releaseOwnerB = resolve;
+      });
+      return 'owner-b';
+    },
+    { leaseMs: 500, waitTimeoutMs: 1000, pollIntervalMs: 25 },
+  );
+
+  await ownerBStarted;
+  const docWithB = await SiteConfig.findOne({ singletonKey: 'default' }).lean();
+  const ownerBToken = docWithB.baselineSeedOwner;
+  assert.equal(docWithB.baselineSeedState, 'in_progress');
+  assert.ok(ownerBToken);
+
+  // Stale Owner A finishes while Owner B holds the active lease -> rejected without altering Owner B's lease
+  releaseOwnerA();
+  await assert.rejects(() => ownerAPromise, /ownership lost|Lost baseline seed lease/i);
+
+  const afterStaleA = await SiteConfig.findOne({ singletonKey: 'default' }).lean();
+  assert.equal(afterStaleA.baselineSeedState, 'in_progress');
+  assert.equal(afterStaleA.baselineSeedOwner, ownerBToken);
+
+  // Owner B finishes and marks initialization completed cleanly
+  releaseOwnerB();
+  assert.equal(await ownerBPromise, 'owner-b');
+  const finalDoc = await SiteConfig.findOne({ singletonKey: 'default' }).lean();
+  assert.equal(finalDoc.baselineSeedState, 'completed');
+  assert.equal(finalDoc.baselineSeedOwner, null);
 });
 
 test('runAfterDeleteCleanup unlinks Dojo and Member references and GalleryMedia syncs albumIds in MongoDB', async () => {

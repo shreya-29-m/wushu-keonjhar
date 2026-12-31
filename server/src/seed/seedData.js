@@ -21,6 +21,7 @@ import { BASELINE_ACHIEVEMENTS, BASELINE_EVENTS, BASELINE_NEWS, BASELINE_SPONSOR
 import { BASELINE_DOJOS, BASELINE_MEMBERS } from './baselineDojosMembersData.js';
 import { BASELINE_GALLERY_ALBUMS, BASELINE_GALLERY_MEDIA } from './baselineGalleryData.js';
 import { ASSOCIATION_ADMIN_ROLE_ID, PREDEFINED_SYSTEM_ROLES } from './baselineRolesData.js';
+import { runWithBaselineSeedLease } from './seedLease.js';
 
 export async function ensurePredefinedSystemRoles(AdminRoleModel = AdminRole) {
   if (typeof AdminRoleModel?.updateOne !== 'function') {
@@ -182,6 +183,17 @@ export async function seedDatabase(models = {}) {
   );
 
   const counts = await Promise.all(entries.map(([, Model, items]) => upsertCollectionById(Model, items)));
+  await SiteConfigModel.updateOne(
+    { singletonKey: BASELINE_SITE_CONFIG.singletonKey },
+    {
+      $set: {
+        baselineSeedState: 'completed',
+        baselineSeedOwner: null,
+        baselineSeedLeaseUntil: null,
+        baselineSeededAt: new Date(),
+      },
+    },
+  );
   const summary = Object.fromEntries(entries.map(([key], idx) => [key, counts[idx]]));
   summary.systemRoles = await ensurePredefinedSystemRoles(AdminRoleModel);
   summary.migratedSiteConfigPaths = await migrateSiteConfigDefaults(SiteConfigModel);
@@ -189,17 +201,16 @@ export async function seedDatabase(models = {}) {
   return summary;
 }
 
-export async function ensureBaselineData(models = {}) {
+export async function ensureBaselineData(models = {}, leaseOptions = {}) {
   const { SiteConfigModel, GalleryMediaModel, AdminRoleModel, entries } = getCollectionDefs(models);
 
-  await SiteConfigModel.updateOne(
-    { singletonKey: BASELINE_SITE_CONFIG.singletonKey },
-    { $setOnInsert: BASELINE_SITE_CONFIG },
-    { upsert: true },
+  const counts = await runWithBaselineSeedLease(
+    SiteConfigModel,
+    () => Promise.all(entries.map(([, Model, items]) => upsertIfCollectionEmpty(Model, items))),
+    leaseOptions,
   );
-
-  const counts = await Promise.all(entries.map(([, Model, items]) => upsertIfCollectionEmpty(Model, items)));
-  const summary = Object.fromEntries(entries.map(([key], idx) => [key, counts[idx]]));
+  const resolvedCounts = counts || entries.map(() => 0);
+  const summary = Object.fromEntries(entries.map(([key], idx) => [key, resolvedCounts[idx]]));
   summary.systemRoles = await ensurePredefinedSystemRoles(AdminRoleModel);
   summary.migratedSiteConfigPaths = await migrateSiteConfigDefaults(SiteConfigModel);
   summary.migratedGalleryMedia = await migrateGalleryMediaRecords(GalleryMediaModel);

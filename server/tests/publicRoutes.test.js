@@ -122,6 +122,22 @@ test('ensureBaselineData initializes missing SiteConfig and empty collections wi
   assert.equal(summary.news, 0);
   assert.equal(models.NewsItemModel.store.size, 1);
   assert.equal(models.NewsItemModel.store.get('custom-news-1').headline, 'Admin Edited News');
+
+  // With lease support, once completed, deleting all items from a collection does not reseed on restart
+  let siteConfigDoc = { singletonKey: 'default', baselineSeedState: 'completed' };
+  const leasedSiteConfigModel = {
+    updateOne: async () => ({ upsertedCount: 0, matchedCount: 1 }),
+    findOne: async () => siteConfigDoc,
+    findOneAndUpdate: async () => null,
+  };
+  const emptySponsorsAfterDelete = createScopedModel();
+  const restartSummary = await ensureBaselineData({
+    ...models,
+    SiteConfigModel: leasedSiteConfigModel,
+    SponsorModel: emptySponsorsAfterDelete,
+  });
+  assert.equal(restartSummary.sponsors, 0);
+  assert.equal(emptySponsorsAfterDelete.store.size, 0);
 });
 
 test('GET /api/public/home returns SiteConfig, derived stats, hierarchy, and highlights', async () => {
@@ -132,6 +148,10 @@ test('GET /api/public/home returns SiteConfig, derived stats, hierarchy, and hig
     const data = await res.json();
 
     assert.equal(data.siteConfig.branding.associationFullName, 'Keonjhar District Wushu Association');
+    assert.equal(data.siteConfig.baselineSeedState, undefined);
+    assert.equal(data.siteConfig.baselineSeedOwner, undefined);
+    assert.equal(data.siteConfig.baselineSeedLeaseUntil, undefined);
+    assert.equal(data.siteConfig.baselineSeededAt, undefined);
     assert.equal(data.counts.totalCoaches, 5);
     assert.equal(data.counts.totalDojos, 4);
     assert.equal(data.counts.totalMedals, 6);

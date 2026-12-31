@@ -53,8 +53,16 @@ export function applyMissingSiteConfigDefaults(config) {
       }
     : undefined;
 
+  const {
+    baselineSeedState: _seedState,
+    baselineSeedOwner: _seedOwner,
+    baselineSeedLeaseUntil: _seedLease,
+    baselineSeededAt: _seedAt,
+    ...publicConfig
+  } = config;
+
   return {
-    ...config,
+    ...publicConfig,
     ...(navbar !== undefined ? { navbar } : {}),
     ...(aboutWushu !== undefined ? { aboutWushu } : {}),
     ...(aboutAssociation !== undefined ? { aboutAssociation } : {}),
